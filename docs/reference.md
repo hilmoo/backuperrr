@@ -13,36 +13,14 @@ restore_dir: /restore    # UI restores land here; must not overlap any source pa
 keep_restores: 1         # restore folders kept (default 1)
 
 sources:                 # backed up together, in this order, into one snapshot
-  - name: db
-    driver: sqlite
-    sqlite: { path: /data/app.sqlite3 }
+  - name: db             # unique; names the staging folder and the source:<name> tag
+    driver: sqlite       # files, sqlite, postgres or vaultwarden
+    sqlite: { path: /data/app.sqlite3 }   # a section named after the driver
   - name: files
     driver: files
     files:
       paths: [/data/uploads, /data/config.json]
       excludes: ["*.tmp", /data/cache]
-  - name: pg
-    driver: postgres     # needs the agent-postgres image
-    postgres:
-      host: ${PGHOST}    # required
-      port: 5432         # default 5432
-      user: app          # required
-      database: app      # required; one database per source
-      password: ${PGPASSWORD}  # optional; exactly one ${VAR}, never a literal
-      # password_file: /run/secrets/pg   # optional, absolute, instead of password
-      sslmode: prefer    # optional, passed as PGSSLMODE
-      timeout: 30m       # per pg_dump / pg_restore / psql call (default 5m)
-  - name: vault
-    driver: vaultwarden
-    vaultwarden:
-      data_folder: /data # required (DATA_FOLDER)
-      # Optional, named after Vaultwarden's env vars and derived from data_folder like it does:
-      # database_url: /data/db.sqlite3          # DATABASE_URL; sqlite:// accepted, SQLite only
-      # attachments_folder: /data/attachments   # ATTACHMENTS_FOLDER
-      # sends_folder: /data/sends               # SENDS_FOLDER
-      # rsa_key_filename: /data/rsa_key         # RSA_KEY_FILENAME (prefix of rsa_key.pem)
-      # config_file: /data/config.json          # CONFIG_FILE
-      include_sends: false                      # back up sends_folder too
 
 hooks:                   # argv only, no shell; optional timeout per hook (default 5m)
   pre_backup:   [{ run: ["/usr/local/bin/app-maintenance", "on"], timeout: 30s }]
@@ -52,49 +30,22 @@ hooks:                   # argv only, no shell; optional timeout per hook (defau
   post_restore: []
 ```
 
-| Driver | Backup | Restore |
-|---|---|---|
-| `files` | reads the paths as they are; `Validate` checks they open | checks the restored paths exist; in place: copy beside the original, swap in with renames |
-| `sqlite` | SQLite online backup API into staging; if the read-only open fails (app stopped), a plain copy that fails if a WAL file exists or appears; `PRAGMA integrity_check` | `integrity_check` on the restored copy; in place: move it into place and remove old `-wal`/`-shm` |
-| `postgres` | `psql -c 'SELECT 1'` checks the connection; `pg_dump -Fc -Z0` into `database.dump` in staging; `pg_restore --list` lists at least one entry | `pg_restore --list` on the restored dump; in place: `pg_restore --clean --if-exists --file=-` piped into `psql --single-transaction -v ON_ERROR_STOP=1` on the configured database (for servers before 17 the driver drops the `SET transaction_timeout` that newer clients emit). A failure rolls back and leaves it unchanged; objects created after the backup stay. Needs the roles the dump owns objects as |
-| `vaultwarden` | `data_folder` is a directory and the database opens; SQLite online backup of the database into staging, then the attachments folder, `config.json` and `rsa_key*` (and the sends folder with `include_sends`) as they are, each only if it exists; `PRAGMA integrity_check` on the copy. The icon cache is never backed up | `integrity_check` on the restored database, and every row of its `attachments` table has its file (`<attachments>/<cipher_uuid>/<id>`) in the restored copy: an attachment deleted between the database copy and the file read fails the restore, naming it. In place: the database swapped in with old `-wal`/`-shm` removed, then each other path the snapshot has; live paths the snapshot lacks stay. Vaultwarden must be stopped |
+Each driver's section, what it does and how it restores: [drivers](drivers/README.md).
+
+| Image | Drivers |
+|---|---|
+| `backuperrr-agent` | `files`, `sqlite`, `vaultwarden` |
+| `backuperrr-agent-postgres` | `files`, `sqlite`, `vaultwarden`, `postgres` (adds the Postgres client) |
 
 Run variables: `BACKUP_RUN_ID`, `BACKUP_STAGING` (the source's staging folder),
 `BACKUP_STAGING_ROOT`, `BACKUP_SNAPSHOT_ID`, `BACKUP_RESTORED` (the restore root) and `BACKUP_ROOT` (the
 `--root` of `backup-agent recover`, empty otherwise; set for `pre_restore` / `post_restore`
 hooks). A hook that writes to a live location should prefix it with `${BACKUP_ROOT}`.
 
-The postgres driver passes `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE`, `PGPASSWORD` and
-`PGSSLMODE` to its tools in the environment, never in argv, and drops every inherited `PG*`
-variable (`PGSERVICE`, `PGPASSFILE`, …), so the source settings are the only target. `pg_dump`
-refuses a server newer than itself, so the image ships the newest client (`POSTGRES_CLIENT` in the `Dockerfile`). Restoring
-onto a new server needs the roles the dump names as owners to exist there.
-
-The vaultwarden driver backs up Vaultwarden while it runs. Mount its data folder read-only into
-the agent and run the agent as Vaultwarden's user, so it can read everything Vaultwarden writes
-(the official image runs as root: give the agent `user: "0:0"`). It supports SQLite only: for
-a Postgres or MySQL `DATABASE_URL`, back the database up with the `postgres` driver and the files
-with a `files` source. `config.json` can hold the admin token and SMTP password in plaintext;
-they end up in the snapshot, which is encrypted. Without `rsa_key.pem` every session is logged
-out after a restore.
-
-Restore Vaultwarden with `recover` while it is stopped, with its data mounted read-write. The
-agent never stops or starts Vaultwarden itself. With Docker Compose and a named volume
-`vaultwarden-data`:
-
-```sh
-docker compose stop vaultwarden
-docker run --rm -it --user 0:0 -v vaultwarden-data:/data \
-  -v "$PWD/<agent>-recovery.age:/in/kit.age:ro" -v "$PWD/operator.key:/in/operator.key:ro" \
-  backuperrr-agent:latest recover --kit /in/kit.age --identity /in/operator.key --snapshot <id>
-docker compose start vaultwarden
-```
-
-`--user` must be Vaultwarden's user, which then owns the restored files. On a new machine the same
-command restores onto an empty volume.
-
 In-place restores write to `Restore.LivePath(p)`, which is `p` under `BACKUP_ROOT`, and create
 missing parent directories.
+
+## Adding a driver
 
 Each app gets its own driver. A new driver needs:
 
@@ -104,12 +55,8 @@ Each app gets its own driver. A new driver needs:
 - when it needs tools the base image lacks, an `agent-<name>` target in the `Dockerfile`
   (`FROM agent`) and in `packages/e2e/docker-bake.hcl`;
 - an e2e test file `packages/e2e/<name>_test.go` covering backup, UI restore, in-place restore,
-  `recover` and its failure paths.
-
-| Image | Drivers |
-|---|---|
-| `backuperrr-agent` | `files`, `sqlite`, `vaultwarden` |
-| `backuperrr-agent-postgres` | `files`, `sqlite`, `vaultwarden`, `postgres` (adds the Postgres client) |
+  `recover` and its failure paths;
+- a page `docs/drivers/<name>.md`, listed in [`docs/drivers/README.md`](drivers/README.md).
 
 ## Snapshot manifest
 
@@ -191,7 +138,7 @@ State directory: `identity.age`, `credentials.json`, `policy.json`, `agent.json`
 
 **Worker**: environment `WORKER_CONFIG`, `WORKER_CONTROLLER_URL`, `WORKER_TOKEN`,
 `WORKER_SYNC_INTERVAL` (1m), `WORKER_SCRATCH_DIR`, `RESTIC_BINARY`; the YAML file is documented
-in [`deploy/backup-box/worker/config.example.yaml`](../deploy/backup-box/worker/config.example.yaml).
+in [deploy/backup-box.md](deploy/backup-box.md#5-write-secretsworkerconfigyaml).
 
 ## Commands
 

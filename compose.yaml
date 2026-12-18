@@ -1,14 +1,14 @@
-# Setup: deploy/backup-box/README.md
+# Setup: docs/deploy/backup-box.md
 services:
   caddy:
     image: caddy:2
     ports:
       - "443:443"
       - "80:80"
-    environment:
-      BACKUP_DOMAIN: ${BACKUP_DOMAIN:?set BACKUP_DOMAIN in .env}
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
     volumes:
-      - ./deploy/backup-box/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
     depends_on: [controller, gateway]
     restart: unless-stopped
@@ -22,6 +22,7 @@ services:
       ADMIN_TOKEN: ${ADMIN_TOKEN:?set ADMIN_TOKEN in .env}
       WORKER_TOKEN: ${WORKER_TOKEN:?set WORKER_TOKEN in .env}
       PUBLIC_URL: https://${BACKUP_DOMAIN}
+      AGENT_IMAGE: ${AGENT_IMAGE:-backuperrr-agent:latest}
       NOTIFY_DISCORD_WEBHOOK_URL: ${NOTIFY_DISCORD_WEBHOOK_URL:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     volumes:
@@ -42,7 +43,7 @@ services:
     environment:
       RCLONE_CONFIG: /etc/gateway/rclone.conf
     volumes:
-      - ./deploy/backup-box/gateway/rclone.conf:/etc/gateway/rclone.conf:ro
+      - ./secrets/gateway/rclone.conf:/etc/gateway/rclone.conf:ro
       - gateway-auth:/etc/gateway/auth:ro
     depends_on: [worker]
     restart: unless-stopped
@@ -56,10 +57,27 @@ services:
       WORKER_TOKEN: ${WORKER_TOKEN:?set WORKER_TOKEN in .env}
       RCLONE_CONFIG: /etc/worker/rclone.conf
     volumes:
-      - ./deploy/backup-box/worker:/etc/worker:ro
+      - ./secrets/worker:/etc/worker:ro
       - worker-state:/state
       - gateway-auth:/gateway-auth
     restart: unless-stopped
+
+configs:
+  # Agents send control traffic to the controller and backup data to the gateway, so backup data
+  # never passes through the controller.
+  caddyfile:
+    content: |
+      ${BACKUP_DOMAIN:?set BACKUP_DOMAIN in .env} {
+        handle /api/* {
+          reverse_proxy controller:8080
+        }
+        handle_path /restic/* {
+          reverse_proxy gateway:8321
+        }
+        handle {
+          reverse_proxy controller:8080
+        }
+      }
 
 volumes:
   caddy-data:

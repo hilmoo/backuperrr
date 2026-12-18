@@ -39,7 +39,7 @@ packages/migration/       Drizzle SQLite schema: source of truth for the control
 packages/openapi/         TypeSpec: three specs (controller, agent, worker) -> *.openapi.json
 packages/proto/         Generated .proto registry + Go module ("proto") + TS package ("proto")
 packages/e2e/           Go e2e suite (backuperrr/e2e): shipped images in containers via testcontainers-go
-deploy/      backup-box setup and secrets layout; agent examples (compose, k8s)
+docs/        deployment (compose), per-driver guides, architecture, reference; secrets/ (gitignored) holds backup-box config
 scripts/     protoforge shim, kill-orphans.sh, dev-reset.sh, dev-scenario.sh (+ lib.sh)
 ```
 

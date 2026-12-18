@@ -41,7 +41,7 @@ any host                              backup box
 
 ```
 packages/controller/  Go: Connect RPC API + embedded web UI, SQLite via sqlc, checker, notifier
-packages/agent/       Go: lifecycle engine, drivers (files, sqlite, command), enrollment, CLI
+packages/agent/       Go: lifecycle engine, drivers (files, sqlite, postgres, vaultwarden), enrollment, CLI
 packages/worker/      Go: provisioning, first-seen retention, holds, prune/check/copy, drills, CLI
 packages/backupctl/   Go: operator CLI on your laptop (keygen, agent create, recovery open)
 packages/pkg/         Go: shared restic wrapper, age sealing, token hashing, bearer HTTP client
@@ -49,8 +49,7 @@ packages/frontend/    React UI for the controller (Vite, TanStack, Mantine)
 packages/migration/   Drizzle SQLite schema, the source of truth for the controller's tables
 packages/openapi/     TypeSpec contracts: controller, agent and worker specs
 packages/proto/       Generated protobuf + Go/TS clients
-deploy/backup-box/    Backup-box secrets layout and setup guide
-deploy/agent/         Agent examples (Docker Compose, Kubernetes)
+docs/                 Deployment guides (Docker Compose), driver guides, architecture, reference
 packages/e2e/         Go e2e suite: every image and driver in containers (testcontainers-go)
 scripts/dev-scenario.sh  Restore, ransomware and tamper scenarios against `task dev`
 scripts/lib.sh           Helpers for dev-scenario.sh
@@ -114,8 +113,9 @@ provision over it) and `AGENT_TOKEN` in `.env`, then run `task dev:seed` again.
 
 ## Running it for real
 
-- Backup box: [`deploy/backup-box/README.md`](deploy/backup-box/README.md).
+- Backup box: [`docs/deploy/backup-box.md`](docs/deploy/backup-box.md).
 - Agents: create one in the UI, then start the `agent` image with `AGENT_CONTROLLER_URL`,
   `AGENT_TOKEN`, a private persistent `/state` volume and an `agent.yaml`
-  ([examples](deploy/agent/)). `backup-agent check-config` validates the file;
+  ([`docs/deploy/agent.md`](docs/deploy/agent.md), one page per driver in
+  [`docs/drivers/`](docs/drivers/README.md)). `backup-agent check-config` validates the file;
   `backup-agent restore --snapshot <id> --in-place` restores over live data from the host.
