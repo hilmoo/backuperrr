@@ -105,7 +105,6 @@ func widen(v *int32) *int64 {
 	return new(int64(*v))
 }
 
-// narrow converts values that came from int32 request fields or small counters.
 func narrow(v *int64) *int32 {
 	if v == nil {
 		return nil

@@ -1,5 +1,3 @@
-// Package localconfig reads agent.yaml: what the agent backs up and which local hooks it runs.
-// It lives on the host only. The controller sees a copy for display and can never change it.
 package localconfig
 
 import (
@@ -46,15 +44,14 @@ type file struct {
 	Hooks        Hooks       `yaml:"hooks"`
 }
 
-// ReportedSource is a source as the controller shows it: the raw settings, never expanded, so
-// secrets from the environment stay on the host.
+// ReportedSource keeps ${VAR} references unexpanded, so secrets from the environment stay on
+// the host.
 type ReportedSource struct {
 	Name     string `json:"name"`
 	Driver   string `json:"driver"`
 	Settings any    `json:"settings"`
 }
 
-// Reported is the config the agent sends to the controller for display.
 type Reported struct {
 	Schedule     string           `json:"schedule"`
 	RestoreDir   string           `json:"restore_dir"`
@@ -64,7 +61,6 @@ type Reported struct {
 }
 
 type Config struct {
-	// Schedule is used until the controller sends a valid policy.
 	Schedule     string
 	RestoreDir   string
 	KeepRestores int
@@ -73,7 +69,7 @@ type Config struct {
 	Reported     Reported
 }
 
-// JSON returns the reported config as canonical JSON and its SHA-256.
+// JSON returns the reported config as canonical JSON and its hex SHA-256.
 func (c Config) JSON() (string, string, error) {
 	b, err := json.Marshal(c.Reported)
 	if err != nil {
@@ -83,8 +79,7 @@ func (c Config) JSON() (string, string, error) {
 	return string(b), hex.EncodeToString(sum[:]), nil
 }
 
-// Load reads and checks agent.yaml. Unknown fields fail, and so does a restore directory that
-// overlaps live data, so a controller-triggered restore can never touch it.
+// Load fails on unknown fields and on a restore_dir that overlaps any source's live paths.
 func Load(path string, drivers driver.Registry) (Config, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {

@@ -1,4 +1,3 @@
-// Package testdb gives integration tests a migrated SQLite database in a temp directory.
 package testdb
 
 import (
@@ -20,7 +19,7 @@ import (
 
 const defaultMaxAge = 3 * time.Hour
 
-// Open migrates a fresh database and closes it when the test ends.
+// Open closes the database when the test ends.
 func Open(t testing.TB) *sql.DB {
 	t.Helper()
 	url := "file:" + filepath.Join(t.TempDir(), "controller.db")
@@ -41,7 +40,6 @@ func Open(t testing.TB) *sql.DB {
 	return conn
 }
 
-// CreateAgent inserts a pending agent with an hourly policy and returns its ID and token.
 func CreateAgent(t testing.TB, conn *sql.DB, name string) (string, string) {
 	t.Helper()
 	q := db.New(conn)
@@ -67,7 +65,6 @@ func CreateAgent(t testing.TB, conn *sql.DB, name string) (string, string) {
 	return id, tok
 }
 
-// MakeReady enrolls the agent and delivers credentials version 1 at readyAt.
 func MakeReady(t testing.TB, conn *sql.DB, agentID string, readyAt time.Time) {
 	t.Helper()
 	q := db.New(conn)

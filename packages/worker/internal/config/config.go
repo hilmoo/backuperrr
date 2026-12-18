@@ -25,26 +25,19 @@ type Env struct {
 
 type Config struct {
 	StateDB string `yaml:"state_db"`
-	// IdentityFile is the worker's own age identity; it encrypts the repo passwords in StateDB.
 	IdentityFile string `yaml:"identity_file"`
-	// RecoveryRecipients are the operator's age public keys; recovery kits are sealed to them.
 	RecoveryRecipients []string `yaml:"recovery_recipients"`
-	// RecoveryRecipientsFile adds the keys of an age recipients file, one per line.
 	RecoveryRecipientsFile string `yaml:"recovery_recipients_file"`
-	// StorageRoot is where provisioned repos live: <storage_root>/<agent name>.
 	StorageRoot string `yaml:"storage_root"`
-	// CopyRoot, when set, gets a second copy of every provisioned repo.
+	// CopyRoot empty turns copies off.
 	CopyRoot string `yaml:"copy_root"`
-	// GatewayURL is the append-only gateway as agents reach it.
 	GatewayURL string `yaml:"gateway_url"`
-	// GatewayHtpasswd is the gateway's login file, shared with the gateway read-only.
 	GatewayHtpasswd string           `yaml:"gateway_htpasswd"`
 	HealthcheckURL  string           `yaml:"healthcheck_url"`
 	MaxSnapshotSkew time.Duration    `yaml:"max_snapshot_skew"`
 	Retention       retention.Policy `yaml:"retention"`
 	Schedule        Schedule         `yaml:"schedule"`
 	Drill           Drill            `yaml:"drill"`
-	// Repos are static repos made by hand, adopted rather than provisioned.
 	Repos []Repo `yaml:"repos"`
 }
 
@@ -57,9 +50,7 @@ type Schedule struct {
 }
 
 type Drill struct {
-	// FullRestoreMaxBytes is the largest snapshot restored in full; larger ones restore a sample.
 	FullRestoreMaxBytes int64 `yaml:"full_restore_max_bytes"`
-	// SamplePercent of files is restored when the snapshot is too large to restore in full.
 	SamplePercent int `yaml:"sample_percent"`
 }
 
@@ -122,7 +113,6 @@ func Load(path string) (Config, error) {
 	return c, nil
 }
 
-// CanProvision reports whether the config has what provisioning needs.
 func (c Config) CanProvision() error {
 	switch {
 	case c.IdentityFile == "":

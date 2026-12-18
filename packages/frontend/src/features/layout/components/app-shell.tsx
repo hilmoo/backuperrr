@@ -37,7 +37,6 @@ function NavLink({
   );
 }
 
-/** The signed-in chrome: navigation, the system banner and the current page. */
 export function AppShell() {
   const navigate = useNavigate();
   const logout = useAuthLogout();

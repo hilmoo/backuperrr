@@ -15,9 +15,7 @@ services:
       - ${NIX_MOUNT_SOURCE:-shared-nix-my-devcontainer-2026.12.01}:/nix
     command: sleep infinity
 
-  # Append-only restic REST gateway, standing in for `rclone serve restic` on S3. The dev worker
-  # provisions one login per agent into data/gateway-auth/htpasswd (rclone reloads it on change)
-  # and opens data/gateway/<agent> directly, as it opens the bucket in production.
+  # rclone reloads the htpasswd file when it changes.
   gateway:
     image: rclone/rclone:1.75.0
     command:

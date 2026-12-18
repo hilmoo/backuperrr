@@ -18,8 +18,7 @@ const (
 	CommandRestore CommandType = "restore"
 )
 
-// Retention is what the agent's policy asks the worker to keep. Nil fields ask for nothing
-// beyond the worker's minimum.
+// Retention fields are nil when the policy asks for nothing beyond the worker's minimum.
 type Retention struct {
 	KeepWithin  *time.Duration
 	KeepDaily   *int64

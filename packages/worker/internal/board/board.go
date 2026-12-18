@@ -1,5 +1,3 @@
-// Package board holds the current state of every alert the worker owns, per repo and kind.
-// Jobs set a state each time they look; the syncer sends what was observed since the last sync.
 package board
 
 import (
@@ -19,7 +17,6 @@ const (
 )
 
 type Alert struct {
-	// Repo is the agent name; empty for system-wide alerts.
 	Repo    string
 	Kind    Kind
 	Message string
@@ -54,7 +51,6 @@ func (b *Board) set(a Alert) {
 	b.pending[key{repo: a.Repo, kind: a.Kind}] = a
 }
 
-// Pending returns the observations not yet sent, in a stable order.
 func (b *Board) Pending() []Alert {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -71,7 +67,7 @@ func (b *Board) Pending() []Alert {
 	return out
 }
 
-// Sent forgets the observations the controller accepted, unless a newer one replaced them.
+// Sent keeps an alert that changed since Pending returned it.
 func (b *Board) Sent(alerts []Alert) {
 	b.mu.Lock()
 	defer b.mu.Unlock()

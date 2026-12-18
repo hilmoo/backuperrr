@@ -14,7 +14,6 @@ const stepOf: Record<DbSchemaAgentStatus, number> = {
   [DbSchemaAgentStatus.DISABLED]: 0,
 };
 
-/** Follows a new agent from first contact to ready, then offers the first backup. */
 export function EnrollmentProgress({ agentId }: { agentId: string }) {
   const { data: agent, error } = useAgentGet(agentId, 3_000);
   const runNow = useAgentRunNow();

@@ -24,8 +24,6 @@ const (
 	backoffFactor        = 2
 )
 
-// Daemon is the long-running agent: it enrolls, syncs, keeps the schedule and obeys the fixed
-// list of controller commands.
 type Daemon struct {
 	Runtime  *Runtime
 	Syncer   *syncer.Syncer
@@ -51,7 +49,7 @@ type Daemon struct {
 
 func (d *Daemon) logger() *slog.Logger { return d.Runtime.Logger }
 
-// Run syncs every interval until ctx is done, then waits for runs in progress.
+// Run returns when ctx is done, after the runs in progress finish.
 func (d *Daemon) Run(ctx context.Context) error {
 	d.baseCtx = ctx
 	d.cron = cron.New()
@@ -81,8 +79,6 @@ func (d *Daemon) Run(ctx context.Context) error {
 	}
 }
 
-// applyStartupPolicy uses the cached policy when it is valid and agent.yaml's schedule
-// otherwise. A bad value from the controller never stops the agent.
 func (d *Daemon) applyStartupPolicy(ctx context.Context) {
 	p, ok, err := d.Runtime.State.Policy()
 	if err != nil {
@@ -136,7 +132,7 @@ func (d *Daemon) enroll(ctx context.Context) {
 
 func (d *Daemon) sync(ctx context.Context) {
 	req := syncer.Request{
-		Hostname: d.Hostname, PolicyVersion: 0, CredentialsVersion: 0, ConfigHash: d.configHash, ConfigJSON: "",
+		Hostname: d.Hostname, PolicyVersion: 0, CredentialsVersion: 0, ConfigHash: d.configHash, ConfigJSON: nil,
 	}
 	if p, ok, err := d.Runtime.State.Policy(); err == nil && ok {
 		req.PolicyVersion = p.Version
@@ -145,7 +141,7 @@ func (d *Daemon) sync(ctx context.Context) {
 		req.CredentialsVersion = c.Version
 	}
 	if d.sendConfig {
-		req.ConfigJSON = d.configJSON
+		req.ConfigJSON = &d.configJSON
 	}
 	res, err := d.Syncer.Sync(ctx, req)
 	if err != nil {
@@ -173,8 +169,6 @@ func (d *Daemon) sync(ctx context.Context) {
 	}
 }
 
-// storeCredentials opens the sealed bundle, checks the repo answers with it, and saves it. A
-// bundle that fails is not acknowledged, so the controller keeps offering it.
 func (d *Daemon) storeCredentials(ctx context.Context, c syncer.Credentials) {
 	var creds seal.AgentCredentials
 	if err := seal.Open(c.Sealed, &creds, d.Identity); err != nil {
@@ -197,8 +191,6 @@ func (d *Daemon) storeCredentials(ctx context.Context, c syncer.Credentials) {
 	d.logger().InfoContext(ctx, "credentials stored; backups can run", "agent", creds.Agent, "version", creds.Version)
 }
 
-// applyPolicy validates the schedule before saving, so a bad policy can never stop the agent
-// from starting again.
 func (d *Daemon) applyPolicy(ctx context.Context, p state.Policy) {
 	if _, err := cron.ParseStandard(p.Schedule); err != nil {
 		d.logger().ErrorContext(ctx, "invalid schedule from controller; keeping the current one",
@@ -282,7 +274,6 @@ func (d *Daemon) startBackup(trigger Trigger, commandID string) {
 	})
 }
 
-// startRestore restores into the restore directory only. In-place restores need the host CLI.
 func (d *Daemon) startRestore(commandID, snapshotID string) {
 	d.runs.Go(func() {
 		ctx, done := d.runContext()
@@ -363,8 +354,6 @@ func (d *Daemon) result(ctx context.Context, commandID, status, result string) {
 	}
 }
 
-// scheduleRetry retries a failed scheduled backup with growing waits, but never past the next
-// scheduled run, which retries anyway.
 func (d *Daemon) scheduleRetry(ctx context.Context) {
 	d.mu.Lock()
 	defer d.mu.Unlock()

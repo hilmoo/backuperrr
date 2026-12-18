@@ -1,12 +1,9 @@
-// Package syncer talks to the controller. AgentEnroll sends the agent's public key; AgentSync
-// carries queued reports out and brings policy, credentials and commands back.
 package syncer
 
 import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
 
 	modelsv1 "proto/models/v1"
 	agentv1 "proto/services/agent/v1"
@@ -44,8 +41,7 @@ type Request struct {
 	PolicyVersion      int64
 	CredentialsVersion int64
 	ConfigHash         string
-	// ConfigJSON is sent only when set.
-	ConfigJSON string
+	ConfigJSON *string
 }
 
 type Result struct {
@@ -95,8 +91,8 @@ func (s *Syncer) Enroll(ctx context.Context, publicKey, hostname string) (Enroll
 	}, nil
 }
 
-// Sync sends queued reports and results, and removes them once the controller has stored them.
-// The returned policy is not saved: the caller validates it first.
+// Sync removes queued reports once the controller has stored them. It does not save the
+// returned policy.
 func (s *Syncer) Sync(ctx context.Context, in Request) (Result, error) {
 	pending, err := s.state.Pending()
 	if err != nil {
@@ -112,12 +108,9 @@ func (s *Syncer) Sync(ctx context.Context, in Request) (Result, error) {
 		PolicyVersion:      &in.PolicyVersion,
 		CredentialsVersion: &in.CredentialsVersion,
 		ConfigHash:         in.ConfigHash,
-		ConfigJson:         nil,
+		ConfigJson:         in.ConfigJSON,
 		Runs:               make([]*agentv1.AgentSyncRequest_SyncModelRun, 0, len(pending)),
 		CommandResults:     make([]*agentv1.AgentSyncRequest_SyncModelCommandResult, 0, len(results)),
-	}
-	if in.ConfigJSON != "" {
-		req.ConfigJson = &in.ConfigJSON
 	}
 	runIDs := make([]string, 0, len(pending))
 	for _, r := range pending {
@@ -155,7 +148,6 @@ func fromProto(d *modelsv1.SyncModelResponse) Result {
 		out.Policy = &state.Policy{
 			Version:  int64(p.GetVersion()),
 			Schedule: p.GetSchedule(),
-			MaxAge:   time.Duration(p.GetMaxAgeSeconds()) * time.Second,
 			Enabled:  p.GetEnabled(),
 		}
 	}

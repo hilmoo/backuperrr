@@ -9,7 +9,6 @@ import (
 	"backuperrr/worker/internal/store"
 )
 
-// Target is one repo the jobs maintain, from the static config or provisioned by the worker.
 type Target struct {
 	Name       string
 	Repository string
@@ -17,19 +16,16 @@ type Target struct {
 	Copy       *CopyTarget
 	MaxAge     time.Duration
 	Disabled   bool
-	// CreatedAt is when the worker provisioned the repo; zero for static repos.
-	CreatedAt time.Time
+	// CreatedAt is nil for static repos.
+	CreatedAt *time.Time
 }
 
 type CopyTarget struct {
 	Repository string
 	Env        []string
-	// FromEnv opens the main repo as restic copy's source.
 	FromEnv []string
 }
 
-// targets lists static repos first, then provisioned repos whose storage exists. A provisioned
-// repo with the name of a static one is skipped: the static entry wins.
 func (j *Jobs) targets(ctx context.Context) ([]Target, error) {
 	var out []Target
 	seen := map[string]bool{}
@@ -41,7 +37,7 @@ func (j *Jobs) targets(ctx context.Context) ([]Target, error) {
 			Copy:       nil,
 			MaxAge:     r.MaxAge,
 			Disabled:   false,
-			CreatedAt:  time.Time{},
+			CreatedAt:  nil,
 		}
 		if r.Copy != nil {
 			t.Copy = &CopyTarget{
@@ -90,7 +86,7 @@ func (j *Jobs) provisionedTarget(r store.Repo) (Target, error) {
 		Copy:       nil,
 		MaxAge:     0,
 		Disabled:   false,
-		CreatedAt:  r.CreatedAt,
+		CreatedAt:  &r.CreatedAt,
 	}
 	if r.CopyRepository != "" && r.CopyPassword != "" {
 		copyPw, copyErr := j.Vault.Open(r.CopyPassword)

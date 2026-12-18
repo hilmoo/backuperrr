@@ -46,8 +46,6 @@ func (s *service) AgentIDByAgentToken(ctx context.Context, agentToken string) (s
 	return a.ID, nil
 }
 
-// Enroll stores the agent's public key so the worker can provision it. The same key again is a
-// no-op; a different key is accepted only after the operator reset enrollment.
 func (s *service) Enroll(ctx context.Context, agentID string, in EnrollInput) (EnrollResult, error) {
 	if _, err := seal.ParseRecipient(in.PublicKey); err != nil {
 		return EnrollResult{}, fmt.Errorf("%w: %w", ErrInvalidKey, err)
@@ -74,8 +72,6 @@ func (s *service) Enroll(ctx context.Context, agentID string, in EnrollInput) (E
 	return result, nil
 }
 
-// Sync stores the agent's reports and hands back what changed for it. Alerts follow the runs:
-// a failed backup or restore opens one, the next ok run resolves it.
 func (s *service) Sync(ctx context.Context, agentID string, in SyncInput) (SyncResult, error) {
 	if err := validateSync(in); err != nil {
 		return SyncResult{}, err
@@ -188,8 +184,6 @@ func sortedByFinish(runs []RunReport) []RunReport {
 	return out
 }
 
-// detectAnomaly compares an ok backup with the median of earlier ok backups. A sudden jump in
-// changed files or added data is how ransomware encrypting the source looks from here.
 func detectAnomaly(r RunReport, history []RunReport, th AnomalyThresholds) (string, bool) {
 	if len(history) < th.MinHistory {
 		return "", false

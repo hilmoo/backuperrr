@@ -12,7 +12,6 @@ import (
 	"backuperrr/pkg/restic"
 )
 
-// Step names the lifecycle step a run failed in. The values match the controller's enum.
 type Step string
 
 const (
@@ -39,14 +38,13 @@ type Hooks struct {
 	PostRestore []Hook
 }
 
-// Restic is the part of the restic runner the engine uses.
 type Restic interface {
 	Backup(ctx context.Context, opts restic.BackupOptions) (restic.BackupSummary, error)
 	Restore(ctx context.Context, snapshot, target string, includes ...string) error
 }
 
 type Engine struct {
-	// Agent is the agent's name; it becomes the restic host and an agent:<name> tag.
+	// Agent becomes the restic host name and an agent:<name> tag.
 	Agent        string
 	Sources      []NamedSource
 	Hooks        Hooks
@@ -56,7 +54,6 @@ type Engine struct {
 	KeepRestores int
 }
 
-// Result is the outcome of one backup or restore run.
 type Result struct {
 	OK          bool
 	FailedStep  Step
@@ -67,7 +64,7 @@ type Result struct {
 	RestorePath string
 }
 
-// RestoreRequest selects what to restore. An empty Sources restores and verifies every source.
+// RestoreRequest with no Sources verifies and restores every source.
 type RestoreRequest struct {
 	RunID      string
 	SnapshotID string
@@ -75,9 +72,7 @@ type RestoreRequest struct {
 	Sources    []string
 }
 
-// Backup runs every source's backup lifecycle and one restic backup for all of them. PostBackup
-// runs in reverse order for every source whose PreBackup ran, and the post_backup hooks always
-// run; their errors become warnings and never turn a good backup into a failed one.
+// Backup reports errors after the backup step as Result.Warnings; they never fail the run.
 func (e *Engine) Backup(ctx context.Context, runID string) Result {
 	vars := Vars{"BACKUP_RUN_ID": runID, "BACKUP_STAGING_ROOT": e.StagingDir}
 	var res Result
@@ -169,8 +164,6 @@ func (e *Engine) prepare(ctx context.Context, runID string) (Plan, []int, Step, 
 	return plan, started, "", nil
 }
 
-// Restore restores a snapshot into a fresh folder under the restore directory and verifies it.
-// In-place, it then puts the restored data into the live locations between the restore hooks.
 func (e *Engine) Restore(ctx context.Context, req RestoreRequest) Result {
 	target := filepath.Join(e.RestoreDir, req.RunID)
 	vars := Vars{"BACKUP_RUN_ID": req.RunID, "BACKUP_SNAPSHOT_ID": req.SnapshotID, "BACKUP_RESTORED": target}
@@ -244,7 +237,7 @@ func (e *Engine) selectSources(names []string) ([]NamedSource, error) {
 	return out, nil
 }
 
-// pruneRestores keeps the newest KeepRestores folders. Run IDs are UUIDv7, so names sort by time.
+// Run IDs are UUIDv7, so restore folder names sort by time.
 func (e *Engine) pruneRestores() error {
 	entries, err := os.ReadDir(e.RestoreDir)
 	if err != nil {
@@ -298,7 +291,6 @@ func resetDir(dir string) error {
 	return os.MkdirAll(dir, 0o700)
 }
 
-// Overlaps reports whether a and b are the same path or one contains the other.
 func Overlaps(a, b string) bool {
 	a, b = filepath.Clean(a), filepath.Clean(b)
 	within := func(child, parent string) bool {

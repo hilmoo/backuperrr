@@ -363,8 +363,6 @@ func repoDelete(ctx context.Context, cmd *cli.Command) error {
 	return rt.store.DeleteRepo(ctx, name)
 }
 
-// purge deletes a repo folder on storage: through rclone for rclone: repositories, from disk for
-// local paths.
 func purge(ctx context.Context, repository string) error {
 	if remote, ok := strings.CutPrefix(repository, "rclone:"); ok {
 		out, err := exec.CommandContext(ctx, "rclone", "purge", remote).CombinedOutput()

@@ -21,9 +21,6 @@ func NewService(repo Repository, logger *slog.Logger) Service {
 	return &service{repo: repo, logger: logger, now: time.Now}
 }
 
-// Sync stores what the worker did and found, and hands back the agents to provision. Reports
-// about repos the controller does not know are skipped, not refused: the worker may also
-// manage repos made by hand.
 func (s *service) Sync(ctx context.Context, in SyncInput) (SyncResult, error) {
 	for _, a := range in.Alerts {
 		if a.Kind == "" || a.Kind == "unspecified" {

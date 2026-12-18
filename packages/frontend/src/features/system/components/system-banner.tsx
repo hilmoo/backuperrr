@@ -1,7 +1,6 @@
 import { Alert, Container } from "@mantine/core";
 import { useSystemStatus } from "../api/use-system-status";
 
-/** Warns when failures could go unnoticed: no worker, or nobody to notify. */
 export function SystemBanner() {
   const { data } = useSystemStatus();
   if (!data) {

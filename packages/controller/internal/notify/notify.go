@@ -1,5 +1,3 @@
-// Package notify tells people about alerts through generic channels: a JSON webhook and SMTP.
-// Vendor services (ntfy, Telegram, …) can sit behind the webhook.
 package notify
 
 import (
@@ -20,11 +18,11 @@ const (
 
 type Event struct {
 	Type EventType `json:"event"`
-	// Agent is empty for system-wide alerts.
-	Agent   string    `json:"agent,omitempty"`
+	// Agent is nil for system-wide alerts.
+	Agent   *string   `json:"agent,omitempty"`
 	Kind    string    `json:"kind"`
 	Message string    `json:"message"`
-	URL     string    `json:"url,omitempty"`
+	URL     *string   `json:"url,omitempty"`
 	At      time.Time `json:"at"`
 }
 
@@ -33,7 +31,7 @@ type Channel interface {
 	Send(ctx context.Context, e Event) error
 }
 
-// Notifier fans an event out to every channel. With no channels, Send does nothing.
+// Notifier with no channels sends nothing.
 type Notifier struct {
 	channels []Channel
 }
@@ -42,7 +40,6 @@ func New(channels ...Channel) *Notifier {
 	return &Notifier{channels: channels}
 }
 
-// Channels lists the configured channel names; empty means nobody is told about failures.
 func (n *Notifier) Channels() []string {
 	names := make([]string, 0, len(n.channels))
 	for _, c := range n.channels {
@@ -51,7 +48,7 @@ func (n *Notifier) Channels() []string {
 	return names
 }
 
-// Send delivers e on every channel and returns the joined errors of the ones that failed.
+// Send tries every channel and joins the errors of those that failed.
 func (n *Notifier) Send(ctx context.Context, e Event) error {
 	var errs []error
 	for _, c := range n.channels {
@@ -64,8 +61,8 @@ func (n *Notifier) Send(ctx context.Context, e Event) error {
 
 func (e Event) subject() string {
 	subject := fmt.Sprintf("[backup] %s: %s", e.Type, e.Kind)
-	if e.Agent != "" {
-		subject += " on " + e.Agent
+	if e.Agent != nil {
+		subject += " on " + *e.Agent
 	}
 	return subject
 }

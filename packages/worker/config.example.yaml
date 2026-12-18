@@ -1,23 +1,16 @@
-# Worker config (dev). The worker is the only part that deletes and the key authority for new
-# repos. Minimum retention lives here: the controller may ask to keep more, never less. The
-# worker has no listening port; it only connects out. Relative paths resolve from packages/worker.
+# Relative paths resolve from packages/worker.
 state_db: ../../data/worker/state.db
-# The worker's own age key; it encrypts the repo passwords stored in state_db.
 identity_file: ../../data/worker/identity.age
-# Operator age public keys; every recovery kit is sealed to them. Keep the private key offline.
 recovery_recipients_file: ../../data/operator.pub
-# Provisioned repos: <storage_root>/<agent name>. In production an rclone remote, e.g.
-# "rclone:main:backups"; the worker opens storage directly, never through the gateway.
+# Repos are <storage_root>/<agent name>.
 storage_root: ../../data/gateway
-# Optional second copy of every provisioned repo, e.g. "rclone:second:backups".
+# Empty turns copies off.
 copy_root: ""
-# The append-only gateway as agents reach it, and its login file (read-only for the gateway).
 gateway_url: http://localhost:8321
 gateway_htpasswd: ../../data/gateway-auth/htpasswd
-# Deadman's switch pinged after every freshness run, e.g. a Healthchecks.io URL.
 healthcheck_url: ""
-# A snapshot dated more than this before the previous listing, or in the future, stops pruning.
 max_snapshot_skew: 24h
+# The minimum; an agent's policy can only ask for more.
 retention:
   keep_within: 336h
   keep_daily: 7
@@ -32,5 +25,4 @@ schedule:
 drill:
   full_restore_max_bytes: 1073741824
   sample_percent: 5
-# Repos made by hand, maintained like provisioned ones. Prefer `backup-worker adopt`.
 repos: []

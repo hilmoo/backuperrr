@@ -62,10 +62,10 @@ func (s *service) NotificationTest(ctx context.Context) error {
 	}
 	err := s.notifier.Send(ctx, notify.Event{
 		Type:    notify.EventTest,
-		Agent:   "",
+		Agent:   nil,
 		Kind:    "test",
 		Message: "Test notification from the backup controller. If you can read this, alerts reach you.",
-		URL:     s.settings.PublicURL + "/system",
+		URL:     new(s.settings.PublicURL + "/system"),
 		At:      s.now().UTC(),
 	})
 	if err != nil {

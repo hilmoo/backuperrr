@@ -5,6 +5,7 @@ go 1.27.4
 require (
 	connectrpc.com/connect/v2 v2.2.0
 	connectrpc.com/grpcreflect/v2 v2.0.0
+	filippo.io/age v1.4.0
 	github.com/caarlos0/env/v11 v11.4.2
 	github.com/go-playground/validator/v10 v10.30.6
 	github.com/golang-migrate/migrate/v4 v4.20.1
@@ -17,6 +18,7 @@ require (
 )
 
 require (
+	filippo.io/hpke v0.4.0 // indirect
 	github.com/coder/websocket v1.8.15 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.16 // indirect

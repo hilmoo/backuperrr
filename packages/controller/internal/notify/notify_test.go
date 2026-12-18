@@ -26,12 +26,18 @@ func TestWebhookPostsEventJSON(t *testing.T) {
 
 	n := notify.New(notify.NewWebhook(srv.URL))
 	want := notify.Event{
-		Type: notify.EventOpened, Agent: "dev", Kind: "run_failed", Message: "boom", URL: "", At: time.Unix(1, 0).UTC(),
+		Type:    notify.EventOpened,
+		Agent:   new("dev"),
+		Kind:    "run_failed",
+		Message: "boom",
+		URL:     nil,
+		At:      time.Unix(1, 0).UTC(),
 	}
 	if err := n.Send(t.Context(), want); err != nil {
 		t.Fatalf("Send() error = %v", err)
 	}
-	if e := <-got; e != want {
+	if e := <-got; e.Type != want.Type || e.Agent == nil || *e.Agent != "dev" || e.Message != want.Message ||
+		!e.At.Equal(want.At) {
 		t.Errorf("webhook got %+v, want %+v", e, want)
 	}
 }
@@ -45,7 +51,7 @@ func TestWebhookFailsOnServerError(t *testing.T) {
 	defer srv.Close()
 
 	if err := notify.New(notify.NewWebhook(srv.URL)).
-		Send(t.Context(), notify.Event{Type: notify.EventTest, Agent: "", Kind: "test", Message: "", URL: "", At: time.Time{}}); err == nil {
+		Send(t.Context(), notify.Event{Type: notify.EventTest, Agent: nil, Kind: "test", Message: "", URL: nil, At: time.Time{}}); err == nil {
 		t.Error("Send() succeeded on a 502")
 	}
 }

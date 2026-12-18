@@ -10,8 +10,8 @@ import (
 	"time"
 )
 
-// SMTP sends each event as a plain-text mail. net/smtp upgrades to STARTTLS when the server
-// offers it and refuses PLAIN auth over an unencrypted connection to a remote host.
+// SMTP relies on net/smtp, which upgrades to STARTTLS when the server offers it and refuses
+// PLAIN auth over an unencrypted connection to a remote host.
 type SMTP struct {
 	Host     string
 	Port     int
@@ -44,8 +44,8 @@ func (s *SMTP) message(e Event) []byte {
 	b.WriteString("Content-Type: text/plain; charset=utf-8\r\n\r\n")
 	b.WriteString(e.Message)
 	b.WriteString("\r\n")
-	if e.URL != "" {
-		fmt.Fprintf(&b, "\r\n%s\r\n", e.URL)
+	if e.URL != nil {
+		fmt.Fprintf(&b, "\r\n%s\r\n", *e.URL)
 	}
 	return []byte(b.String())
 }

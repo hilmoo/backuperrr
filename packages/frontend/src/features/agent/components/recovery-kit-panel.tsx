@@ -15,7 +15,6 @@ function download(filename: string, content: string) {
   URL.revokeObjectURL(url);
 }
 
-/** The recovery kit opens the repo without this system; it is sealed to the operator's key. */
 export function RecoveryKitPanel({ agent }: { agent: AgentModelBase }) {
   const provisioned =
     (agent.credentialsVersion ?? 0) > 0 || agent.status === DbSchemaAgentStatus.READY;

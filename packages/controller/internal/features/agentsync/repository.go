@@ -173,8 +173,6 @@ func saveConfig(ctx context.Context, q *db.Queries, a Agent, in SyncInput, nowUn
 	return false, helper.MapDBError(err, "agentsync: save config", nil, nil)
 }
 
-// handOverCredentials returns the sealed credentials while the agent holds an older version,
-// and forgets them once the agent reports it has stored them.
 func handOverCredentials(ctx context.Context, q *db.Queries, a Agent, agentVersion int64) (*Credentials, error) {
 	if a.SealedCredentials == nil {
 		return nil, nil //nolint:nilnil // no credentials to hand over is not an error

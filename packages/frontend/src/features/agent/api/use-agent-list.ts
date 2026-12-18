@@ -10,7 +10,6 @@ export const agentListQueryKey = () =>
 export const agentGetQueryKey = () =>
   createConnectQueryKey({ schema: agentGet, cardinality: "finite" });
 
-/** Refreshes every cached view of agents after a change to one of them. */
 export async function invalidateAgents(queryClient: QueryClient) {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: agentListQueryKey() }),

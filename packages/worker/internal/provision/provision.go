@@ -1,6 +1,3 @@
-// Package provision creates an agent's repo and credentials. The worker is the key authority: it
-// generates every password, keeps its own encrypted, and hands the agent and the operator their
-// share sealed to their public keys, so the controller only ever relays ciphertext.
 package provision
 
 import (
@@ -23,7 +20,6 @@ import (
 	"backuperrr/worker/internal/store"
 )
 
-// StepRekey adds a new agent key to an existing repo after the agent enrolled with a new key.
 const StepRekey store.Step = "rekey"
 
 var ErrRepoExists = errors.New("repo exists; adopt it with backup-worker adopt")
@@ -35,7 +31,6 @@ type Request struct {
 	CredentialsVersion int64
 }
 
-// Vault encrypts the worker's copies of repo passwords to the worker's own identity.
 type Vault struct {
 	Identity  age.Identity
 	Recipient string
@@ -58,8 +53,7 @@ type Provisioner struct {
 	Now     func() time.Time
 }
 
-// Provision runs the remaining steps for req and saves progress after each, so a crash resumes.
-// It ends with the sealed credentials stored and waiting to be reported.
+// Provision saves progress after each step, so calling it again after a crash resumes.
 func (p *Provisioner) Provision(ctx context.Context, req Request) error {
 	if err := p.Config.CanProvision(); err != nil {
 		return err
@@ -115,8 +109,8 @@ func (p *Provisioner) newRepo(ctx context.Context, req Request) (store.Repo, err
 	repository := joinRepo(p.Config.StorageRoot, req.Name)
 	probe := p.Restic
 	probe.Env = []string{"RESTIC_REPOSITORY=" + repository, "RESTIC_PASSWORD=probe-for-an-existing-repo"}
-	if _, err := probe.Exists(ctx); restic.ExitCode(err) != restic.ExitRepoNotFound {
-		if err == nil || restic.ExitCode(err) == restic.ExitWrongPassword {
+	if _, err := probe.Exists(ctx); !restic.HasExitCode(err, restic.ExitRepoNotFound) {
+		if err == nil || restic.HasExitCode(err, restic.ExitWrongPassword) {
 			return store.Repo{}, ErrRepoExists
 		}
 		return store.Repo{}, fmt.Errorf("probe %s: %w", repository, err)
@@ -167,7 +161,6 @@ func (p *Provisioner) step(ctx context.Context, r *store.Repo) (store.Step, erro
 	return "", fmt.Errorf("unknown step %q", r.Step)
 }
 
-// seal makes the agent's and the operator's bundles from the stored passwords.
 func (p *Provisioner) seal(r *store.Repo) error {
 	agentPw, err := p.Vault.Open(r.AgentPassword)
 	if err != nil {
@@ -200,7 +193,6 @@ func (p *Provisioner) seal(r *store.Repo) error {
 	return err
 }
 
-// MarkReported records that the controller accepted the sealed bundles.
 func (p *Provisioner) MarkReported(ctx context.Context, name string) error {
 	r, err := p.Store.Repo(ctx, name)
 	if err != nil {
@@ -277,7 +269,6 @@ func (p *Provisioner) addKey(ctx context.Context, repo restic.Runner, sealedPass
 	return repo.AddKey(ctx, filepath.Clean(f.Name()))
 }
 
-// runner opens a repo with the worker's own password for it.
 func (p *Provisioner) runner(repository, sealedPassword string) (restic.Runner, error) {
 	r := p.Restic
 	pw, err := p.Vault.Open(sealedPassword)
@@ -300,8 +291,6 @@ func joinRepo(root, name string) string {
 	return strings.TrimRight(root, "/") + "/" + name
 }
 
-// gatewayRepository is the restic repository string an agent uses: the gateway URL with the
-// agent's login, pointing at its private repo folder.
 func gatewayRepository(gatewayURL, name, password string) (string, error) {
 	u, err := url.Parse(gatewayURL)
 	if err != nil {

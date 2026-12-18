@@ -48,7 +48,7 @@ func fromProtoSync(req *workerv1.WorkerSyncRequest) SyncInput {
 	}
 	for _, a := range req.GetAlerts() {
 		in.Alerts = append(in.Alerts, AlertReport{
-			Agent:   a.GetAgent(),
+			Agent:   a.Agent,
 			Kind:    enumx.ToDB(a.GetKind().String(), alertKindPrefix),
 			Message: a.GetMessage(),
 			Open:    a.GetOpen(),

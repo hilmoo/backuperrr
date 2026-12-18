@@ -23,7 +23,6 @@ const suspicious = new Set([
   DbSchemaAlertKind.SNAPSHOT_DATE_MISMATCH,
 ]);
 
-/** Derives one badge from the agent's status and its open alerts, worst first. */
 export function agentHealth(agent: AgentModelBase, openAlerts: AlertModelBase[]): Health {
   const kinds = new Set(openAlerts.filter((a) => a.agentId === agent.id).map((a) => a.kind));
   const any = (set: Set<DbSchemaAlertKind>) => [...kinds].some((k) => set.has(k));

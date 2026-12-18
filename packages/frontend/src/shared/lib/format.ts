@@ -16,7 +16,6 @@ export function formatDate(ts: Timestamp | undefined): string {
   return ts ? timestampDate(ts).toLocaleString() : "—";
 }
 
-/** Formats how long ago a moment was, e.g. "5 min ago". */
 export function formatAgo(ts: Timestamp | undefined, now: Date = new Date()): string {
   if (!ts) {
     return "never";
@@ -71,7 +70,7 @@ export function formatSeconds(seconds: number | undefined): string {
   return `${Math.round(seconds / MINUTE)} min`;
 }
 
-/** Describes a cron expression in words, or returns undefined when it does not parse. */
+/** Undefined when the expression does not parse. */
 export function describeCron(expr: string): string | undefined {
   try {
     return cronstrue.toString(expr, { use24HourTimeFormat: true });
@@ -80,7 +79,7 @@ export function describeCron(expr: string): string | undefined {
   }
 }
 
-/** The next time a cron expression fires, in the browser's time zone. */
+/** In the browser's time zone; undefined when the expression does not parse. */
 export function nextCronRun(expr: string, from: Date = new Date()): Date | undefined {
   try {
     return CronExpressionParser.parse(expr, { currentDate: from }).next().toDate();

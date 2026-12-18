@@ -67,7 +67,7 @@ func TestPolicyRoundTrip(t *testing.T) {
 	if _, ok, _ := s.Policy(); ok {
 		t.Fatal("fresh store has a policy")
 	}
-	want := state.Policy{Version: 8, Schedule: "15 * * * *", MaxAge: 3 * time.Hour, Enabled: true}
+	want := state.Policy{Version: 8, Schedule: "15 * * * *", Enabled: true}
 	if err = s.SavePolicy(want); err != nil {
 		t.Fatal(err)
 	}

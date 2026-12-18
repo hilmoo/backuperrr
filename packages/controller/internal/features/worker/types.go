@@ -24,8 +24,8 @@ type SnapshotReport struct {
 }
 
 type AlertReport struct {
-	// Agent is empty for system-wide alerts.
-	Agent   string
+	// Agent is nil for system-wide alerts.
+	Agent   *string
 	Kind    string
 	Message string
 	Open    bool
@@ -65,7 +65,5 @@ type SyncResult struct {
 	Provision []ProvisionRequest
 	Agents    []AgentRef
 	Retention []RetentionRequest
-	// Skipped explains parts of the report that were ignored, e.g. snapshots of repos the
-	// controller does not know.
-	Skipped []string
+	Skipped   []string
 }

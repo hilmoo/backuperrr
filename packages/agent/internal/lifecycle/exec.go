@@ -10,15 +10,13 @@ import (
 	"time"
 )
 
-// DefaultTimeout bounds a hook or command when its config sets none.
 const DefaultTimeout = 5 * time.Minute
 
 const outputTail = 4 << 10
 
-// Vars are the BACKUP_* run variables available to hooks and command drivers.
 type Vars map[string]string
 
-// Expand replaces ${NAME} and $NAME in s from vars, then from the process environment.
+// Expand looks names up in vars first, then in the process environment.
 func (v Vars) Expand(s string) string {
 	return os.Expand(s, func(name string) string {
 		if val, ok := v[name]; ok {
@@ -28,8 +26,7 @@ func (v Vars) Expand(s string) string {
 	})
 }
 
-// RunArgv runs argv without a shell after expanding variables in every element. It returns the
-// last 4 KiB of combined output, which callers attach to errors.
+// RunArgv runs without a shell and returns at most the last 4 KiB of combined output.
 func RunArgv(ctx context.Context, argv []string, vars Vars, timeout time.Duration) (string, error) {
 	if len(argv) == 0 {
 		return "", errors.New("empty command")
@@ -67,13 +64,11 @@ func RunArgv(ctx context.Context, argv []string, vars Vars, timeout time.Duratio
 	return tail, nil
 }
 
-// Hook is one local command run at a lifecycle point.
 type Hook struct {
 	Run     []string
 	Timeout time.Duration
 }
 
-// RunHooks runs hooks in order and stops at the first failure.
 func RunHooks(ctx context.Context, hooks []Hook, vars Vars) error {
 	for _, h := range hooks {
 		if out, err := RunArgv(ctx, h.Run, vars, h.Timeout); err != nil {

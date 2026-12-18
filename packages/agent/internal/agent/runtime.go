@@ -1,5 +1,3 @@
-// Package agent runs backups and restores and, as a daemon, owns the schedule: it runs its own
-// cron from the cached policy, so a controller outage only delays reports.
 package agent
 
 import (
@@ -26,8 +24,8 @@ var (
 	ErrNoCredentials = errors.New("no repo credentials yet: waiting for provisioning")
 )
 
-// Runtime runs one backup or restore at a time across every process sharing the state
-// directory, and queues the report for the next sync.
+// Runtime is safe to use from several processes sharing one state directory: runs are
+// serialised by a file lock.
 type Runtime struct {
 	Env    config.Config
 	Local  localconfig.Config
@@ -35,15 +33,13 @@ type Runtime struct {
 	Logger *slog.Logger
 }
 
-// Repo is where and how to reach the agent's repository.
 type Repo struct {
 	Agent string
 	Env   []string
 }
 
-// Repo returns the repository from the environment (manual mode) or from the stored
-// credentials. agentName is used in manual mode, where no credentials name the agent.
-func (rt *Runtime) Repo(agentName string) (Repo, error) {
+// Repo uses agentName only in manual mode, where no stored credentials carry the name.
+func (rt *Runtime) Repo(agentName *string) (Repo, error) {
 	cache := "RESTIC_CACHE_DIR=" + rt.State.Path("restic-cache")
 	if rt.Env.Manual() {
 		env := []string{"RESTIC_REPOSITORY=" + rt.Env.ManualRepository, cache}
@@ -52,10 +48,10 @@ func (rt *Runtime) Repo(agentName string) (Repo, error) {
 		} else {
 			env = append(env, "RESTIC_PASSWORD="+rt.Env.ManualPassword)
 		}
-		if agentName == "" {
+		if agentName == nil {
 			return Repo{}, errors.New("agent name unknown: sync with the controller once first")
 		}
-		return Repo{Agent: agentName, Env: env}, nil
+		return Repo{Agent: *agentName, Env: env}, nil
 	}
 	creds, ok, err := rt.State.Credentials()
 	if err != nil {
@@ -86,7 +82,6 @@ func (rt *Runtime) engine(repo Repo) *lifecycle.Engine {
 	}
 }
 
-// Trigger says what started a run; the values match the controller's enum.
 type Trigger string
 
 const (
@@ -95,8 +90,8 @@ const (
 	TriggerRetry    Trigger = "retry"
 )
 
-// Backup runs one backup and queues its report. It returns ErrBusy without doing anything while
-// another run holds the run lock; a failed backup is reported, not returned.
+// Backup returns ErrBusy while another run holds the run lock. A failed backup is queued as a
+// report, not returned as an error.
 func (rt *Runtime) Backup(ctx context.Context, repo Repo, trigger Trigger, commandID string) (state.RunReport, error) {
 	unlock, err := rt.State.TryLock(runLock)
 	if err != nil {
@@ -116,8 +111,7 @@ func (rt *Runtime) Backup(ctx context.Context, repo Repo, trigger Trigger, comma
 	return report, rt.State.Enqueue(report)
 }
 
-// Restore restores into the restore directory, verifies, and with req.InPlace puts the data
-// back into its live locations. The report is queued like a backup's.
+// Restore returns ErrBusy like Backup; a failed restore is queued as a report.
 func (rt *Runtime) Restore(
 	ctx context.Context,
 	repo Repo,

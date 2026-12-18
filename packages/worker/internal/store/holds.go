@@ -14,7 +14,7 @@ type Hold struct {
 	Since  time.Time
 }
 
-// AddHold stops pruning a repo. An existing hold keeps its first reason and time.
+// AddHold keeps the first reason and time of an existing hold.
 func (s *Store) AddHold(ctx context.Context, repo, reason string, now time.Time) error {
 	_, err := s.db.ExecContext(ctx, `INSERT INTO holds (repo, reason, since) VALUES (?, ?, ?)
 		ON CONFLICT (repo) DO NOTHING`, repo, reason, now.Unix())
@@ -24,7 +24,6 @@ func (s *Store) AddHold(ctx context.Context, repo, reason string, now time.Time)
 	return nil
 }
 
-// Held reports whether the repo has a hold.
 func (s *Store) Held(ctx context.Context, repo string) (bool, error) {
 	var one int
 	err := s.db.QueryRowContext(ctx, `SELECT 1 FROM holds WHERE repo = ?`, repo).Scan(&one)
@@ -56,8 +55,7 @@ func (s *Store) Holds(ctx context.Context) ([]Hold, error) {
 	return out, rows.Err()
 }
 
-// ClearHold removes the hold and marks the repo's suspicious snapshots reviewed, so they do not
-// raise it again. Only the worker CLI calls this.
+// ClearHold also marks the repo's suspicious snapshots reviewed, so they do not raise it again.
 func (s *Store) ClearHold(ctx context.Context, repo string) (int64, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

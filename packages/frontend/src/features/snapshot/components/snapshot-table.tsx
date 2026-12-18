@@ -6,7 +6,6 @@ import { useSnapshotList } from "../api/use-snapshot-list";
 
 const SKEW_MS = 24 * 60 * 60 * 1000;
 
-/** True when the client-chosen date is far from when the worker first saw the snapshot. */
 export function isSkewed(s: SnapshotModelBase): boolean {
   const taken = toDate(s.takenAt);
   const seen = toDate(s.firstSeenAt);

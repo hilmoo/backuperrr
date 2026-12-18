@@ -11,7 +11,7 @@ import (
 	"backuperrr/pkg/token"
 )
 
-// namePattern keeps names safe as a restic repo folder and a gateway login.
+// namePattern keeps names valid as a restic repo folder and an htpasswd user.
 var namePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}$`)
 
 type Service interface {
@@ -40,8 +40,6 @@ func NewService(repo Repository) Service {
 	return &service{repo: repo, now: time.Now}
 }
 
-// Create registers an agent and returns its token. Only the token's hash is stored, so this is
-// the only time anyone sees it.
 func (s *service) Create(ctx context.Context, in CreateInput) (Created, error) {
 	if !namePattern.MatchString(in.Name) {
 		return Created{}, fmt.Errorf(
@@ -97,8 +95,6 @@ func (s *service) Cancel(ctx context.Context, agentID string) (string, error) {
 	return s.repo.QueueCommand(ctx, agentID, CommandCancel, nil, s.now())
 }
 
-// Restore queues a restore into the agent's restore directory. The agent never restores over
-// live data on a controller command.
 func (s *service) Restore(ctx context.Context, agentID, snapshotID string) (string, error) {
 	a, err := s.activeAgent(ctx, agentID)
 	if err != nil {
@@ -153,8 +149,6 @@ func (s *service) MarkRecoveryKitSaved(ctx context.Context, agentID string) erro
 	return s.repo.MarkRecoveryKitSaved(ctx, agentID, s.now())
 }
 
-// Delete removes a disabled agent from the controller only. Its repo stays on storage, and the
-// worker keeps applying its minimum retention until someone deletes it on the backup box.
 func (s *service) Delete(ctx context.Context, agentID string) error {
 	a, err := s.repo.Get(ctx, agentID)
 	if err != nil {

@@ -1,9 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# Targets: controller, worker, agent. Build one with `docker build --target <name> .`, and stamp
-# versions with `--build-arg VERSION=...`. The agent image holds the generic drivers (files,
-# sqlite, command) and restic; an image for a command source that needs more tools (pg_dump
-# matching the server's major version, ...) builds FROM agent.
+# Targets: controller, worker, agent. `docker build --target <name> --build-arg VERSION=... .`
 
 ARG NODE_VERSION=24
 ARG GO_VERSION=1.27

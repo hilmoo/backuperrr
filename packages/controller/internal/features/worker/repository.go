@@ -156,13 +156,13 @@ func saveAlerts(
 	var skipped []string
 	for _, a := range alerts {
 		key := helper.AlertKey{AgentID: nil, Kind: a.Kind}
-		if a.Agent != "" {
-			agentID, found, err := names.resolve(ctx, a.Agent)
+		if a.Agent != nil {
+			agentID, found, err := names.resolve(ctx, *a.Agent)
 			if err != nil {
 				return nil, err
 			}
 			if !found {
-				skipped = append(skipped, fmt.Sprintf("alert %s for unknown agent %q: %s", a.Kind, a.Agent, a.Message))
+				skipped = append(skipped, fmt.Sprintf("alert %s for unknown agent %q: %s", a.Kind, *a.Agent, a.Message))
 				continue
 			}
 			key.AgentID = &agentID

@@ -1,4 +1,3 @@
-// Package testenv sets up local restic repos and worker state for integration tests.
 package testenv
 
 import (
@@ -34,7 +33,7 @@ const (
 	samplePercent = 5
 )
 
-// New skips the test when restic is missing and returns a worker config whose storage is local.
+// New skips the test when restic is missing.
 func New(t *testing.T) *Env {
 	t.Helper()
 	if _, err := exec.LookPath("restic"); err != nil {
@@ -85,14 +84,12 @@ func (e *Env) Provisioner() *provision.Provisioner {
 	}
 }
 
-// Runner opens repository with password.
 func (e *Env) Runner(repository, password string) restic.Runner {
 	r := e.Restic
 	r.Env = append(append([]string{}, e.Restic.Env...), "RESTIC_REPOSITORY="+repository, "RESTIC_PASSWORD="+password)
 	return r
 }
 
-// WriteFile creates a file below the env root and returns its path.
 func (e *Env) WriteFile(t *testing.T, rel, content string) string {
 	t.Helper()
 	p := filepath.Join(e.Root, rel)

@@ -12,7 +12,6 @@ import (
 )
 
 type Repository interface {
-	// WorkerState returns the worker's last sync and version; found is false before the first sync.
 	WorkerState(ctx context.Context) (time.Time, string, bool, error)
 }
 

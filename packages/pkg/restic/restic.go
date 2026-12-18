@@ -63,19 +63,25 @@ const (
 
 var ErrNoSummary = errors.New("restic: backup finished without a summary")
 
-// Exit codes restic documents for scripting.
+// Exit codes from https://restic.readthedocs.io/en/stable/075_scripting.html
 const (
 	ExitRepoNotFound  = 10
 	ExitRepoLocked    = 11
 	ExitWrongPassword = 12
 )
 
-// ExitCode returns restic's exit code from an error returned by a Runner method, or -1.
-func ExitCode(err error) int {
+// ExitCode is false when err does not come from a restic process that exited.
+func ExitCode(err error) (int, bool) {
 	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
-		return exitErr.ExitCode()
+		return exitErr.ExitCode(), true
 	}
-	return -1
+	return 0, false
+}
+
+// HasExitCode reports whether err comes from restic exiting with code.
+func HasExitCode(err error, code int) bool {
+	got, ok := ExitCode(err)
+	return ok && got == code
 }
 
 func (r Runner) Backup(ctx context.Context, opts BackupOptions) (BackupSummary, error) {
@@ -202,8 +208,7 @@ func (r Runner) AddKey(ctx context.Context, newPasswordFile string) error {
 	return err
 }
 
-// InitCopyOf creates this repository with the chunker parameters of the repository in fromEnv
-// (RESTIC_FROM_REPOSITORY, RESTIC_FROM_PASSWORD_FILE), so restic copy deduplicates well.
+// InitCopyOf reads the source repository from RESTIC_FROM_* variables in fromEnv.
 func (r Runner) InitCopyOf(ctx context.Context, fromEnv []string) error {
 	runner := r
 	runner.Env = append(append([]string{}, r.Env...), fromEnv...)
@@ -211,8 +216,7 @@ func (r Runner) InitCopyOf(ctx context.Context, fromEnv []string) error {
 	return err
 }
 
-// Exists reports whether a repository answers at RESTIC_REPOSITORY with the configured
-// password. Any failure, including a wrong password, reports false with the error.
+// Exists reports false with the error for any failure, including a wrong password.
 func (r Runner) Exists(ctx context.Context) (bool, error) {
 	if _, err := r.run(ctx, "cat", "config"); err != nil {
 		return false, err
@@ -220,8 +224,7 @@ func (r Runner) Exists(ctx context.Context) (bool, error) {
 	return true, nil
 }
 
-// Restore restores snapshot (an ID or "latest") into target. Paths keep their absolute layout
-// below target, e.g. /data/x lands in <target>/data/x.
+// Restore keeps absolute paths below target: /data/x lands in <target>/data/x.
 func (r Runner) Restore(ctx context.Context, snapshot, target string, includes ...string) error {
 	args := []string{"restore", "--target", target}
 	for _, inc := range includes {
@@ -232,24 +235,20 @@ func (r Runner) Restore(ctx context.Context, snapshot, target string, includes .
 	return err
 }
 
-// Unlock removes stale locks only; it never passes --remove-all.
 func (r Runner) Unlock(ctx context.Context) error {
 	_, err := r.run(ctx, "unlock")
 	return err
 }
 
-// Lock is a repository lock as restic stores it.
 type Lock struct {
-	ID       string    `json:"-"`
-	Time     time.Time `json:"time"`
-	Hostname string    `json:"hostname"`
-	Username string    `json:"username"`
-	PID      int       `json:"pid"`
-	// Exclusive is true for locks held by prune, forget and similar.
-	Exclusive bool `json:"exclusive"`
+	ID        string    `json:"-"`
+	Time      time.Time `json:"time"`
+	Hostname  string    `json:"hostname"`
+	Username  string    `json:"username"`
+	PID       int       `json:"pid"`
+	Exclusive bool      `json:"exclusive"`
 }
 
-// Locks lists the repository's locks with their holder.
 func (r Runner) Locks(ctx context.Context) ([]Lock, error) {
 	out, err := r.run(ctx, "list", "locks", "--no-lock")
 	if err != nil {
@@ -271,13 +270,12 @@ func (r Runner) Locks(ctx context.Context) ([]Lock, error) {
 	return locks, nil
 }
 
-// Stats is the restore size of a snapshot.
 type Stats struct {
 	TotalSize      int64 `json:"total_size"`
 	TotalFileCount int64 `json:"total_file_count"`
 }
 
-// RestoreSize returns how many files and bytes restoring snapshot would write.
+// RestoreSize counts directories as files, as restic does.
 func (r Runner) RestoreSize(ctx context.Context, snapshot string) (Stats, error) {
 	out, err := r.run(ctx, "stats", "--json", "--mode", "restore-size", "--", snapshot)
 	if err != nil {
@@ -290,14 +288,12 @@ func (r Runner) RestoreSize(ctx context.Context, snapshot string) (Stats, error)
 	return s, nil
 }
 
-// Node is one entry of a snapshot listing.
 type Node struct {
 	Type string `json:"type"`
 	Path string `json:"path"`
 	Size int64  `json:"size"`
 }
 
-// Ls lists every file and directory in snapshot.
 func (r Runner) Ls(ctx context.Context, snapshot string) ([]Node, error) {
 	out, err := r.run(ctx, "ls", "--json", "--", snapshot)
 	if err != nil {

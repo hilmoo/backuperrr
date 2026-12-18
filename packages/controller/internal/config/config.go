@@ -27,7 +27,6 @@ type Config struct {
 	DatabaseURL    string `env:"DATABASE_URL,required"`
 	MigrateOnStart bool   `env:"MIGRATE_ON_START"`
 
-	// PublicURL is the controller as agents and people reach it, for snippets and notification links.
 	PublicURL string `env:"PUBLIC_URL" envDefault:"http://localhost:8080"`
 
 	Notify  Notify  `envPrefix:"NOTIFY_"`

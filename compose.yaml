@@ -1,9 +1,4 @@
-# The backup box: controller, append-only gateway, maintenance worker and a TLS proxy.
-# Each service gets only its own secrets. The worker publishes no port. The controller shares no
-# volume with the gateway or the worker: the only secrets it handles are ciphertext it cannot open.
-#
-#   cp deploy/backup-box/.env.example .env   # then fill it in; see deploy/backup-box/README.md
-#   docker compose up -d
+# Setup: deploy/backup-box/README.md
 services:
   caddy:
     image: caddy:2
@@ -39,8 +34,7 @@ services:
       - controller-data:/data
     restart: unless-stopped
 
-  # No custom code: rclone serve restic in append-only mode, one login per agent. The worker
-  # writes the logins; rclone reloads the file when it changes.
+  # rclone reloads the htpasswd file when it changes.
   gateway:
     image: rclone/rclone:1.75.0
     command:

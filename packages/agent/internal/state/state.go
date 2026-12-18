@@ -1,6 +1,3 @@
-// Package state keeps what the agent must not lose across restarts in its private state
-// directory: the last policy, the credentials, and the run reports and command results the
-// controller has not acknowledged yet.
 package state
 
 import (
@@ -28,13 +25,11 @@ var ErrLocked = errors.New("state: locked by another process")
 type Policy struct {
 	Version  int64  `json:"version"`
 	Schedule string `json:"schedule"`
-	// MaxAge is informational on the agent; the controller alerts on it.
-	MaxAge  time.Duration `json:"max_age"`
-	Enabled bool          `json:"enabled"`
+	Enabled  bool   `json:"enabled"`
 }
 
 type RunReport struct {
-	// ID is a UUIDv7, so sorting by ID sorts by start time.
+	// ID is a UUIDv7, so the queue sorts by start time.
 	ID           string    `json:"id"`
 	Kind         string    `json:"kind"`
 	Trigger      string    `json:"trigger"`
@@ -61,8 +56,7 @@ type CommandResult struct {
 	Result string `json:"result,omitempty"`
 }
 
-// Store is safe for several processes sharing one state directory: every write goes to a temp
-// file that is renamed into place.
+// Store is safe for several processes sharing one state directory.
 type Store struct {
 	dir string
 }
@@ -78,7 +72,6 @@ func Open(dir string) (*Store, error) {
 
 func (s *Store) Path(name string) string { return filepath.Join(s.dir, name) }
 
-// Policy returns the cached policy and false when none has been saved yet.
 func (s *Store) Policy() (Policy, bool, error) {
 	var p Policy
 	found, err := readJSONIfExists(s.Path("policy.json"), &p)
@@ -89,7 +82,6 @@ func (s *Store) SavePolicy(p Policy) error {
 	return writeJSON(s.Path("policy.json"), p)
 }
 
-// Credentials returns the stored repo credentials and false before provisioning.
 func (s *Store) Credentials() (seal.AgentCredentials, bool, error) {
 	var c seal.AgentCredentials
 	found, err := readJSONIfExists(s.Path("credentials.json"), &c)
@@ -104,12 +96,11 @@ func (s *Store) Enqueue(r RunReport) error {
 	return writeJSON(filepath.Join(s.dir, queueDir, r.ID+".json"), r)
 }
 
-// Pending returns queued run reports, oldest first.
+// Pending returns the oldest report first.
 func (s *Store) Pending() ([]RunReport, error) {
 	return readAll[RunReport](filepath.Join(s.dir, queueDir))
 }
 
-// Ack removes run reports the controller has stored.
 func (s *Store) Ack(ids ...string) error {
 	return removeAll(filepath.Join(s.dir, queueDir), ids)
 }
@@ -126,8 +117,7 @@ func (s *Store) AckResults(ids ...string) error {
 	return removeAll(filepath.Join(s.dir, resultsDir), ids)
 }
 
-// TryLock takes an exclusive advisory lock on <state>/<name> without waiting. The lock is
-// released by the returned func or when the process exits.
+// TryLock does not wait. The lock is held until the returned func runs or the process exits.
 func (s *Store) TryLock(name string) (func(), error) {
 	f, err := os.OpenFile(s.Path(name), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
@@ -212,11 +202,14 @@ type identity struct {
 	Name string `json:"name"`
 }
 
-// AgentName returns the name the controller last reported, or "" before the first sync.
-func (s *Store) AgentName() (string, error) {
+// AgentName is nil before the controller first named the agent.
+func (s *Store) AgentName() (*string, error) {
 	var id identity
-	_, err := readJSONIfExists(s.Path("agent.json"), &id)
-	return id.Name, err
+	found, err := readJSONIfExists(s.Path("agent.json"), &id)
+	if err != nil || !found {
+		return nil, err
+	}
+	return &id.Name, nil
 }
 
 func (s *Store) SaveAgentName(name string) error {

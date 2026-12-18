@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end check of the whole flow on one machine, with no shared state with `task dev`:
-# controller + append-only gateway + worker + agent, then create agent -> enroll -> provision ->
-# backup -> UI restore -> backdated junk -> alerts. Needs go, restic, rclone, curl and jq.
+# Needs go, restic, rclone, curl and jq. Uses its own temp dir and ports, not data/.
 set -euo pipefail
 unset RESTIC_REPOSITORY RESTIC_PASSWORD RESTIC_PASSWORD_FILE AGENT_MANIFEST WORKER_SCRATCH_DIR
 

@@ -1,34 +1,20 @@
-# Local agent config: what this agent backs up and which local hooks it runs. It stays on the
-# host. The controller shows it read-only and can change when backups run, never what they read
-# or execute. Paths must be absolute.
-#
-# Used until the controller sends a policy, and whenever the cached one is invalid.
+# Paths must be absolute.
 schedule: "*/15 * * * *"
-# Controller-triggered restores and drills land here; it must not overlap any source path.
+# Must not overlap any source path.
 restore_dir: /workspaces/backuperrr/data/agent/restore
 keep_restores: 1
 
-# Backed up together, in this order, into one snapshot.
 sources:
   - name: sample
     driver: files
     files:
       paths: [/workspaces/backuperrr/data/sample]
       excludes: ["*.tmp"]
-  # - name: db
-  #   driver: sqlite
-  #   sqlite: { path: /data/app.sqlite3 }
-  # - name: dump
-  #   driver: command
-  #   command:
-  #     backup: ["pg_dump", "-Fc", "-Z0", "-f", "${BACKUP_STAGING}/db.dump"]
-  #     verify: ["pg_restore", "--list", "${BACKUP_STAGING}/db.dump"]
-  #     restore: ["pg_restore", "--clean", "-d", "app", "${BACKUP_RESTORED}/db.dump"]
 
 # argv only, no shell. Each hook has an optional timeout (default 5m).
 hooks:
   pre_backup: []
-  post_backup: []   # always runs, also after a failure
+  post_backup: []
   on_failure: []
-  pre_restore: []   # in-place restores only
+  pre_restore: []
   post_restore: []

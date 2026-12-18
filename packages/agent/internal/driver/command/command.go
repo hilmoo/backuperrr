@@ -1,5 +1,3 @@
-// Package command backs up whatever a local command writes into staging, e.g. a database dump.
-// The commands come from the host's agent.yaml and run without a shell.
 package command
 
 import (
@@ -12,13 +10,11 @@ import (
 )
 
 type Config struct {
-	// Backup writes into $BACKUP_STAGING.
+	// Backup must write into $BACKUP_STAGING.
 	Backup []string `yaml:"backup"`
-	// Verify checks what Backup wrote; optional.
+	// Verify, VerifyRestore and Restore are optional; the restore commands read $BACKUP_RESTORED.
 	Verify []string `yaml:"verify"`
-	// VerifyRestore checks a restored copy in $BACKUP_RESTORED; optional.
 	VerifyRestore []string `yaml:"verify_restore"`
-	// Restore loads $BACKUP_RESTORED into the live system during an in-place restore; optional.
 	Restore []string      `yaml:"restore"`
 	Timeout time.Duration `yaml:"timeout"`
 }

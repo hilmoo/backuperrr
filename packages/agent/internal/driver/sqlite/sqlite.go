@@ -1,5 +1,3 @@
-// Package sqlite makes a consistent copy of a SQLite database with the online backup API, so
-// the app can keep writing while the agent reads.
 package sqlite
 
 import (
@@ -18,7 +16,6 @@ import (
 )
 
 type Config struct {
-	// Path is the live database file.
 	Path string `yaml:"path"`
 }
 
@@ -50,8 +47,8 @@ func (s *Source) Validate(context.Context) error {
 	return nil
 }
 
-// PreBackup copies the database into staging. When the read-only open fails (the app is stopped
-// and removed its WAL), it falls back to a plain copy and checks no WAL appeared meanwhile.
+// SQLite cannot open a database read-only once a stopped app removed its WAL, so PreBackup falls
+// back to a plain copy and rejects it if a WAL file appears meanwhile.
 func (s *Source) PreBackup(ctx context.Context, b lifecycle.Backup) (lifecycle.Plan, error) {
 	dst := s.copyIn(b.Staging)
 	if err := onlineBackup(ctx, s.cfg.Path, dst); err != nil {
@@ -70,8 +67,7 @@ func (s *Source) VerifyRestore(ctx context.Context, r lifecycle.Restore) error {
 	return integrityCheck(ctx, r.PathFor(s.copyIn(r.Staging)))
 }
 
-// PostRestore moves the verified copy into place and removes the old WAL and shared-memory
-// files, which belong to the replaced database.
+// SQLite would replay a leftover WAL into the restored file, so PostRestore removes -wal and -shm.
 func (s *Source) PostRestore(_ context.Context, r lifecycle.Restore) error {
 	tmp := s.cfg.Path + ".restore-tmp"
 	if err := files.CopyTree(r.PathFor(s.copyIn(r.Staging)), tmp); err != nil {

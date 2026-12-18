@@ -8,7 +8,6 @@ import { getErrorMessage } from "#/shared/lib/errors";
 import { formatDate, shortId } from "#/shared/lib/format";
 import { useAgentRestore } from "../api/use-agent-restore";
 
-/** Restores into the agent's restore directory and verifies it. Live data is never touched. */
 export function RestoreDialog({
   agentId,
   opened,

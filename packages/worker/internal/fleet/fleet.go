@@ -1,5 +1,3 @@
-// Package fleet holds what the controller last said about its agents. The worker uses it only
-// to add repos, pick stale thresholds and raise retention; losing it never deletes anything.
 package fleet
 
 import (
@@ -26,8 +24,7 @@ func New() *Fleet {
 	return &Fleet{mu: sync.RWMutex{}, agents: map[string]Agent{}, retention: map[string]retention.Request{}}
 }
 
-// Update merges the controller's list. Agents missing from it are kept: the worker never
-// forgets a repo because the controller did.
+// Update keeps agents missing from the new list.
 func (f *Fleet) Update(agents []Agent, requests map[string]retention.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

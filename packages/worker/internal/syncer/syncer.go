@@ -1,6 +1,3 @@
-// Package syncer runs the worker's WorkerSync loop: it reports what the worker did and found,
-// and provisions the agents the controller says are waiting. It is best effort: the jobs keep
-// working from the worker's own state while the controller is down.
 package syncer
 
 import (
@@ -59,7 +56,6 @@ func NewClient(controllerURL, token string) workerv1connect.WorkerServiceClient 
 	return workerv1connect.NewWorkerServiceClient(connect.NewClient(transport))
 }
 
-// Run syncs every interval until ctx is done.
 func (s *Syncer) Run(ctx context.Context, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -75,8 +71,6 @@ func (s *Syncer) Run(ctx context.Context, interval time.Duration) {
 	}
 }
 
-// Sync reports once, provisions what the controller asks for, and reports again right away when
-// provisioning produced credentials.
 func (s *Syncer) Sync(ctx context.Context) error {
 	res, err := s.exchange(ctx)
 	if err != nil {
@@ -127,8 +121,7 @@ func (s *Syncer) exchange(ctx context.Context) (*modelsv1.WorkerSyncModelRespons
 	return res.GetData(), nil
 }
 
-// provision works through the waiting agents, backing off per agent after a failure. It
-// reports whether any agent got new sealed credentials.
+// provision reports whether any agent got new sealed credentials.
 func (s *Syncer) provision(ctx context.Context, reqs []*modelsv1.WorkerSyncModelProvisionRequest) bool {
 	if s.failures == nil {
 		s.failures = map[string]*failure{}

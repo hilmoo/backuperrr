@@ -11,8 +11,6 @@ devbox install
 
 [ -f .env ] || cp .env.example .env
 
-# SQLite databases, agent and worker state, the gateway login file the dev worker writes, and a
-# sample folder for the dev agent to back up
 mkdir -p data/sample data/worker data/gateway data/gateway-auth data/agent
 [ -f data/sample/hello.txt ] || echo "hello from backuperrr" > data/sample/hello.txt
 touch data/gateway-auth/htpasswd

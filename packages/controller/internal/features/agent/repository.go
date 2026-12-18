@@ -216,8 +216,6 @@ func getAgent(ctx context.Context, q *db.Queries, agentID string) (Agent, error)
 	return agents[0], nil
 }
 
-// assemble joins agents with their active policy, last backup and alert counts. It reads every
-// agent's summary in one pass, which is cheap at homelab scale.
 func assemble(ctx context.Context, q *db.Queries, rows []db.Agent) ([]Agent, error) {
 	policies, err := q.ListLatestPolicies(ctx)
 	if err != nil {

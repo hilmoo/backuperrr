@@ -8,7 +8,6 @@ import (
 	"time"
 )
 
-// Step is how far provisioning got; each step is saved so a crash resumes instead of starting over.
 type Step string
 
 const (
@@ -17,14 +16,12 @@ const (
 	StepGateway  Step = "gateway"
 	StepSealed   Step = "sealed"
 	StepReported Step = "reported"
-	// StepAdopted marks a repo made by hand and adopted with the CLI.
 	StepAdopted Step = "adopted"
 )
 
 var ErrRepoNotFound = errors.New("store: repo not found")
 
-// Repo is a repo the worker manages. Password fields hold age ciphertext sealed to the worker's
-// own identity, never plain text.
+// Repo password fields hold age ciphertext sealed to the worker's identity.
 type Repo struct {
 	Name               string
 	AgentID            string

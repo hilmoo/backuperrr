@@ -32,7 +32,6 @@ hooks:
 `;
 }
 
-/** Shows the new agent's token once, with ready-to-copy ways to start the agent. */
 export function StartAgentStep({
   name,
   token,

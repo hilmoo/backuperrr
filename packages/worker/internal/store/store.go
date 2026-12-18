@@ -1,6 +1,3 @@
-// Package store is the worker's own SQLite state: when it first saw each snapshot (the only
-// clock retention trusts), holds that stop pruning, and the repos it provisioned. Nothing here
-// comes from the controller.
 package store
 
 import (
@@ -83,16 +80,13 @@ func Open(ctx context.Context, path string) (*Store, error) {
 
 func (s *Store) Close() error { return s.db.Close() }
 
-// Observed is the result of recording one listing of a repo.
 type Observed struct {
 	All []retention.Snapshot
-	// Suspicious are snapshots flagged now or earlier and not yet reviewed by a person.
+	// Suspicious includes snapshots flagged by earlier listings and not yet reviewed.
 	Suspicious []retention.Snapshot
 }
 
-// Observe records snapshots not seen before with first-seen time now, flags backdated ones,
-// and remembers this listing. With baseline, the operator vouches for every listed snapshot:
-// its first-seen time becomes its own date and nothing is flagged.
+// Observe with baseline trusts every listed snapshot: first-seen becomes its own date.
 func (s *Store) Observe(
 	ctx context.Context,
 	repo string,
@@ -204,7 +198,6 @@ func lastListing(ctx context.Context, tx *sql.Tx, repo string) (*time.Time, erro
 	return &t, nil
 }
 
-// SeenSnapshot is a first-seen record waiting to be reported to the controller.
 type SeenSnapshot struct {
 	Repo        string
 	SnapshotID  string
@@ -214,7 +207,6 @@ type SeenSnapshot struct {
 	Tags        []string
 }
 
-// Unreported returns up to limit snapshots the controller has not acknowledged yet.
 func (s *Store) Unreported(ctx context.Context, limit int) ([]SeenSnapshot, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT repo, snapshot_id, taken_at, first_seen_at, paths, tags
 		FROM seen_snapshots WHERE reported = 0 ORDER BY first_seen_at LIMIT ?`, limit)
@@ -249,7 +241,6 @@ func (s *Store) MarkReported(ctx context.Context, snaps []SeenSnapshot) error {
 	return nil
 }
 
-// FirstSeen returns the first-seen time of a main-repo snapshot, and false if unknown.
 func (s *Store) FirstSeen(ctx context.Context, repo, snapshotID string) (time.Time, bool, error) {
 	var unix int64
 	err := s.db.QueryRowContext(ctx, `SELECT first_seen_at FROM seen_snapshots WHERE repo = ? AND snapshot_id = ?`,
@@ -263,8 +254,7 @@ func (s *Store) FirstSeen(ctx context.Context, repo, snapshotID string) (time.Ti
 	return time.Unix(unix, 0).UTC(), true, nil
 }
 
-// ObserveCopy records the copy repo's snapshots. A copied snapshot inherits the first-seen time
-// of its original in the main repo, so both copies age the same way.
+// ObserveCopy gives a copied snapshot the first-seen time of its original, when known.
 func (s *Store) ObserveCopy(ctx context.Context, repo string, listed []restic.Snapshot, now time.Time) (
 	[]retention.Snapshot, error,
 ) {

@@ -1,5 +1,3 @@
-// Package htpasswd edits the gateway's login file. Every change rewrites the file atomically
-// under a lock, so the gateway, which reloads the file when it changes, never reads half of it.
 package htpasswd
 
 import (
@@ -14,10 +12,9 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-// loginFileMode lets the gateway container, which runs as another user, read the file.
+// loginFileMode lets the gateway container, running as another user, read the file.
 const loginFileMode = 0o644
 
-// Set adds or replaces user's line and keeps every other line as it was.
 func Set(path, user, password string) error {
 	if strings.ContainsAny(user, ":\n") {
 		return fmt.Errorf("htpasswd: invalid user %q", user)
@@ -29,12 +26,10 @@ func Set(path, user, password string) error {
 	return edit(path, user, user+":"+string(hash))
 }
 
-// Remove deletes user's line, if any.
 func Remove(path, user string) error {
 	return edit(path, user, "")
 }
 
-// Ensure creates an empty file when none exists, so a fresh gateway starts.
 func Ensure(path string) error {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDONLY, loginFileMode)
 	if err != nil {

@@ -12,7 +12,7 @@ import (
 
 const webhookTimeout = 15 * time.Second
 
-// Webhook POSTs each event as JSON. Any 2xx response counts as delivered.
+// Webhook counts any 2xx response as delivered.
 type Webhook struct {
 	URL    string
 	Client *http.Client

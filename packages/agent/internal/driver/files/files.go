@@ -1,5 +1,3 @@
-// Package files backs up paths as they are. It suits data that is consistent on disk at any
-// moment, or that a pre_backup hook makes consistent.
 package files
 
 import (
@@ -69,18 +67,16 @@ func (s *Source) VerifyRestore(_ context.Context, r lifecycle.Restore) error {
 	return nil
 }
 
-// PostRestore copies each restored path next to the original, then swaps it in with renames,
-// so a crash leaves either the old or the new version in place, never half of each.
 func (s *Source) PostRestore(_ context.Context, r lifecycle.Restore) error {
 	for _, p := range s.cfg.Paths {
-		if err := replace(r.PathFor(p), p); err != nil {
+		if err := swapInByRename(r.PathFor(p), p); err != nil {
 			return fmt.Errorf("files: put %s in place: %w", p, err)
 		}
 	}
 	return nil
 }
 
-func replace(from, to string) error {
+func swapInByRename(from, to string) error {
 	tmp := to + ".restore-tmp"
 	old := to + ".restore-old"
 	if err := os.RemoveAll(tmp); err != nil {
@@ -101,7 +97,6 @@ func replace(from, to string) error {
 	return os.RemoveAll(old)
 }
 
-// CopyTree copies a file or directory tree, keeping modes and symlinks.
 func CopyTree(from, to string) error {
 	//nolint:gosec // G122: both trees are under directories only the agent writes to
 	return filepath.WalkDir(from, func(path string, d fs.DirEntry, err error) error {

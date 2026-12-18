@@ -1,5 +1,3 @@
-// Package jobs holds the worker's scheduled jobs. Only the worker can delete: it holds the repo
-// passwords and the storage credentials, and has no listening port.
 package jobs
 
 import (
@@ -38,12 +36,10 @@ type Jobs struct {
 	Scratch string
 	Now     func() time.Time
 
-	// mu serialises jobs: prune locks the repo, and copy or check must not race it.
+	// mu keeps prune from racing copy and check on the same repo.
 	mu sync.Mutex
 }
 
-// Freshness lists every repo, records first-seen times, puts a hold on repos with backdated
-// snapshots, flags stale repos and pings the deadman's switch.
 func (j *Jobs) Freshness(ctx context.Context) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
@@ -105,7 +101,10 @@ func (j *Jobs) reportStale(t Target, snaps []retention.Snapshot, now time.Time) 
 		j.Board.Close(t.Name, board.RepoStale)
 		return
 	}
-	newest := t.CreatedAt
+	var newest time.Time
+	if t.CreatedAt != nil {
+		newest = *t.CreatedAt
+	}
 	for _, s := range snaps {
 		if s.FirstSeenAt.After(newest) {
 			newest = s.FirstSeenAt
@@ -122,8 +121,6 @@ func (j *Jobs) reportStale(t Target, snaps []retention.Snapshot, now time.Time) 
 	j.Board.Close(t.Name, board.RepoStale)
 }
 
-// Prune forgets snapshots by ID from first-seen retention, then prunes. Held repos are skipped
-// until someone clears the hold on the backup box.
 func (j *Jobs) Prune(ctx context.Context) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
@@ -185,9 +182,8 @@ func (j *Jobs) forgetAndPrune(ctx context.Context, r restic.Runner, name string,
 	return nil
 }
 
-// describeLock adds who holds the repo's locks to a failure caused by a lock.
 func describeLock(ctx context.Context, r restic.Runner, err error) error {
-	if restic.ExitCode(err) != restic.ExitRepoLocked && !strings.Contains(err.Error(), "lock") {
+	if !restic.HasExitCode(err, restic.ExitRepoLocked) && !strings.Contains(err.Error(), "lock") {
 		return err
 	}
 	locks, lockErr := r.Locks(ctx)
@@ -222,8 +218,6 @@ func (j *Jobs) Check(ctx context.Context) {
 	}
 }
 
-// Copy adds new snapshots to the second repo with restic copy, never rclone sync, so damage or
-// deletion on the main copy is not repeated. The copy then gets the same first-seen retention.
 func (j *Jobs) Copy(ctx context.Context) {
 	j.mu.Lock()
 	defer j.mu.Unlock()

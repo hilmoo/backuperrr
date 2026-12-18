@@ -114,7 +114,6 @@ type SyncResult struct {
 	Commands     []Command
 }
 
-// SyncOutcome is a stored sync: the reply for the agent plus the runs seen for the first time.
 type SyncOutcome struct {
 	Result  SyncResult
 	NewRuns []RunReport
@@ -126,19 +125,14 @@ type AlertChange struct {
 	Message string
 }
 
-// AnomalyThresholds decide when a backup changed suspiciously much compared with the median of
-// the agent's recent ok backups.
 type AnomalyThresholds struct {
-	// History is how many earlier ok backups form the baseline.
-	History int
-	// MinHistory is the fewest earlier ok backups needed before judging.
+	// History is how many earlier ok backups form the median; 0 turns detection off.
+	History    int
 	MinHistory int
-	// ChangedRatio is the share of total files that may change before it is suspicious.
+	// ChangedRatio is a share of total files, 0 to 1.
 	ChangedRatio float64
-	// ChangedFactor is how many times the median number of changed files is suspicious.
+	// ChangedFactor and AddedFactor multiply the median.
 	ChangedFactor float64
-	// AddedFactor is how many times the median of data added is suspicious.
-	AddedFactor float64
-	// AddedMinBytes is the least data added that can count as suspicious.
+	AddedFactor   float64
 	AddedMinBytes int64
 }

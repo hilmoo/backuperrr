@@ -15,8 +15,6 @@ import (
 
 const percent = 100
 
-// Drill restores each repo's latest snapshot into scratch space and compares what came back
-// with what restic says the snapshot holds. Large snapshots restore a random sample of files.
 func (j *Jobs) Drill(ctx context.Context) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
@@ -106,8 +104,7 @@ func (j *Jobs) sampleDrill(ctx context.Context, r restic.Runner, scratch string)
 	return nil
 }
 
-// countNodes counts what restic's restore-size mode counts: every file, directory and link below
-// root, and the bytes of regular files.
+// countNodes counts like restic's restore-size mode: every node below root, bytes of files only.
 func countNodes(root string) (int64, int64, error) {
 	var nodes, size int64
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {

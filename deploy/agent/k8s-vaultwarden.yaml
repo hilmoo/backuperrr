@@ -1,8 +1,6 @@
-# Example: an agent for Vaultwarden in its own namespace, with the app's volume mounted read-only.
-# No Service, no Ingress, no Kubernetes API access. Create the agent in the UI first, then:
+# Create the agent in the UI first, then:
 #   kubectl -n vaultwarden create secret generic backup-agent \
 #     --from-literal=AGENT_CONTROLLER_URL=https://backup.example.com/api --from-literal=AGENT_TOKEN=...
-# The agent enrolls by itself; the worker provisions its repo and gateway login.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -13,7 +11,7 @@ data:
     schedule: "15 * * * *"
     restore_dir: /restore
     sources:
-      # Following Vaultwarden's backup guide: a consistent database copy first, then the files.
+      # Order from Vaultwarden's backup guide: https://github.com/dani-garcia/vaultwarden/wiki/Backing-up-your-vault
       - name: db
         driver: sqlite
         sqlite: { path: /data/db.sqlite3 }

@@ -72,8 +72,8 @@ func TestSyncAlertsAreStateNotEvents(t *testing.T) {
 	agentID, _ := testdb.CreateAgent(t, conn, "dev")
 	svc := NewService(NewSQLiteRepository(conn), slog.New(slog.DiscardHandler))
 
-	stale := AlertReport{Agent: "dev", Kind: "repo_stale", Message: "no new snapshot", Open: true}
-	unknown := AlertReport{Agent: "gone", Kind: "repo_stale", Message: "x", Open: true}
+	stale := AlertReport{Agent: new("dev"), Kind: "repo_stale", Message: "no new snapshot", Open: true}
+	unknown := AlertReport{Agent: new("gone"), Kind: "repo_stale", Message: "x", Open: true}
 	for range 3 {
 		if _, err := svc.Sync(
 			ctx,
