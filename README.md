@@ -4,7 +4,7 @@ Backups built on [restic](https://restic.net) and [rclone](https://rclone.org). 
 in the web UI, start it anywhere with a token and the controller URL, and manage it from the UI:
 run a backup, cancel, restore, watch runs, snapshots and alerts. The design is in
 [`Backup system architecture restic + rclone.pdf`](./Backup%20system%20architecture%20restic%20+%20rclone.pdf)
-and [`plans/`](./plans).
+and [`docs/`](./docs).
 
 ```
 any host                              backup box
