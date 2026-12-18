@@ -5,6 +5,7 @@
     "go@1.27.3",
     "nodejs@24.22.2",
     "pnpm@12.9.0",
+    "python@3.13", // for claude code
     // go tools (codegen plugins and protoforge are in tools/go.mod, run via `go tool`)
     "gopls@0.23.0",
     "golangci-lint@2.14.0",
@@ -21,15 +22,14 @@
     "lefthook@2.1.15",
     "restic@0.19.1",
     "rclone@1.75.0",
-    "sqlite@3.54.1",
-    "python@3.13",
+    "sqlite@3.54.1"
   ],
   "shell": {
     "init_hook": [
       "export GOROOT=$(go env GOROOT)",
       // puts the scripts/bin/protoforge shim on PATH
-      "export PATH=$DEVBOX_PROJECT_ROOT/scripts/bin:$PATH",
-    ],
+      "export PATH=$DEVBOX_PROJECT_ROOT/scripts/bin:$PATH"
+    ]
   },
-  "env_from": ".env",
+  "env_from": ".env"
 }
