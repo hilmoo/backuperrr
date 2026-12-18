@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: "3"
+
+includes:
+  node-common:
+    taskfile: ../.task/node-common.yml
+    flatten: true
+    dir: .
+
+tasks:
+  generate:
+    desc: Generate Drizzle ORM artifacts
+    cmds:
+      - pnpm db:generate
+
+  push:
+    desc: Push Drizzle ORM migrations to the database
+    cmds:
+      - pnpm db:push
+
+  migrate:
+    desc: Run Drizzle ORM migrations
+    cmds:
+      - pnpm db:migrate

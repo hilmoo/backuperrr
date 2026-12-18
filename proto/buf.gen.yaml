@@ -1,0 +1,17 @@
+version: v2
+inputs:
+  - directory: registry
+plugins:
+  # Go
+  - local: [go, tool, protoc-gen-go]
+    out: gen/go
+    opt:
+      - paths=source_relative
+  - local: [go, tool, protoc-gen-connect-go]
+    out: gen/go
+    opt:
+      - paths=source_relative
+
+  # TypeScript
+  - local: gen/typescript/node_modules/.bin/protoc-gen-es
+    out: gen/typescript/src

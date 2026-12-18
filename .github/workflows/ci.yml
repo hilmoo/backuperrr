@@ -1,0 +1,123 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: Go (lint, format, sqlc, test, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: |
+            core/go.sum
+            proto/gen/go/go.sum
+
+      - name: Lint (golangci-lint)
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.14.0
+          working-directory: core
+
+      - name: Check formatting (golangci-lint fmt)
+        working-directory: core
+        run: golangci-lint fmt --diff
+
+      - uses: sqlc-dev/setup-sqlc@v5
+        with:
+          sqlc-version: 1.31.1
+
+      - name: Check sqlc generated code
+        working-directory: core
+        run: sqlc diff
+
+      - name: Test
+        working-directory: core
+        run: go test ./...
+
+      - name: Build
+        working-directory: core
+        run: go build ./...
+
+  ts:
+    name: TypeScript lint & format (${{ matrix.package }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [frontend, migration]
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/setup@v3
+
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
+
+      # Type-aware lint resolves `proto/*` imports from the generated dist, which isn't committed.
+      - name: Build proto package
+        run: pnpm --filter proto build
+        working-directory: .
+
+      - name: Lint (oxlint)
+        run: pnpm exec oxlint
+
+      - name: Check formatting (oxfmt)
+        run: pnpm exec oxfmt --check
+
+  frontend:
+    name: Frontend (typecheck, test, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/setup@v3
+
+      - run: pnpm install --frozen-lockfile
+
+      # proto/gen/typescript/dist is generated, not committed.
+      - name: Build proto package
+        run: pnpm --filter proto build
+
+      - name: Test
+        working-directory: frontend
+        run: pnpm test
+
+      - name: Build
+        working-directory: frontend
+        run: pnpm build
+
+  docker:
+    name: Docker build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build image
+        run: docker build .
+
+  ci-ok:
+    name: CI OK
+    runs-on: ubuntu-latest
+    if: always()
+    needs: [go, ts, frontend, docker]
+    steps:
+      - name: Fail if any required job did not succeed
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1

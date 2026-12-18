@@ -1,0 +1,31 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jetify-com/devbox/main/.schema/devbox.schema.json",
+  "packages": [
+    // language runtimes
+    "go@1.27.3",
+    "nodejs@24.22.2",
+    "pnpm@12.9.0",
+    // go tools (codegen plugins and protoforge are in tools/go.mod, run via `go tool`)
+    "gopls@0.23.0",
+    "golangci-lint@2.14.0",
+    "sqlc@1.31.1",
+    // editor typescript (lint/format tools are in package.json)
+    "typescript@7.0.2",
+    // protobuf
+    "buf@1.73.0",
+    // other tools
+    "pgformatter@5.10",
+    "openapi-generator-cli@7.26.0",
+    "watchexec@2.5.1",
+    "zellij@0.45.1",
+    "lefthook@2.1.15"
+  ],
+  "shell": {
+    "init_hook": [
+      "export GOROOT=$(go env GOROOT)",
+      // puts the scripts/bin/protoforge shim on PATH
+      "export PATH=$DEVBOX_PROJECT_ROOT/scripts/bin:$PATH"
+    ]
+  },
+  "env_from": ".env"
+}

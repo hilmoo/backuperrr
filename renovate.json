@@ -1,0 +1,157 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":semanticCommitTypeAll(chore)"],
+  "timezone": "UTC",
+  "schedule": ["before 6am on monday"],
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 2,
+  "minimumReleaseAge": "3 days",
+  "internalChecksFilter": "strict",
+  "rangeStrategy": "bump",
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 6am on the first day of the month"],
+    "automerge": true
+  },
+  "enabledManagers": [
+    "npm",
+    "gomod",
+    "devbox",
+    "dockerfile",
+    "docker-compose",
+    "github-actions",
+    "custom.regex"
+  ],
+  "postUpdateOptions": ["gomodTidy", "pnpmDedupe"],
+  "devbox": {
+    "managerFilePatterns": ["/(^|/)devbox\\.jsonc?$/"]
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The gomod manager does not read go.work",
+      "managerFilePatterns": ["/(^|/)go\\.work$/"],
+      "matchStrings": ["(?m)^go (?<currentValue>\\d+\\.\\d+(?:\\.\\d+)?)\\s*$"],
+      "depNameTemplate": "go",
+      "datasourceTemplate": "golang-version",
+      "versioningTemplate": "semver-coerced"
+    },
+    {
+      "customType": "regex",
+      "description": "CI copies of devbox tools: same datasource as devbox.jsonc so both move in one PR",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/"],
+      "matchStrings": [
+        "golangci/(?<depName>golangci-lint)-action@\\S+\\s+with:\\s+version: v(?<currentValue>\\d+\\.\\d+\\.\\d+)\\s",
+        "sqlc-dev/setup-(?<depName>sqlc)@\\S+\\s+with:\\s+sqlc-version: (?<currentValue>\\d+\\.\\d+\\.\\d+)\\s"
+      ],
+      "datasourceTemplate": "devbox"
+    },
+    {
+      "customType": "regex",
+      "description": "Dockerfile copy of the devbox pnpm version",
+      "managerFilePatterns": ["/(^|/)Dockerfile$/"],
+      "matchStrings": ["ARG PNPM_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)\\s"],
+      "depNameTemplate": "pnpm",
+      "datasourceTemplate": "devbox"
+    },
+    {
+      "customType": "regex",
+      "description": "The image tag is repeated in the nix volume name",
+      "managerFilePatterns": ["/(^|/)\\.devcontainer/compose\\.ya?ml$/"],
+      "matchStrings": ["shared-nix-my-devcontainer-(?<currentValue>\\d{4}\\.\\d{2}\\.\\d{2})"],
+      "depNameTemplate": "ghcr.io/hilmoo/containers/my-devcontainer-dood",
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "matchManagers": ["github-actions"],
+      "groupName": "github actions",
+      "pinDigests": false
+    },
+    {
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin"],
+      "matchCurrentVersion": "!/^0\\./",
+      "automerge": true
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "js dependencies (non-major)"
+    },
+    {
+      "matchManagers": ["gomod"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "go modules (non-major)"
+    },
+    {
+      "matchDatasources": ["devbox"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "devbox tools (non-major)"
+    },
+    {
+      "matchPackageNames": ["oxlint", "oxfmt", "oxlint-tsgolint", "golangci-lint"],
+      "groupName": "lint & format tooling"
+    },
+    {
+      "description": "Includes tools/go.mod, so the protoc plugins always match the runtime libraries",
+      "matchPackageNames": [
+        "buf",
+        "/^@bufbuild\\//",
+        "/^@connectrpc\\//",
+        "/^connectrpc\\.com\\//",
+        "/^google\\.golang\\.org\\/(protobuf|grpc)/"
+      ],
+      "groupName": "protobuf & connect"
+    },
+    {
+      "matchPackageNames": ["/^@typespec\\//", "/^orval/", "/^openapi-/"],
+      "groupName": "openapi tooling"
+    },
+    {
+      "matchPackageNames": ["/^drizzle-/"],
+      "groupName": "drizzle"
+    },
+    {
+      "matchPackageNames": ["/^@tanstack\\//"],
+      "groupName": "tanstack"
+    },
+    {
+      "matchPackageNames": ["react", "react-dom", "/^@types\\/react/"],
+      "groupName": "react"
+    },
+    {
+      "description": "Image and nix volume name must change together; volume is recreated, so review by hand",
+      "matchPackageNames": ["ghcr.io/hilmoo/containers/my-devcontainer-dood"],
+      "groupName": "dev containers",
+      "automerge": false,
+      "minimumReleaseAge": null
+    },
+    {
+      "matchUpdateTypes": ["major"],
+      "automerge": false,
+      "labels": ["major-update"],
+      "schedule": ["before 6am on the first day of the month"]
+    },
+    {
+      "description": "Local node/pnpm come from devbox; devEngines only guards the major",
+      "matchDepTypes": ["devEngines.runtime", "devEngines.packageManager"],
+      "rangeStrategy": "replace"
+    },
+    {
+      "description": "Must match the Node major in devbox.jsonc",
+      "matchPackageNames": ["@types/node"],
+      "allowedVersions": "<25"
+    },
+    {
+      "matchPackageNames": ["go", "golang", "nodejs", "node", "pnpm"],
+      "automerge": false,
+      "groupName": "toolchain versions"
+    }
+  ],
+  "vulnerabilityAlerts": {
+    "labels": ["security"],
+    "schedule": ["at any time"],
+    "minimumReleaseAge": null
+  }
+}

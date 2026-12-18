@@ -1,0 +1,55 @@
+# syntax=docker/dockerfile:1
+
+ARG NODE_VERSION=24
+ARG GO_VERSION=1.27
+ARG PNPM_VERSION=12.9.0
+
+FROM node:${NODE_VERSION}-slim AS frontend
+ARG PNPM_VERSION
+ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
+RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
+WORKDIR /src
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY frontend/package.json frontend/
+COPY migration/package.json migration/
+COPY openapi/package.json openapi/
+COPY proto/gen/typescript/package.json proto/gen/typescript/
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+    pnpm install --frozen-lockfile --filter frontend...
+
+COPY proto/gen/typescript proto/gen/typescript
+COPY frontend frontend
+RUN pnpm --filter proto build && pnpm --filter frontend build
+
+FROM golang:${GO_VERSION} AS core
+WORKDIR /src
+
+COPY go.work go.work.sum ./
+RUN go work edit -dropuse=./tools
+COPY core/go.mod core/
+COPY proto/gen/go proto/gen/go
+RUN --mount=type=cache,target=/go/pkg/mod \
+    cd core && go mod download
+
+COPY core core
+# The committed placeholder dist must not shadow the real build for go:embed.
+RUN rm -rf core/internal/app/dist
+COPY --from=frontend /src/frontend/dist core/internal/app/dist
+
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    cd core && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/main ./cmd
+
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=core /out/main /app/main
+
+ENV LISTEN_ADDR=0.0.0.0:8080 \
+    APP_ENV=production
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD ["/app/main", "healthcheck"]
+
+ENTRYPOINT ["/app/main"]
+CMD ["serve"]

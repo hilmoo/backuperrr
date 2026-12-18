@@ -1,0 +1,26 @@
+{
+  "name": "migration",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:push": "drizzle-kit push",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check"
+  },
+  "dependencies": {
+    "drizzle-orm": "^1.0.0-rc.5-ab785fc",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
+    "drizzle-docs-generator": "^0.8.3",
+    "drizzle-kit": "^1.0.0-rc.5-ab785fc",
+    "tsx": "4.23.15"
+  }
+}

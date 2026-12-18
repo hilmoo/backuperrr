@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: "3"
+
+includes:
+  migration:
+    taskfile: migration/Taskfile.yml
+    dir: migration
+  openapi:
+    taskfile: openapi/Taskfile.yml
+    dir: openapi
+  core:
+    taskfile: core/Taskfile.yml
+    dir: core
+  frontend:
+    taskfile: frontend/Taskfile.yml
+    dir: frontend
+  proto:
+    taskfile: proto/Taskfile.yml
+    dir: proto
+  gen: https://raw.githubusercontent.com/hilmoo/protoforge/refs/tags/v0.0.3/Taskfile.yml
+
+tasks:
+  dev:
+    desc: Start core + frontend in a zellij session
+    cmds:
+      - task: proto:build-typescript
+      - task: dev:kill
+      - zellij --session dev --new-session-with-layout zellij-dev.kdl
+
+  dev:kill:
+    desc: Kill the dev session and any orphaned watchers/servers
+    ignore_error: true
+    cmds:
+      - zellij delete-session dev --force
+      - ./scripts/kill-orphans.sh
+
+  dev:attach:
+    desc: Attach to the dev session
+    cmds:
+      - zellij attach dev
+
+  lint:
+    desc: Lint core and frontend
+    cmds:
+      - task: core:lint
+      - task: frontend:lint
+
+  build:
+    desc: Build the frontend and embed it into the core binary
+    cmds:
+      - task: frontend:build
+      - task: core:build
