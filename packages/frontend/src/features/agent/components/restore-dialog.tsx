@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Alert, Button, Code, Group, Loader, Modal, Select, Stack, Text } from "@mantine/core";
-import { DbSchemaCommandStatus } from "proto/modelsV1";
+import { DbSchemaCommandStatus, DbSchemaRunKind, DbSchemaRunStatus } from "proto/modelsV1";
 import { CommandStatusBadge, useCommandList } from "#/features/command";
 import { useRunList } from "#/features/run";
 import { useSnapshotList } from "#/features/snapshot";
@@ -28,6 +28,7 @@ export function RestoreDialog({
 
 function RestoreForm({ agentId, initialSnapshot }: { agentId: string; initialSnapshot?: string }) {
   const snaps = useSnapshotList(agentId);
+  const backups = useRunList(agentId, DbSchemaRunKind.BACKUP);
   const restore = useAgentRestore();
   const [snapshot, setSnapshot] = useState<string | null>(initialSnapshot ?? null);
   const [commandId, setCommandId] = useState<string>();
@@ -40,6 +41,10 @@ function RestoreForm({ agentId, initialSnapshot }: { agentId: string; initialSna
     label: `${shortId(s.snapshotId)}  first seen ${formatDate(s.firstSeenAt)}`,
   }));
   const chosen = snapshot ?? options[0]?.value ?? null;
+  const known = new Set(options.map((o) => o.value));
+  const awaitingWorker = (backups.data ?? []).filter(
+    (r) => r.status === DbSchemaRunStatus.OK && r.snapshotId && !known.has(r.snapshotId),
+  );
 
   if (commandId) {
     return <RestoreProgress agentId={agentId} commandId={commandId} snapshotId={chosen ?? ""} />;
@@ -53,6 +58,15 @@ function RestoreForm({ agentId, initialSnapshot }: { agentId: string; initialSna
       {restore.isError && (
         <Alert color="red" variant="light">
           {getErrorMessage(restore.error)}
+        </Alert>
+      )}
+      {awaitingWorker.length > 0 && (
+        <Alert color="blue" variant="light">
+          {awaitingWorker.length === 1
+            ? "The latest backup is not restorable yet."
+            : `${awaitingWorker.length} recent backups are not restorable yet.`}{" "}
+          The worker lists the repository itself before a snapshot can be restored, which can take a
+          few minutes.
         </Alert>
       )}
       <Select label="Snapshot" data={options} value={chosen} onChange={setSnapshot} searchable />
