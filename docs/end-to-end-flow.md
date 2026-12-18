@@ -1,8 +1,8 @@
 # End-to-end flow
 
 This follows one agent from "New agent" in the UI to verified backups, restores and alerts.
-Every step names the code that does it. [`scripts/e2e.sh`](../scripts/e2e.sh) (`task e2e`) runs
-the same steps against real processes and fails if any of them breaks.
+Every step names the code that does it. [`packages/e2e`](../packages/e2e) (`task e2e`) runs
+the same steps against the shipped images in containers and fails if any of them breaks.
 
 ```mermaid
 sequenceDiagram
@@ -188,7 +188,7 @@ snapshot belongs to the agent and queues a `restore` command. On its next sync t
 
 1. restores the snapshot into a new folder `<restore_dir>/<run id>`;
 2. runs `VerifyRestore` for every source (files exist, `integrity_check` on the database copy,
-   the command driver's `verify_restore`);
+   `pg_restore --list` on a Postgres dump);
 3. deletes older restore folders beyond `keep_restores`;
 4. reports a `restore` run with the path, and the command as done or failed.
 

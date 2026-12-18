@@ -30,7 +30,7 @@ parts that cross packages.
 
 ```
 packages/controller/      Go: Connect RPC server, sqlc on SQLite, embeds the built SPA (module backuperrr/controller)
-packages/agent/           Go: lifecycle engine, drivers (files, sqlite, command), enrollment, CLI (backuperrr/agent)
+packages/agent/           Go: lifecycle engine, drivers (files, sqlite, postgres), enrollment, CLI (backuperrr/agent)
 packages/worker/          Go: first-seen retention, prune/check/copy jobs, reports (backuperrr/worker)
 packages/backupctl/       Go: operator CLI: keygen, agent create, recovery open (backuperrr/backupctl)
 packages/pkg/             Go: code shared by the binaries: restic wrapper, token hashing, bearer HTTP client (backuperrr/pkg)
@@ -38,9 +38,9 @@ packages/frontend/        Vite + React app for the controller UI
 packages/migration/       Drizzle SQLite schema: source of truth for the controller's tables
 packages/openapi/         TypeSpec: three specs (controller, agent, worker) -> *.openapi.json
 packages/proto/         Generated .proto registry + Go module ("proto") + TS package ("proto")
+packages/e2e/           Go e2e suite (backuperrr/e2e): shipped images in containers via testcontainers-go
 deploy/      backup-box setup and secrets layout; agent examples (compose, k8s)
-scripts/     protoforge shim, kill-orphans.sh, e2e.sh (`task e2e`)
-scripts/     protoforge shim, kill-orphans.sh
+scripts/     protoforge shim, kill-orphans.sh, dev-reset.sh, dev-scenario.sh (+ lib.sh)
 ```
 
 All Go modules are in `go.work` and share the root `.golangci.yml`.
@@ -76,7 +76,7 @@ Root tooling: `Taskfile.yml` (+ one per package, Go modules share `.task/go-comm
 `protoforge.yaml` (generation pipeline), `.task/protoforge.yml` (vendored protoforge tasks),
 `devbox.jsonc` (runtimes, restic, rclone and CLIs), `tools/go.mod` (Go codegen tools, run with
 `go tool`), `.lefthook.yml`, `.github/workflows/ci.yml`, `Dockerfile` (targets `controller`,
-`worker`, `agent`), `compose.yaml` (the backup box), `zellij-dev.kdl`.
+`worker`, `agent`, `agent-postgres`), `compose.yaml` (the backup box), `zellij-dev.kdl`.
 
 ## Generated code: edit the source, never the output
 
@@ -134,7 +134,9 @@ for production databases only; the controller image runs `migrate up` on start
   `data/gateway/<agent>` and the login, the way the real worker uses the bucket.
 - `task dev:seed` (controller running) pushes the schema, creates `data/operator.key` and the
   worker key, and creates agent `dev`, writing its token into `.env`.
-- `task backupctl -- <command>` runs the operator CLI; `task e2e` runs the whole flow.
+- `task backupctl -- <command>` runs the operator CLI; `task e2e` builds the images
+  (`task e2e:images`, docker buildx bake) and runs `packages/e2e` against them (`-- -run X` for
+  one test, `E2E_KEEP=1` keeps containers). Test files carry `//go:build e2e`.
 
 **Checks:** `task <module>:lint`, `:lint:check`, `:fmt`, `:fmt:check`, `:test`, `:compile`
 for every Go module; `task frontend:<x>`; `pnpm --filter frontend typecheck`.
@@ -167,7 +169,7 @@ and override what you need (PreBackup writes a consistent copy to the fixed stag
 proves it, VerifyRestore checks a restored copy, PostRestore puts it in place). `New(decode)`
 decodes the source's `<name>:` section of agent.yaml strictly. Register it in
 `packages/agent/cmd/main.go` `drivers()`, implement `lifecycle.LivePaths` if it reads live data,
-and prefer the generic `command` driver when a tool (e.g. `pg_dump`) does the work.
+and follow the checklist below. There is no generic command driver: every app gets its own.
 
 `backup-agent recover` runs drivers on a clean machine, maybe under `--root`. So `PostRestore`
 must write to `r.LivePath(p)` (never the configured path itself) and create missing parent
@@ -175,6 +177,19 @@ directories. Every driver also implements `lifecycle.RestoreDescriber`, whose li
 in-place restore replaces or runs) appear in the plan the operator confirms. Restores fetch only
 `LivePaths()` plus the source's staging folder, so a driver that backs up anything else must
 list it in `LivePaths`.
+
+New-driver checklist:
+
+1. Package `packages/agent/internal/driver/<name>` with unit tests; registered in `drivers()`.
+2. If it needs tools the base image lacks (a database client, …): an `agent-<name>` target in the
+   `Dockerfile` (`FROM agent`, install as root, back to `USER 1000:1000`), the same target in
+   `packages/e2e/docker-bake.hcl`, `TOOL_DRIVERS` in
+   `packages/frontend/src/features/agent/recover-command.ts`, and the image table in
+   `docs/reference.md`.
+3. `packages/e2e/<name>_test.go`: backup + UI restore, in-place restore, `recover` on a clean
+   container, and the failure paths. Run it with `task e2e -- -run Test<Name>`.
+4. Secrets in settings only as `${VAR}`: the reported config goes to the controller and into
+   every snapshot manifest unexpanded.
 
 ## Before finishing
 

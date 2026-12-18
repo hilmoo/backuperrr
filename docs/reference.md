@@ -2,9 +2,10 @@
 
 ## `agent.yaml`
 
-Decoded strictly: an unknown field is an error. Paths must be absolute. `${VAR}` in hook and
-command arguments expands from the environment and the run variables below; the copy sent to the
-controller keeps the unexpanded text, so secrets from the environment stay on the host.
+Decoded strictly: an unknown field is an error. Paths must be absolute. `${VAR}` in hook
+arguments and driver settings expands from the environment (and, for hooks, the run variables
+below); the copy sent to the controller and into every snapshot keeps the unexpanded text, so
+secrets from the environment stay on the host.
 
 ```yaml
 schedule: "15 * * * *"   # used until the controller sends a valid policy
@@ -20,14 +21,17 @@ sources:                 # backed up together, in this order, into one snapshot
     files:
       paths: [/data/uploads, /data/config.json]
       excludes: ["*.tmp", /data/cache]
-  - name: dump
-    driver: command
-    command:
-      backup: ["pg_dump", "-Fc", "-Z0", "-f", "${BACKUP_STAGING}/db.dump"]
-      verify: ["pg_restore", "--list", "${BACKUP_STAGING}/db.dump"]
-      verify_restore: ["pg_restore", "--list", "${BACKUP_RESTORED}/db.dump"]
-      restore: ["pg_restore", "--clean", "-d", "app", "${BACKUP_RESTORED}/db.dump"]
-      timeout: 30m
+  - name: pg
+    driver: postgres     # needs the agent-postgres image
+    postgres:
+      host: ${PGHOST}    # required
+      port: 5432         # default 5432
+      user: app          # required
+      database: app      # required; one database per source
+      password: ${PGPASSWORD}  # optional; exactly one ${VAR}, never a literal
+      # password_file: /run/secrets/pg   # optional, absolute, instead of password
+      sslmode: prefer    # optional, passed as PGSSLMODE
+      timeout: 30m       # per pg_dump / pg_restore / psql call (default 5m)
 
 hooks:                   # argv only, no shell; optional timeout per hook (default 5m)
   pre_backup:   [{ run: ["/usr/local/bin/app-maintenance", "on"], timeout: 30s }]
@@ -41,21 +45,36 @@ hooks:                   # argv only, no shell; optional timeout per hook (defau
 |---|---|---|
 | `files` | reads the paths as they are; `Validate` checks they open | checks the restored paths exist; in place: copy beside the original, swap in with renames |
 | `sqlite` | SQLite online backup API into staging; if the read-only open fails (app stopped), a plain copy that fails if a WAL file exists or appears; `PRAGMA integrity_check` | `integrity_check` on the restored copy; in place: move it into place and remove old `-wal`/`-shm` |
-| `command` | runs `backup` with `BACKUP_STAGING`, then `verify` | optional `verify_restore`; in place runs `restore` with `BACKUP_RESTORED` |
+| `postgres` | `psql -c 'SELECT 1'` checks the connection; `pg_dump -Fc -Z0` into `database.dump` in staging; `pg_restore --list` lists at least one entry | `pg_restore --list` on the restored dump; in place: `pg_restore --clean --if-exists --file=-` piped into `psql --single-transaction -v ON_ERROR_STOP=1` on the configured database (for servers before 17 the driver drops the `SET transaction_timeout` that newer clients emit). A failure rolls back and leaves it unchanged; objects created after the backup stay. Needs the roles the dump owns objects as |
 
 Run variables: `BACKUP_RUN_ID`, `BACKUP_STAGING` (the source's staging folder),
-`BACKUP_STAGING_ROOT`, `BACKUP_SNAPSHOT_ID`, `BACKUP_RESTORED` (restore root, or the source's
-restored staging folder for the command driver) and `BACKUP_ROOT` (the `--root` of
-`backup-agent recover`, empty otherwise; set for the command driver's `verify_restore` and
-`restore` and for `pre_restore` / `post_restore` hooks). A `restore` command that writes to a live
-location should prefix it with `${BACKUP_ROOT}`.
+`BACKUP_STAGING_ROOT`, `BACKUP_SNAPSHOT_ID`, `BACKUP_RESTORED` (the restore root) and `BACKUP_ROOT` (the
+`--root` of `backup-agent recover`, empty otherwise; set for `pre_restore` / `post_restore`
+hooks). A hook that writes to a live location should prefix it with `${BACKUP_ROOT}`.
+
+The postgres driver passes `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE`, `PGPASSWORD` and
+`PGSSLMODE` to its tools in the environment, never in argv, and drops every inherited `PG*`
+variable (`PGSERVICE`, `PGPASSFILE`, …), so the source settings are the only target. `pg_dump`
+refuses a server newer than itself, so the image ships the newest client (`POSTGRES_CLIENT` in the `Dockerfile`). Restoring
+onto a new server needs the roles the dump names as owners to exist there.
 
 In-place restores write to `Restore.LivePath(p)`, which is `p` under `BACKUP_ROOT`, and create
 missing parent directories.
 
-A new driver implements `lifecycle.Source` (`packages/agent/internal/lifecycle/source.go`),
-embedding `lifecycle.Base` for the methods it does not need, and is registered in
-`packages/agent/cmd/main.go`.
+Each app gets its own driver. A new driver needs:
+
+- a package `packages/agent/internal/driver/<name>` implementing `lifecycle.Source`
+  (`packages/agent/internal/lifecycle/source.go`), embedding `lifecycle.Base` for the methods it
+  does not need, and `lifecycle.RestoreDescriber`; registered in `packages/agent/cmd/main.go`;
+- when it needs tools the base image lacks, an `agent-<name>` target in the `Dockerfile`
+  (`FROM agent`) and in `packages/e2e/docker-bake.hcl`;
+- an e2e test file `packages/e2e/<name>_test.go` covering backup, UI restore, in-place restore,
+  `recover` and its failure paths.
+
+| Image | Drivers |
+|---|---|
+| `backuperrr-agent` | `files`, `sqlite` |
+| `backuperrr-agent-postgres` | `files`, `sqlite`, `postgres` (adds the Postgres client) |
 
 ## Snapshot manifest
 
@@ -173,14 +192,13 @@ in [`deploy/backup-box/worker/config.example.yaml`](../deploy/backup-box/worker/
 | `--list` | | list the agent's snapshots (with original ID and whether they have a manifest) and exit |
 | `--yes` | | skip the confirmation |
 
-It prints a plan (snapshot, time, size, each path it replaces, each command and hook it runs,
+It prints a plan (snapshot, time, size, each path it replaces, each database it restores, each hook it runs,
 unset `${VAR}`s) and waits for `yes`. It never prints a repo URL, which holds a password. Pass
 the variables the manifest needs with `docker run -e`.
 
 The agent image runs as `1000:1000`. Restoring into a host bind mount needs `--user 0:0`, which
-the UI command adds. The image has restic and rclone. A `command` source needs its tools
-(`pg_restore`, …) in the container: build `FROM backuperrr-agent` with them, or copy the static
-binary out with
+the UI command adds. The image has restic and rclone. A `postgres` source needs
+`backuperrr-agent-postgres`, which adds `pg_restore` and `psql`. Or copy the static binary out with
 `docker run --rm --entrypoint cat backuperrr-agent:latest /usr/local/bin/backup-agent > backup-agent`
 and run it on the host with restic installed.
 

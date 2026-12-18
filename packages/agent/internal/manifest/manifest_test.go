@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"backuperrr/agent/internal/driver"
-	"backuperrr/agent/internal/driver/command"
+	"backuperrr/agent/internal/driver/postgres"
 	"backuperrr/agent/internal/localconfig"
 	"backuperrr/agent/internal/manifest"
 )
@@ -16,14 +16,12 @@ func TestRoundTripKeepsVariablesUnexpanded(t *testing.T) {
 restore_dir: /restore
 sources:
   - name: pg
-    driver: command
-    command:
-      backup: [pg_dump, "--password=${PGPASSWORD}"]
-      restore: [pg_restore, "${BACKUP_RESTORED}"]
+    driver: postgres
+    postgres: {host: db, user: app, database: app, password: "${PGPASSWORD}"}
 hooks:
   pre_backup: [{run: [echo, pre]}]
   post_restore: [{run: [systemctl, start, app], timeout: 1m}]
-`), driver.Registry{"command": command.New})
+`), driver.Registry{"postgres": postgres.New})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +39,7 @@ hooks:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.Agent != "dev" || m.StagingDir != "/staging" || len(m.Sources) != 1 || m.Sources[0].Driver != "command" ||
+	if m.Agent != "dev" || m.StagingDir != "/staging" || len(m.Sources) != 1 || m.Sources[0].Driver != "postgres" ||
 		len(m.Hooks.PostRestore) != 1 || m.Hooks.PostRestore[0].Timeout.Minutes() != 1 {
 		t.Errorf("Decode() = %+v", m)
 	}

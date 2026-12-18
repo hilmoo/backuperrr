@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: "3"
+
+includes:
+  go-common:
+    taskfile: ../../.task/go-common.yml
+    flatten: true
+    dir: .
+
+tasks:
+  default:
+    desc: "Build the images and run the e2e suite in containers, e.g. task e2e -- -run TestPostgres"
+    cmds:
+      - task: images
+      - task: run
+        vars: { CLI_ARGS: "{{.CLI_ARGS}}" }
+
+  images:
+    desc: Build every image the e2e suite uses (tag E2E_IMAGE_TAG, default e2e)
+    dir: ../..
+    cmds:
+      - docker buildx bake -f packages/e2e/docker-bake.hcl --load
+
+  run:
+    desc: Run the e2e suite against images already built
+    cmds:
+      - go test -tags e2e -count=1 -timeout 30m ./... {{.CLI_ARGS}}

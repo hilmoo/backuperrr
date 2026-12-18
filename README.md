@@ -51,9 +51,9 @@ packages/openapi/     TypeSpec contracts: controller, agent and worker specs
 packages/proto/       Generated protobuf + Go/TS clients
 deploy/backup-box/    Backup-box secrets layout and setup guide
 deploy/agent/         Agent examples (Docker Compose, Kubernetes)
-scripts/e2e.sh           End-to-end check of the whole flow on one machine
+packages/e2e/         Go e2e suite: every image and driver in containers (testcontainers-go)
 scripts/dev-scenario.sh  Restore, ransomware and tamper scenarios against `task dev`
-scripts/lib.sh           Helpers shared by the two scripts above
+scripts/lib.sh           Helpers for dev-scenario.sh
 ```
 
 | Spec | Caller | Auth |
@@ -87,8 +87,9 @@ Edit the source and regenerate; never edit the output.
    the worker provisions `data/gateway/dev` and its gateway login, and the agent starts backing
    up `data/sample`.
 
-Open <http://localhost:8080> and sign in with `ADMIN_PASSWORD`. `task e2e` runs the whole flow,
-including a restore and the backdated-junk attack, on its own ports in a temp directory.
+Open <http://localhost:8080> and sign in with `ADMIN_PASSWORD`. `task e2e` builds the
+images and runs the whole flow in containers: every driver through backup, restore, in-place
+restore and clean-machine recovery, plus the ransomware and backdated-junk attacks.
 
 The schema was reset by the agent rewrite. If your `data/` predates it, delete
 `data/controller.db`, `data/gateway/dev` (a repo the worker did not create, so it refuses to
@@ -96,7 +97,9 @@ provision over it) and `AGENT_TOKEN` in `.env`, then run `task dev:seed` again.
 
 ## Testing behavior
 
-- `task e2e`: automated, isolated check of the whole flow. Run it before committing.
+- `task e2e`: automated, isolated check of the whole flow in Docker (`packages/e2e`). Run it before
+  committing a change to a driver or the flow; `task e2e -- -run TestPostgres` runs one test,
+  `E2E_KEEP=1` keeps the containers. It also runs nightly in CI.
 - `task dev:scenario -- <name>`: reproduces a case in the running `task dev` stack so you can watch
   it in the UI. It uses agent `dev` and writes temporary `scenario-*` files into `data/sample`.
 

@@ -1,12 +1,14 @@
 # syntax=docker/dockerfile:1
 #
-# Targets: controller, worker, agent. `docker build --target <name> --build-arg VERSION=... .`
+# Targets: controller, worker, agent, agent-postgres. `docker build --target <name> --build-arg VERSION=... .`
 
 ARG NODE_VERSION=24
 ARG GO_VERSION=1.27
 ARG PNPM_VERSION=12.9.0
 ARG RESTIC_VERSION=0.19.1
 ARG RCLONE_VERSION=1.75.0
+ARG POSTGRES_CLIENT=postgresql19-client
+ARG POSTGRES_CLIENT_REPO=https://dl-cdn.alpinelinux.org/alpine/v3.25/main
 
 FROM node:${NODE_VERSION}-slim AS frontend
 ARG PNPM_VERSION
@@ -29,7 +31,7 @@ RUN pnpm --filter proto build && pnpm --filter frontend build
 FROM golang:${GO_VERSION} AS go-src
 WORKDIR /src
 COPY go.work go.work.sum ./
-RUN go work edit -dropuse=./tools
+RUN go work edit -dropuse=./tools -dropuse=./packages/e2e
 COPY packages/pkg/go.mod packages/pkg/
 COPY packages/controller/go.mod packages/controller/go.sum packages/controller/
 COPY packages/agent/go.mod packages/agent/go.sum packages/agent/
@@ -86,7 +88,8 @@ COPY --from=go-build /out/worker /usr/local/bin/backup-worker
 COPY --from=go-build /out/backupctl /usr/local/bin/backupctl
 RUN mkdir -p /state /gateway-auth && chown 1000:1000 /state /gateway-auth
 USER 1000:1000
-ENV WORKER_SCRATCH_DIR=/state/scratch
+ENV WORKER_SCRATCH_DIR=/state/scratch \
+    RESTIC_CACHE_DIR=/state/restic-cache
 ENTRYPOINT ["/usr/local/bin/backup-worker"]
 CMD ["run"]
 
@@ -98,3 +101,12 @@ USER 1000:1000
 VOLUME ["/state", "/staging"]
 ENTRYPOINT ["/usr/local/bin/backup-agent"]
 CMD ["run"]
+
+# pg_dump refuses servers newer than itself, so this takes the newest client from the Alpine
+# release that has it, which can be newer than the restic base image.
+FROM agent AS agent-postgres
+ARG POSTGRES_CLIENT
+ARG POSTGRES_CLIENT_REPO
+USER root
+RUN apk add --no-cache --repository=${POSTGRES_CLIENT_REPO} ${POSTGRES_CLIENT}
+USER 1000:1000

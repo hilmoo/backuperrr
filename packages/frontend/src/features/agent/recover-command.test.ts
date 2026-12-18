@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { recoverCommand, reportedSourceNames } from "./recover-command";
+import {
+  agentImageFor,
+  driverImage,
+  recoverCommand,
+  reportedSourceNames,
+  reportedSources,
+} from "./recover-command";
 
 describe("recoverCommand", () => {
   it("restores in place through the gateway by default", () => {
@@ -47,5 +53,45 @@ describe("reportedSourceNames", () => {
     ]);
     expect(reportedSourceNames("not json")).toEqual([]);
     expect(reportedSourceNames(undefined)).toEqual([]);
+  });
+});
+
+describe("driverImage", () => {
+  it("keeps registry and tag, and drops a digest", () => {
+    expect(driverImage("backuperrr-agent:latest", "postgres")).toBe(
+      "backuperrr-agent-postgres:latest",
+    );
+    expect(driverImage("registry:5000/team/backuperrr-agent:1.2", "postgres")).toBe(
+      "registry:5000/team/backuperrr-agent-postgres:1.2",
+    );
+    expect(driverImage("registry:5000/backuperrr-agent", "postgres")).toBe(
+      "registry:5000/backuperrr-agent-postgres",
+    );
+    expect(driverImage("backuperrr-agent:1.2@sha256:abc", "postgres")).toBe(
+      "backuperrr-agent-postgres:1.2",
+    );
+  });
+});
+
+describe("agentImageFor", () => {
+  it("picks the image whose tools the sources need", () => {
+    expect(agentImageFor(["files", "sqlite"], "backuperrr-agent:1.0")).toEqual({
+      image: "backuperrr-agent:1.0",
+    });
+    expect(agentImageFor(["files", "postgres"], "backuperrr-agent:1.0")).toEqual({
+      image: "backuperrr-agent-postgres:1.0",
+    });
+    expect(agentImageFor([], "backuperrr-agent:1.0")).toEqual({ image: "backuperrr-agent:1.0" });
+  });
+});
+
+describe("reportedSources", () => {
+  it("reads names and drivers", () => {
+    expect(
+      reportedSources('{"sources":[{"name":"db","driver":"postgres"},{"name":"files"}]}'),
+    ).toEqual([
+      { name: "db", driver: "postgres" },
+      { name: "files", driver: "" },
+    ]);
   });
 });

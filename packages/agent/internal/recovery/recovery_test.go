@@ -14,7 +14,6 @@ import (
 	_ "modernc.org/sqlite"
 
 	"backuperrr/agent/internal/driver"
-	"backuperrr/agent/internal/driver/command"
 	"backuperrr/agent/internal/driver/files"
 	"backuperrr/agent/internal/driver/sqlite"
 	"backuperrr/agent/internal/lifecycle"
@@ -36,7 +35,7 @@ type fixture struct {
 }
 
 func drivers() driver.Registry {
-	return driver.Registry{"files": files.New, "sqlite": sqlite.New, "command": command.New}
+	return driver.Registry{"files": files.New, "sqlite": sqlite.New, "stub": newStub}
 }
 
 func runner(root, repo string) restic.Runner {
@@ -53,9 +52,7 @@ func agentYAML(f *fixture) string {
 	return "schedule: '@hourly'\nrestore_dir: " + filepath.Join(f.root, "agent-restore") + "\nsources:\n" +
 		"  - {name: db, driver: sqlite, sqlite: {path: " + filepath.Join(f.data, "app.sqlite3") + "}}\n" +
 		"  - {name: uploads, driver: files, files: {paths: [" + filepath.Join(f.data, "uploads") + "]}}\n" +
-		"  - name: script\n    driver: command\n    command:\n" +
-		`      backup: [sh, -c, 'echo dump > "$BACKUP_STAGING/dump.txt"']` + "\n" +
-		`      restore: [sh, -c, 'cp "$BACKUP_RESTORED/dump.txt" "$BACKUP_ROOT/loaded.txt"', '${RECOVER_TEST_UNSET}']` + "\n" +
+		"  - {name: script, driver: stub, stub: {out: loaded.txt, arg: '${RECOVER_TEST_UNSET}'}}\n" +
 		"hooks:\n  post_restore:\n    - run: [sh, -c, 'touch \"$BACKUP_ROOT/hook-ran\"']\n"
 }
 
@@ -195,6 +192,9 @@ func TestRecoverRestoresEverySourceUnderRoot(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
+	if b, _ := os.ReadFile(filepath.Join(opts.Root, "loaded.txt")); string(b) != "dump" {
+		t.Errorf("stub restored %q, want its backed-up dump", b)
+	}
 }
 
 func TestRecoverConfigReplacesASource(t *testing.T) {
@@ -202,8 +202,7 @@ func TestRecoverConfigReplacesASource(t *testing.T) {
 	f := newFixture(t)
 	opts := f.options(t)
 	opts.ConfigPath = filepath.Join(t.TempDir(), "override.yaml")
-	write(t, opts.ConfigPath, "sources:\n  - name: uploads\n    driver: command\n    command:\n"+
-		"      backup: ['true']\n      restore: [sh, -c, 'touch \"$BACKUP_ROOT/replaced\"']\n")
+	write(t, opts.ConfigPath, "sources:\n  - {name: uploads, driver: stub, stub: {out: replaced}}\n")
 
 	if out, err := run(t, opts, ""); err != nil {
 		t.Fatalf("Run() error = %v\n%s", err, out)
@@ -274,7 +273,7 @@ func TestRecoverPrintsThePlanAndChangesNothingWithoutYes(t *testing.T) {
 	}
 	for _, want := range []string{
 		f.snapshot, "repo:      gateway", "RECOVER_TEST_UNSET", "remove its -wal and -shm",
-		"replace " + filepath.Join(opts.Root, f.data, "uploads"), `post_restore hook: run ["sh"`, "BACKUP_ROOT=" + opts.Root,
+		"replace " + filepath.Join(opts.Root, f.data, "uploads"), `post_restore hook: run ["sh"`, "script: stub writes " + filepath.Join(opts.Root, "loaded.txt"),
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("plan lacks %q:\n%s", want, out)
@@ -334,4 +333,45 @@ func write(t *testing.T, path, content string) {
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
+}
+
+type stubConfig struct {
+	Out string `yaml:"out"`
+	Arg string `yaml:"arg"`
+}
+
+// stub backs up a dump.txt from its staging folder and, on restore, copies it (or nothing, if the
+// snapshot has none) to Out under the restore root.
+type stub struct {
+	lifecycle.Base
+
+	cfg stubConfig
+}
+
+func newStub(decode func(v any) error) (lifecycle.Source, error) {
+	var cfg stubConfig
+	if err := decode(&cfg); err != nil {
+		return nil, err
+	}
+	return &stub{Base: lifecycle.Base{}, cfg: cfg}, nil
+}
+
+func (s *stub) PreBackup(_ context.Context, b lifecycle.Backup) (lifecycle.Plan, error) {
+	err := os.WriteFile(filepath.Join(b.Staging, "dump.txt"), []byte("dump"), 0o600)
+	return lifecycle.Plan{Paths: []string{b.Staging}, Excludes: nil, Tags: nil}, err
+}
+
+func (s *stub) PostRestore(_ context.Context, r lifecycle.Restore) error {
+	dump, err := os.ReadFile(r.PathFor(filepath.Join(r.Staging, "dump.txt")))
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	if err = os.MkdirAll(r.Root, 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(r.Root, s.cfg.Out), dump, 0o600)
+}
+
+func (s *stub) DescribeRestore(r lifecycle.Restore) []string {
+	return []string{"stub writes " + filepath.Join(r.Root, s.cfg.Out)}
 }

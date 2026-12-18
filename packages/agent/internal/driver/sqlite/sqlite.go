@@ -8,8 +8,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
 
 	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 
 	"backuperrr/agent/internal/driver/files"
 	"backuperrr/agent/internal/lifecycle"
@@ -50,8 +52,8 @@ func (s *Source) Validate(context.Context) error {
 	return nil
 }
 
-// SQLite cannot open a database read-only once a stopped app removed its WAL, so PreBackup falls
-// back to a plain copy and rejects it if a WAL file appears meanwhile.
+// PreBackup falls back to a plain copy because SQLite cannot open a database read-only once a
+// stopped app removed its WAL. The copy is rejected if a WAL file appears meanwhile.
 func (s *Source) PreBackup(ctx context.Context, b lifecycle.Backup) (lifecycle.Plan, error) {
 	dst := s.copyIn(b.Staging)
 	if err := onlineBackup(ctx, s.cfg.Path, dst); err != nil {
@@ -70,7 +72,7 @@ func (s *Source) VerifyRestore(ctx context.Context, r lifecycle.Restore) error {
 	return integrityCheck(ctx, r.PathFor(s.copyIn(r.Staging)))
 }
 
-// SQLite would replay a leftover WAL into the restored file, so PostRestore removes -wal and -shm.
+// PostRestore removes -wal and -shm, which SQLite would otherwise replay into the restored file.
 func (s *Source) PostRestore(_ context.Context, r lifecycle.Restore) error {
 	live := r.LivePath(s.cfg.Path)
 	//nolint:gosec // G301: parents of live paths must stay readable by the apps that own them
@@ -125,14 +127,47 @@ func onlineBackup(ctx context.Context, src, dst string) error {
 		if bErr != nil {
 			return fmt.Errorf("start backup: %w", bErr)
 		}
-		for more := true; more; {
-			if more, bErr = bck.Step(-1); bErr != nil {
-				_ = bck.Finish()
-				return fmt.Errorf("backup step: %w", bErr)
-			}
+		if bErr = stepRetryingBusy(ctx, bck); bErr != nil {
+			_ = bck.Finish()
+			return fmt.Errorf("backup step: %w", bErr)
 		}
 		return bck.Finish()
 	})
+}
+
+const (
+	busyRetryFor   = 30 * time.Second
+	busyRetryPause = 50 * time.Millisecond
+	primaryRCMask  = 0xff
+)
+
+// stepRetryingBusy copies every page. SQLite reports BUSY or LOCKED from a step while a writer
+// holds the database, and documents both as safe to retry.
+func stepRetryingBusy(ctx context.Context, bck *sqlite.Backup) error {
+	deadline := time.Now().Add(busyRetryFor)
+	for {
+		more, err := bck.Step(-1)
+		if err == nil && !more {
+			return nil
+		}
+		if err != nil && (!isBusy(err) || time.Now().After(deadline)) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(busyRetryPause):
+		}
+	}
+}
+
+func isBusy(err error) bool {
+	var se *sqlite.Error
+	if !errors.As(err, &se) {
+		return false
+	}
+	primary := se.Code() & primaryRCMask
+	return primary == sqlite3.SQLITE_BUSY || primary == sqlite3.SQLITE_LOCKED
 }
 
 func plainCopy(src, dst string) error {

@@ -48,7 +48,14 @@ export function recoverCommand({
   );
 }
 
-export function reportedSourceNames(configJson: string | undefined): string[] {
+const TOOL_DRIVERS = ["postgres"];
+
+export interface ReportedSource {
+  name: string;
+  driver: string;
+}
+
+export function reportedSources(configJson: string | undefined): ReportedSource[] {
   if (!configJson) {
     return [];
   }
@@ -63,10 +70,41 @@ export function reportedSourceNames(configJson: string | undefined): string[] {
     }
     return sources.flatMap((s: unknown) =>
       typeof s === "object" && s !== null && "name" in s && typeof s.name === "string"
-        ? [s.name]
+        ? [{ name: s.name, driver: "driver" in s && typeof s.driver === "string" ? s.driver : "" }]
         : [],
     );
   } catch {
     return [];
   }
+}
+
+export function reportedSourceNames(configJson: string | undefined): string[] {
+  return reportedSources(configJson).map((s) => s.name);
+}
+
+/** The agent-<driver> image next to baseImage: same registry and tag, a digest is dropped. */
+export function driverImage(baseImage: string, driver: string): string {
+  const ref = baseImage.split("@")[0];
+  const slash = ref.lastIndexOf("/");
+  const colon = ref.lastIndexOf(":");
+  return colon > slash ? `${ref.slice(0, colon)}-${driver}${ref.slice(colon)}` : `${ref}-${driver}`;
+}
+
+export interface AgentImageChoice {
+  image: string;
+  warning?: string;
+}
+
+export function agentImageFor(drivers: string[], baseImage: string): AgentImageChoice {
+  const needed = TOOL_DRIVERS.filter((d) => drivers.includes(d));
+  if (needed.length === 0) {
+    return { image: baseImage };
+  }
+  if (needed.length === 1) {
+    return { image: driverImage(baseImage, needed[0]) };
+  }
+  return {
+    image: baseImage,
+    warning: `No shipped image has the tools for ${needed.join(" and ")} together. Restore one source at a time with the matching ${needed.map((d) => driverImage(baseImage, d)).join(" or ")}.`,
+  };
 }

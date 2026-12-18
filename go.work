@@ -4,6 +4,7 @@ use (
 	./packages/agent
 	./packages/backupctl
 	./packages/controller
+	./packages/e2e
 	./packages/pkg
 	./packages/proto/gen/go
 	./packages/worker

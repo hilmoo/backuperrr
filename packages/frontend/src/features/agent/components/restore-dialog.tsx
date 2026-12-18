@@ -29,9 +29,10 @@ import { getErrorMessage } from "#/shared/lib/errors";
 import { formatDate, shortId } from "#/shared/lib/format";
 import { useAgentRestore } from "../api/use-agent-restore";
 import {
+  agentImageFor,
   FALLBACK_AGENT_IMAGE,
   recoverCommand,
-  reportedSourceNames,
+  reportedSources,
   type RecoverRepo,
   type RecoverTarget,
 } from "../recover-command";
@@ -169,7 +170,12 @@ function NewMachineForm({
   const [target, setTarget] = useState<RecoverTarget>("in-place");
   const [repo, setRepo] = useState<RecoverRepo>("gateway");
   const [sources, setSources] = useState<string[]>([]);
-  const sourceNames = reportedSourceNames(agent.configJson);
+  const reported = reportedSources(agent.configJson);
+  const sourceNames = reported.map((s) => s.name);
+  const image = agentImageFor(
+    reported.filter((s) => sources.length === 0 || sources.includes(s.name)).map((s) => s.driver),
+    system?.agentImage ?? FALLBACK_AGENT_IMAGE,
+  );
 
   return (
     <Stack>
@@ -225,7 +231,7 @@ function NewMachineForm({
         <Snippet
           code={recoverCommand({
             name: agent.name,
-            image: system?.agentImage ?? FALLBACK_AGENT_IMAGE,
+            image: image.image,
             snapshotId,
             target,
             repo,
@@ -235,9 +241,11 @@ function NewMachineForm({
       ) : (
         <Text c="dimmed">No restorable snapshot yet.</Text>
       )}
-      <Text size="xs" c="dimmed">
-        Command sources need their tools (pg_restore, …) inside the image; see the reference docs.
-      </Text>
+      {image.warning && (
+        <Text size="xs" c="yellow">
+          {image.warning}
+        </Text>
+      )}
     </Stack>
   );
 }

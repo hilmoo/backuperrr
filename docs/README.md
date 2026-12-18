@@ -8,5 +8,5 @@
 
 Setting up a real backup box: [`deploy/backup-box/README.md`](../deploy/backup-box/README.md).
 Local development: the root [`README.md`](../README.md). The whole flow runs on one machine with
-`task e2e` ([`scripts/e2e.sh`](../scripts/e2e.sh)), which is the executable version of
+`task e2e` ([`packages/e2e`](../packages/e2e)), which is the executable version of
 [end-to-end-flow.md](end-to-end-flow.md).

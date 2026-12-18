@@ -30,6 +30,9 @@ includes:
   proto:
     taskfile: packages/proto/Taskfile.yml
     dir: packages/proto
+  e2e:
+    taskfile: packages/e2e/Taskfile.yml
+    dir: packages/e2e
   gen:
     taskfile: .task/protoforge.yml
     dir: .
@@ -84,16 +87,12 @@ tasks:
     cmds:
       - ./scripts/dev-scenario.sh {{.CLI_ARGS}}
 
-  e2e:
-    desc: End-to-end check on this machine (controller, gateway, worker, agent; needs restic, rclone, jq)
-    cmds:
-      - ./scripts/e2e.sh
-
   lint:
     desc: Lint every Go module and the frontend
     cmds:
       - for: { var: GO_MODULES }
         task: "{{.ITEM}}:lint"
+      - task: e2e:lint
       - task: frontend:lint
 
   test:

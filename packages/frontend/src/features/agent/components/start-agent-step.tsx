@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Alert, Button, Checkbox, Group, Stack, Tabs, Text } from "@mantine/core";
+import { Alert, Button, Checkbox, Code, Group, Stack, Tabs, Text } from "@mantine/core";
 import { useSystemStatus } from "#/features/system";
 import { Snippet } from "#/shared/components/snippet";
-import { FALLBACK_AGENT_IMAGE } from "../recover-command";
+import { driverImage, FALLBACK_AGENT_IMAGE } from "../recover-command";
 
 export function agentYamlExample(): string {
   return `schedule: "15 * * * *"        # used until the controller sends a policy
@@ -30,6 +30,7 @@ export function StartAgentStep({
 }) {
   const [saved, setSaved] = useState(false);
   const { data: system } = useSystemStatus();
+  const agentImage = system?.agentImage ?? FALLBACK_AGENT_IMAGE;
   const controllerURL = `${system?.publicUrl ?? window.location.origin}/api`;
   const env = `AGENT_CONTROLLER_URL=${controllerURL}\nAGENT_TOKEN=${token}`;
   const docker = `docker run -d --name backup-agent-${name} --restart unless-stopped \\
@@ -40,7 +41,7 @@ export function StartAgentStep({
   -v /srv/restore/${name}:/restore \\
   -v ./agent.yaml:/etc/backup-agent/agent.yaml:ro \\
   -v /path/to/data:/data:ro \\
-  ${system?.agentImage ?? FALLBACK_AGENT_IMAGE} run`;
+  ${agentImage} run`;
 
   return (
     <Stack>
@@ -63,6 +64,9 @@ export function StartAgentStep({
             /state must be private and persistent: it holds the agent&apos;s key and credentials.
           </Text>
           <Snippet code={docker} />
+          <Text size="sm" c="dimmed" mt="xs">
+            Using a postgres source? Use <Code>{driverImage(agentImage, "postgres")}</Code>.
+          </Text>
         </Tabs.Panel>
         <Tabs.Panel value="config" pt="sm">
           <Text size="sm" c="dimmed" mb="xs">

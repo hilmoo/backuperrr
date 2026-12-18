@@ -5,14 +5,14 @@ import (
 	"testing"
 
 	"backuperrr/agent/internal/driver"
-	"backuperrr/agent/internal/driver/command"
 	"backuperrr/agent/internal/driver/files"
+	"backuperrr/agent/internal/driver/postgres"
 	"backuperrr/agent/internal/driver/sqlite"
 	"backuperrr/agent/internal/localconfig"
 )
 
 func drivers() driver.Registry {
-	return driver.Registry{"files": files.New, "sqlite": sqlite.New, "command": command.New}
+	return driver.Registry{"files": files.New, "sqlite": sqlite.New, "postgres": postgres.New}
 }
 
 const valid = `
@@ -28,9 +28,12 @@ sources:
       paths: [/data/uploads]
       excludes: ["*.tmp"]
   - name: dump
-    driver: command
-    command:
-      backup: ["pg_dump", "-f", "${BACKUP_STAGING}/db.dump", "--password=${PGPASSWORD}"]
+    driver: postgres
+    postgres:
+      host: ${PGHOST}
+      user: app
+      database: app
+      password: ${PGPASSWORD}
 hooks:
   pre_backup:
     - run: ["/usr/local/bin/maintenance", "on"]

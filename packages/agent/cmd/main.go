@@ -16,8 +16,8 @@ import (
 	"backuperrr/agent/internal/agent"
 	"backuperrr/agent/internal/config"
 	"backuperrr/agent/internal/driver"
-	"backuperrr/agent/internal/driver/command"
 	"backuperrr/agent/internal/driver/files"
+	"backuperrr/agent/internal/driver/postgres"
 	"backuperrr/agent/internal/driver/sqlite"
 	"backuperrr/agent/internal/lifecycle"
 	"backuperrr/agent/internal/localconfig"
@@ -75,7 +75,7 @@ func run() int {
 }
 
 func drivers() driver.Registry {
-	return driver.Registry{"files": files.New, "sqlite": sqlite.New, "command": command.New}
+	return driver.Registry{"files": files.New, "sqlite": sqlite.New, "postgres": postgres.New}
 }
 
 func newLogger(level string) *slog.Logger {

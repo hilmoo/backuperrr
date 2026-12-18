@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sourced by e2e.sh and dev-scenario.sh. Callers set API, ADMIN_TOKEN and AGENT_ID, and may define on_fail.
+# Sourced by dev-scenario.sh. Callers set API, ADMIN_TOKEN and AGENT_ID, and may define on_fail.
 
 log() { printf '\n== %s\n' "$*"; }
 

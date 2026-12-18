@@ -1,0 +1,26 @@
+# Put AGENT_TOKEN and PGPASSWORD in .env and agent.postgres.yaml next to this file.
+services:
+  backup-agent:
+    image: backuperrr-agent-postgres:latest
+    command: [run]
+    environment:
+      AGENT_CONTROLLER_URL: https://backup.example.com/api
+      AGENT_TOKEN: ${AGENT_TOKEN:?set AGENT_TOKEN in .env}
+      PGHOST: db
+      PGPASSWORD: ${PGPASSWORD:?set PGPASSWORD in .env}
+    volumes:
+      # Must persist and stay private: it holds the agent's key and credentials.
+      - backup-agent-state:/state
+      - backup-agent-staging:/staging
+      - ./restore:/restore
+      - ./agent.postgres.yaml:/etc/backup-agent/agent.yaml:ro
+    networks: [app]
+    restart: unless-stopped
+
+networks:
+  app:
+    external: true
+
+volumes:
+  backup-agent-state:
+  backup-agent-staging:
