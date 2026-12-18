@@ -1,7 +1,7 @@
 //
 //Agent Service
 //
-//Called by each app's backup agent. Authenticated with the agent's own bearer token.
+//Called by each backup agent. Authenticated with the agent's own bearer token.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -14,6 +14,7 @@
 import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import type { Message } from "@bufbuild/protobuf";
 import type { SyncModelPolicy } from "./sync_model_policy_pb";
+import type { SyncModelCredentials } from "./sync_model_credentials_pb";
 import type { SyncModelCommand } from "./sync_model_command_pb";
 
 /**
@@ -26,11 +27,33 @@ export declare const file_models_v1_sync_model_response: GenFile;
  */
 export declare type SyncModelResponse = Message<"models.v1.SyncModelResponse"> & {
   /**
+   * The agent's name, as created in the UI.
+   * @gotags: validate:"required"
+   *
+   * @generated from field: string agent_name = 108983421;
+   */
+  agentName: string;
+
+  /**
    * Set only when the controller has a newer policy than the agent.
    *
    * @generated from field: optional models.v1.SyncModelPolicy policy = 445799119;
    */
   policy?: SyncModelPolicy | undefined;
+
+  /**
+   * Set only when the controller holds newer credentials than the agent.
+   *
+   * @generated from field: optional models.v1.SyncModelCredentials credentials = 288957180;
+   */
+  credentials?: SyncModelCredentials | undefined;
+
+  /**
+   * True when the controller has no config for this hash and wants the agent to send it.
+   *
+   * @generated from field: bool config_wanted = 269482420;
+   */
+  configWanted: boolean;
 
   /**
    * Commands for the agent to run, in order.

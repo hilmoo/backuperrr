@@ -23,15 +23,16 @@ func NewHandler(svc Service, validate *validx.Validator) workerv1connect.WorkerS
 	return &connectHandler{svc: svc, validate: validate}
 }
 
-func (h *connectHandler) WorkerReport(
+func (h *connectHandler) WorkerSync(
 	ctx context.Context,
-	req *workerv1.WorkerReportRequest,
-) (*workerv1.WorkerReportResponse, error) {
+	req *workerv1.WorkerSyncRequest,
+) (*workerv1.WorkerSyncResponse, error) {
 	if errH := h.validate.ValidatePayload(req); errH != nil {
 		return nil, connectx.ConnectError(ctx, errH)
 	}
-	if err := h.svc.Report(ctx, fromProtoReport(req)); err != nil {
+	res, err := h.svc.Sync(ctx, fromProtoSync(req))
+	if err != nil {
 		return nil, toConnectError(ctx, err)
 	}
-	return &workerv1.WorkerReportResponse{}, nil
+	return &workerv1.WorkerSyncResponse{Data: toProtoSync(res)}, nil
 }

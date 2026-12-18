@@ -1,7 +1,7 @@
 //
 //Agent Service
 //
-//Called by each app's backup agent. Authenticated with the agent's own bearer token.
+//Called by each backup agent. Authenticated with the agent's own bearer token.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -32,8 +32,15 @@ const (
 
 type SyncModelResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
+	// The agent's name, as created in the UI.
+	// @gotags: validate:"required"
+	AgentName string `protobuf:"bytes,108983421,opt,name=agent_name,json=agentName,proto3" json:"agent_name,omitempty" validate:"required"`
 	// Set only when the controller has a newer policy than the agent.
 	Policy *SyncModelPolicy `protobuf:"bytes,445799119,opt,name=policy,proto3,oneof" json:"policy,omitempty"`
+	// Set only when the controller holds newer credentials than the agent.
+	Credentials *SyncModelCredentials `protobuf:"bytes,288957180,opt,name=credentials,proto3,oneof" json:"credentials,omitempty"`
+	// True when the controller has no config for this hash and wants the agent to send it.
+	ConfigWanted bool `protobuf:"varint,269482420,opt,name=config_wanted,json=configWanted,proto3" json:"config_wanted,omitempty"`
 	// Commands for the agent to run, in order.
 	// @gotags: validate:"required"
 	Commands      []*SyncModelCommand `protobuf:"bytes,65664377,rep,name=commands,proto3" json:"commands,omitempty" validate:"required"`
@@ -71,11 +78,32 @@ func (*SyncModelResponse) Descriptor() ([]byte, []int) {
 	return file_models_v1_sync_model_response_proto_rawDescGZIP(), []int{0}
 }
 
+func (x *SyncModelResponse) GetAgentName() string {
+	if x != nil {
+		return x.AgentName
+	}
+	return ""
+}
+
 func (x *SyncModelResponse) GetPolicy() *SyncModelPolicy {
 	if x != nil {
 		return x.Policy
 	}
 	return nil
+}
+
+func (x *SyncModelResponse) GetCredentials() *SyncModelCredentials {
+	if x != nil {
+		return x.Credentials
+	}
+	return nil
+}
+
+func (x *SyncModelResponse) GetConfigWanted() bool {
+	if x != nil {
+		return x.ConfigWanted
+	}
+	return false
 }
 
 func (x *SyncModelResponse) GetCommands() []*SyncModelCommand {
@@ -89,11 +117,16 @@ var File_models_v1_sync_model_response_proto protoreflect.FileDescriptor
 
 const file_models_v1_sync_model_response_proto_rawDesc = "" +
 	"\n" +
-	"#models/v1/sync_model_response.proto\x12\tmodels.v1\x1a\"models/v1/sync_model_command.proto\x1a!models/v1/sync_model_policy.proto\"\x97\x01\n" +
-	"\x11SyncModelResponse\x12;\n" +
-	"\x06policy\x18ϵ\xc9\xd4\x01 \x01(\v2\x1a.models.v1.SyncModelPolicyH\x00R\x06policy\x88\x01\x01\x12:\n" +
+	"#models/v1/sync_model_response.proto\x12\tmodels.v1\x1a\"models/v1/sync_model_command.proto\x1a&models/v1/sync_model_credentials.proto\x1a!models/v1/sync_model_policy.proto\"\xbe\x02\n" +
+	"\x11SyncModelResponse\x12 \n" +
+	"\n" +
+	"agent_name\x18\xfd\xe8\xfb3 \x01(\tR\tagentName\x12;\n" +
+	"\x06policy\x18ϵ\xc9\xd4\x01 \x01(\v2\x1a.models.v1.SyncModelPolicyH\x00R\x06policy\x88\x01\x01\x12J\n" +
+	"\vcredentials\x18\xfc\xc5\xe4\x89\x01 \x01(\v2\x1f.models.v1.SyncModelCredentialsH\x01R\vcredentials\x88\x01\x01\x12'\n" +
+	"\rconfig_wanted\x18\xb4\xf3\xbf\x80\x01 \x01(\bR\fconfigWanted\x12:\n" +
 	"\bcommands\x18\xf9\xea\xa7\x1f \x03(\v2\x1b.models.v1.SyncModelCommandR\bcommandsB\t\n" +
-	"\a_policyB\x1aZ\x18proto/models/v1;modelsv1b\x06proto3"
+	"\a_policyB\x0e\n" +
+	"\f_credentialsB\x1aZ\x18proto/models/v1;modelsv1b\x06proto3"
 
 var (
 	file_models_v1_sync_model_response_proto_rawDescOnce sync.Once
@@ -109,18 +142,20 @@ func file_models_v1_sync_model_response_proto_rawDescGZIP() []byte {
 
 var file_models_v1_sync_model_response_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
 var file_models_v1_sync_model_response_proto_goTypes = []any{
-	(*SyncModelResponse)(nil), // 0: models.v1.SyncModelResponse
-	(*SyncModelPolicy)(nil),   // 1: models.v1.SyncModelPolicy
-	(*SyncModelCommand)(nil),  // 2: models.v1.SyncModelCommand
+	(*SyncModelResponse)(nil),    // 0: models.v1.SyncModelResponse
+	(*SyncModelPolicy)(nil),      // 1: models.v1.SyncModelPolicy
+	(*SyncModelCredentials)(nil), // 2: models.v1.SyncModelCredentials
+	(*SyncModelCommand)(nil),     // 3: models.v1.SyncModelCommand
 }
 var file_models_v1_sync_model_response_proto_depIdxs = []int32{
 	1, // 0: models.v1.SyncModelResponse.policy:type_name -> models.v1.SyncModelPolicy
-	2, // 1: models.v1.SyncModelResponse.commands:type_name -> models.v1.SyncModelCommand
-	2, // [2:2] is the sub-list for method output_type
-	2, // [2:2] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	2, // 1: models.v1.SyncModelResponse.credentials:type_name -> models.v1.SyncModelCredentials
+	3, // 2: models.v1.SyncModelResponse.commands:type_name -> models.v1.SyncModelCommand
+	3, // [3:3] is the sub-list for method output_type
+	3, // [3:3] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_models_v1_sync_model_response_proto_init() }
@@ -129,6 +164,7 @@ func file_models_v1_sync_model_response_proto_init() {
 		return
 	}
 	file_models_v1_sync_model_command_proto_init()
+	file_models_v1_sync_model_credentials_proto_init()
 	file_models_v1_sync_model_policy_proto_init()
 	file_models_v1_sync_model_response_proto_msgTypes[0].OneofWrappers = []any{}
 	type x struct{}

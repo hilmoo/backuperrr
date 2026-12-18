@@ -1,7 +1,7 @@
 //
 //Controller Service
 //
-//Web UI and backupctl API: apps, policies, run history and alerts.
+//Web UI and backupctl API: agents, policies, runs, snapshots, alerts and system status.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -42,22 +42,30 @@ const (
 	DbSchemaAlertKind_DB_SCHEMA_ALERT_KIND_PRUNE_FAILED           DbSchemaAlertKind = 6
 	DbSchemaAlertKind_DB_SCHEMA_ALERT_KIND_CHECK_FAILED           DbSchemaAlertKind = 7
 	DbSchemaAlertKind_DB_SCHEMA_ALERT_KIND_COPY_FAILED            DbSchemaAlertKind = 8
-	DbSchemaAlertKind_DB_SCHEMA_ALERT_KIND_WAL_CHAIN_BROKEN       DbSchemaAlertKind = 9
+	DbSchemaAlertKind_DB_SCHEMA_ALERT_KIND_ENROLLMENT_PENDING     DbSchemaAlertKind = 9
+	DbSchemaAlertKind_DB_SCHEMA_ALERT_KIND_PROVISIONING_FAILED    DbSchemaAlertKind = 10
+	DbSchemaAlertKind_DB_SCHEMA_ALERT_KIND_WORKER_MISSING         DbSchemaAlertKind = 11
+	DbSchemaAlertKind_DB_SCHEMA_ALERT_KIND_BACKUP_ANOMALY         DbSchemaAlertKind = 12
+	DbSchemaAlertKind_DB_SCHEMA_ALERT_KIND_RESTORE_FAILED         DbSchemaAlertKind = 13
 )
 
 // Enum value maps for DbSchemaAlertKind.
 var (
 	DbSchemaAlertKind_name = map[int32]string{
-		0: "DB_SCHEMA_ALERT_KIND_UNSPECIFIED",
-		1: "DB_SCHEMA_ALERT_KIND_RUN_FAILED",
-		2: "DB_SCHEMA_ALERT_KIND_RUN_MISSING",
-		3: "DB_SCHEMA_ALERT_KIND_SYNC_MISSING",
-		4: "DB_SCHEMA_ALERT_KIND_REPO_STALE",
-		5: "DB_SCHEMA_ALERT_KIND_SNAPSHOT_DATE_MISMATCH",
-		6: "DB_SCHEMA_ALERT_KIND_PRUNE_FAILED",
-		7: "DB_SCHEMA_ALERT_KIND_CHECK_FAILED",
-		8: "DB_SCHEMA_ALERT_KIND_COPY_FAILED",
-		9: "DB_SCHEMA_ALERT_KIND_WAL_CHAIN_BROKEN",
+		0:  "DB_SCHEMA_ALERT_KIND_UNSPECIFIED",
+		1:  "DB_SCHEMA_ALERT_KIND_RUN_FAILED",
+		2:  "DB_SCHEMA_ALERT_KIND_RUN_MISSING",
+		3:  "DB_SCHEMA_ALERT_KIND_SYNC_MISSING",
+		4:  "DB_SCHEMA_ALERT_KIND_REPO_STALE",
+		5:  "DB_SCHEMA_ALERT_KIND_SNAPSHOT_DATE_MISMATCH",
+		6:  "DB_SCHEMA_ALERT_KIND_PRUNE_FAILED",
+		7:  "DB_SCHEMA_ALERT_KIND_CHECK_FAILED",
+		8:  "DB_SCHEMA_ALERT_KIND_COPY_FAILED",
+		9:  "DB_SCHEMA_ALERT_KIND_ENROLLMENT_PENDING",
+		10: "DB_SCHEMA_ALERT_KIND_PROVISIONING_FAILED",
+		11: "DB_SCHEMA_ALERT_KIND_WORKER_MISSING",
+		12: "DB_SCHEMA_ALERT_KIND_BACKUP_ANOMALY",
+		13: "DB_SCHEMA_ALERT_KIND_RESTORE_FAILED",
 	}
 	DbSchemaAlertKind_value = map[string]int32{
 		"DB_SCHEMA_ALERT_KIND_UNSPECIFIED":            0,
@@ -69,7 +77,11 @@ var (
 		"DB_SCHEMA_ALERT_KIND_PRUNE_FAILED":           6,
 		"DB_SCHEMA_ALERT_KIND_CHECK_FAILED":           7,
 		"DB_SCHEMA_ALERT_KIND_COPY_FAILED":            8,
-		"DB_SCHEMA_ALERT_KIND_WAL_CHAIN_BROKEN":       9,
+		"DB_SCHEMA_ALERT_KIND_ENROLLMENT_PENDING":     9,
+		"DB_SCHEMA_ALERT_KIND_PROVISIONING_FAILED":    10,
+		"DB_SCHEMA_ALERT_KIND_WORKER_MISSING":         11,
+		"DB_SCHEMA_ALERT_KIND_BACKUP_ANOMALY":         12,
+		"DB_SCHEMA_ALERT_KIND_RESTORE_FAILED":         13,
 	}
 )
 
@@ -104,7 +116,7 @@ var File_models_v1_db_schema_alert_kind_proto protoreflect.FileDescriptor
 
 const file_models_v1_db_schema_alert_kind_proto_rawDesc = "" +
 	"\n" +
-	"$models/v1/db_schema_alert_kind.proto\x12\tmodels.v1*\xa0\x03\n" +
+	"$models/v1/db_schema_alert_kind.proto\x12\tmodels.v1*\xcb\x04\n" +
 	"\x11DbSchemaAlertKind\x12$\n" +
 	" DB_SCHEMA_ALERT_KIND_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fDB_SCHEMA_ALERT_KIND_RUN_FAILED\x10\x01\x12$\n" +
@@ -114,8 +126,13 @@ const file_models_v1_db_schema_alert_kind_proto_rawDesc = "" +
 	"+DB_SCHEMA_ALERT_KIND_SNAPSHOT_DATE_MISMATCH\x10\x05\x12%\n" +
 	"!DB_SCHEMA_ALERT_KIND_PRUNE_FAILED\x10\x06\x12%\n" +
 	"!DB_SCHEMA_ALERT_KIND_CHECK_FAILED\x10\a\x12$\n" +
-	" DB_SCHEMA_ALERT_KIND_COPY_FAILED\x10\b\x12)\n" +
-	"%DB_SCHEMA_ALERT_KIND_WAL_CHAIN_BROKEN\x10\tB\x1aZ\x18proto/models/v1;modelsv1b\x06proto3"
+	" DB_SCHEMA_ALERT_KIND_COPY_FAILED\x10\b\x12+\n" +
+	"'DB_SCHEMA_ALERT_KIND_ENROLLMENT_PENDING\x10\t\x12,\n" +
+	"(DB_SCHEMA_ALERT_KIND_PROVISIONING_FAILED\x10\n" +
+	"\x12'\n" +
+	"#DB_SCHEMA_ALERT_KIND_WORKER_MISSING\x10\v\x12'\n" +
+	"#DB_SCHEMA_ALERT_KIND_BACKUP_ANOMALY\x10\f\x12'\n" +
+	"#DB_SCHEMA_ALERT_KIND_RESTORE_FAILED\x10\rB\x1aZ\x18proto/models/v1;modelsv1b\x06proto3"
 
 var (
 	file_models_v1_db_schema_alert_kind_proto_rawDescOnce sync.Once

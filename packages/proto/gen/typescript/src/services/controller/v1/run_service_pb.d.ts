@@ -1,7 +1,7 @@
 //
 //Controller Service
 //
-//Web UI and backupctl API: apps, policies, run history and alerts.
+//Web UI and backupctl API: agents, policies, runs, snapshots, alerts and system status.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -14,6 +14,7 @@
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import type { Message } from "@bufbuild/protobuf";
 import type { RunModelBase } from "../../../models/v1/run_model_base_pb";
+import type { DbSchemaRunKind } from "../../../models/v1/db_schema_run_kind_pb";
 
 /**
  * Describes the file services/controller/v1/run_service.proto.
@@ -21,16 +22,59 @@ import type { RunModelBase } from "../../../models/v1/run_model_base_pb";
 export declare const file_services_controller_v1_run_service: GenFile;
 
 /**
+ * @generated from message services.controller.v1.RunGetRequest
+ */
+export declare type RunGetRequest = Message<"services.controller.v1.RunGetRequest"> & {
+  /**
+   * The ID of the run.
+   * @gotags: validate:"required"
+   *
+   * @generated from field: string run_id = 382949554;
+   */
+  runId: string;
+};
+
+/**
+ * Describes the message services.controller.v1.RunGetRequest.
+ * Use `create(RunGetRequestSchema)` to create a new message.
+ */
+export declare const RunGetRequestSchema: GenMessage<RunGetRequest>;
+
+/**
+ * @generated from message services.controller.v1.RunGetResponse
+ */
+export declare type RunGetResponse = Message<"services.controller.v1.RunGetResponse"> & {
+  /**
+   * @generated from field: models.v1.RunModelBase data = 1;
+   */
+  data?: RunModelBase | undefined;
+};
+
+/**
+ * Describes the message services.controller.v1.RunGetResponse.
+ * Use `create(RunGetResponseSchema)` to create a new message.
+ */
+export declare const RunGetResponseSchema: GenMessage<RunGetResponse>;
+
+/**
  * @generated from message services.controller.v1.RunListRequest
  */
 export declare type RunListRequest = Message<"services.controller.v1.RunListRequest"> & {
   /**
-   * The ID of the app.
+   * The ID of the agent.
    * @gotags: validate:"required"
    *
-   * @generated from field: string app_id = 337332233;
+   * @generated from field: string agent_id = 395416727;
    */
-  appId: string;
+  agentId: string;
+
+  /**
+   * Only runs of this kind. All kinds when absent.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: optional models.v1.DbSchemaRunKind kind = 3292052;
+   */
+  kind?: DbSchemaRunKind | undefined;
 
   /**
    * Maximum number of runs to return.
@@ -67,6 +111,14 @@ export declare const RunListResponseSchema: GenMessage<RunListResponse>;
  * @generated from service services.controller.v1.RunService
  */
 export declare const RunService: GenService<{
+  /**
+   * @generated from rpc services.controller.v1.RunService.RunGet
+   */
+  runGet: {
+    methodKind: "unary";
+    input: typeof RunGetRequestSchema;
+    output: typeof RunGetResponseSchema;
+  },
   /**
    * @generated from rpc services.controller.v1.RunService.RunList
    */

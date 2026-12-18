@@ -9,28 +9,132 @@ import (
 	"context"
 )
 
+const getLatestSnapshot = `-- name: GetLatestSnapshot :one
+SELECT id, agent_id, snapshot_id, taken_at, first_seen_at, paths_json, tags_json, created_at
+FROM snapshots
+WHERE agent_id = ?1
+ORDER BY first_seen_at DESC,
+    id DESC
+LIMIT 1
+`
+
+func (q *Queries) GetLatestSnapshot(ctx context.Context, agentID string) (Snapshot, error) {
+	row := q.db.QueryRowContext(ctx, getLatestSnapshot, agentID)
+	var i Snapshot
+	err := row.Scan(
+		&i.ID,
+		&i.AgentID,
+		&i.SnapshotID,
+		&i.TakenAt,
+		&i.FirstSeenAt,
+		&i.PathsJson,
+		&i.TagsJson,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getSnapshotByAgent = `-- name: GetSnapshotByAgent :one
+SELECT id, agent_id, snapshot_id, taken_at, first_seen_at, paths_json, tags_json, created_at
+FROM snapshots
+WHERE agent_id = ?1
+    AND (snapshot_id = ?2
+        OR substr(snapshot_id, 1, 8) = ?2)
+`
+
+type GetSnapshotByAgentParams struct {
+	AgentID    string `json:"agent_id"`
+	SnapshotID string `json:"snapshot_id"`
+}
+
+func (q *Queries) GetSnapshotByAgent(ctx context.Context, arg GetSnapshotByAgentParams) (Snapshot, error) {
+	row := q.db.QueryRowContext(ctx, getSnapshotByAgent, arg.AgentID, arg.SnapshotID)
+	var i Snapshot
+	err := row.Scan(
+		&i.ID,
+		&i.AgentID,
+		&i.SnapshotID,
+		&i.TakenAt,
+		&i.FirstSeenAt,
+		&i.PathsJson,
+		&i.TagsJson,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const insertSnapshotIgnoringDuplicate = `-- name: InsertSnapshotIgnoringDuplicate :exec
-INSERT INTO snapshots(id, app_id, snapshot_id, taken_at, first_seen_at)
-    VALUES (?1, ?2, ?3, ?4, ?5)
-ON CONFLICT (app_id, snapshot_id)
+INSERT INTO snapshots(id, agent_id, snapshot_id, taken_at, first_seen_at, paths_json, tags_json)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+ON CONFLICT (agent_id, snapshot_id)
     DO NOTHING
 `
 
 type InsertSnapshotIgnoringDuplicateParams struct {
 	ID          string `json:"id"`
-	AppID       string `json:"app_id"`
+	AgentID     string `json:"agent_id"`
 	SnapshotID  string `json:"snapshot_id"`
 	TakenAt     int64  `json:"taken_at"`
 	FirstSeenAt int64  `json:"first_seen_at"`
+	PathsJson   string `json:"paths_json"`
+	TagsJson    string `json:"tags_json"`
 }
 
 func (q *Queries) InsertSnapshotIgnoringDuplicate(ctx context.Context, arg InsertSnapshotIgnoringDuplicateParams) error {
 	_, err := q.db.ExecContext(ctx, insertSnapshotIgnoringDuplicate,
 		arg.ID,
-		arg.AppID,
+		arg.AgentID,
 		arg.SnapshotID,
 		arg.TakenAt,
 		arg.FirstSeenAt,
+		arg.PathsJson,
+		arg.TagsJson,
 	)
 	return err
+}
+
+const listSnapshotsByAgent = `-- name: ListSnapshotsByAgent :many
+SELECT id, agent_id, snapshot_id, taken_at, first_seen_at, paths_json, tags_json, created_at
+FROM snapshots
+WHERE agent_id = ?1
+ORDER BY first_seen_at DESC,
+    id DESC
+LIMIT ?2
+`
+
+type ListSnapshotsByAgentParams struct {
+	AgentID  string `json:"agent_id"`
+	RowLimit int64  `json:"row_limit"`
+}
+
+func (q *Queries) ListSnapshotsByAgent(ctx context.Context, arg ListSnapshotsByAgentParams) ([]Snapshot, error) {
+	rows, err := q.db.QueryContext(ctx, listSnapshotsByAgent, arg.AgentID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Snapshot
+	for rows.Next() {
+		var i Snapshot
+		if err := rows.Scan(
+			&i.ID,
+			&i.AgentID,
+			&i.SnapshotID,
+			&i.TakenAt,
+			&i.FirstSeenAt,
+			&i.PathsJson,
+			&i.TagsJson,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

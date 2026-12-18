@@ -1,7 +1,7 @@
 //
 //Controller Service
 //
-//Web UI and backupctl API: apps, policies, run history and alerts.
+//Web UI and backupctl API: agents, policies, runs, snapshots, alerts and system status.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -12,27 +12,42 @@
 /* eslint-disable */
 
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import { file_models_v1_db_schema_run_kind } from "../../../models/v1/db_schema_run_kind_pb";
 import { file_models_v1_run_model_base } from "../../../models/v1/run_model_base_pb";
 
 /**
  * Describes the file services/controller/v1/run_service.proto.
  */
 export const file_services_controller_v1_run_service = /*@__PURE__*/
-  fileDesc("CihzZXJ2aWNlcy9jb250cm9sbGVyL3YxL3J1bl9zZXJ2aWNlLnByb3RvEhZzZXJ2aWNlcy5jb250cm9sbGVyLnYxIkUKDlJ1bkxpc3RSZXF1ZXN0EhIKBmFwcF9pZBiJkO2gASABKAkSFQoFbGltaXQYu5eNMSABKAVIAIgBAUIICgZfbGltaXQiOAoPUnVuTGlzdFJlc3BvbnNlEiUKBGRhdGEYASADKAsyFy5tb2RlbHMudjEuUnVuTW9kZWxCYXNlMmgKClJ1blNlcnZpY2USWgoHUnVuTGlzdBImLnNlcnZpY2VzLmNvbnRyb2xsZXIudjEuUnVuTGlzdFJlcXVlc3QaJy5zZXJ2aWNlcy5jb250cm9sbGVyLnYxLlJ1bkxpc3RSZXNwb25zZUIrWilwcm90by9zZXJ2aWNlcy9jb250cm9sbGVyL3YxO2NvbnRyb2xsZXJ2MWIGcHJvdG8z", [file_models_v1_run_model_base]);
+  fileDesc("CihzZXJ2aWNlcy9jb250cm9sbGVyL3YxL3J1bl9zZXJ2aWNlLnByb3RvEhZzZXJ2aWNlcy5jb250cm9sbGVyLnYxIiMKDVJ1bkdldFJlcXVlc3QSEgoGcnVuX2lkGLKxzbYBIAEoCSI3Cg5SdW5HZXRSZXNwb25zZRIlCgRkYXRhGAEgASgLMhcubW9kZWxzLnYxLlJ1bk1vZGVsQmFzZSKCAQoOUnVuTGlzdFJlcXVlc3QSFAoIYWdlbnRfaWQYl6nGvAEgASgJEjAKBGtpbmQYlPfIASABKA4yGi5tb2RlbHMudjEuRGJTY2hlbWFSdW5LaW5kSACIAQESFQoFbGltaXQYu5eNMSABKAVIAYgBAUIHCgVfa2luZEIICgZfbGltaXQiOAoPUnVuTGlzdFJlc3BvbnNlEiUKBGRhdGEYASADKAsyFy5tb2RlbHMudjEuUnVuTW9kZWxCYXNlMsEBCgpSdW5TZXJ2aWNlElcKBlJ1bkdldBIlLnNlcnZpY2VzLmNvbnRyb2xsZXIudjEuUnVuR2V0UmVxdWVzdBomLnNlcnZpY2VzLmNvbnRyb2xsZXIudjEuUnVuR2V0UmVzcG9uc2USWgoHUnVuTGlzdBImLnNlcnZpY2VzLmNvbnRyb2xsZXIudjEuUnVuTGlzdFJlcXVlc3QaJy5zZXJ2aWNlcy5jb250cm9sbGVyLnYxLlJ1bkxpc3RSZXNwb25zZUIrWilwcm90by9zZXJ2aWNlcy9jb250cm9sbGVyL3YxO2NvbnRyb2xsZXJ2MWIGcHJvdG8z", [file_models_v1_db_schema_run_kind, file_models_v1_run_model_base]);
+
+/**
+ * Describes the message services.controller.v1.RunGetRequest.
+ * Use `create(RunGetRequestSchema)` to create a new message.
+ */
+export const RunGetRequestSchema = /*@__PURE__*/
+  messageDesc(file_services_controller_v1_run_service, 0);
+
+/**
+ * Describes the message services.controller.v1.RunGetResponse.
+ * Use `create(RunGetResponseSchema)` to create a new message.
+ */
+export const RunGetResponseSchema = /*@__PURE__*/
+  messageDesc(file_services_controller_v1_run_service, 1);
 
 /**
  * Describes the message services.controller.v1.RunListRequest.
  * Use `create(RunListRequestSchema)` to create a new message.
  */
 export const RunListRequestSchema = /*@__PURE__*/
-  messageDesc(file_services_controller_v1_run_service, 0);
+  messageDesc(file_services_controller_v1_run_service, 2);
 
 /**
  * Describes the message services.controller.v1.RunListResponse.
  * Use `create(RunListResponseSchema)` to create a new message.
  */
 export const RunListResponseSchema = /*@__PURE__*/
-  messageDesc(file_services_controller_v1_run_service, 1);
+  messageDesc(file_services_controller_v1_run_service, 3);
 
 /**
  * @generated from service services.controller.v1.RunService

@@ -1,7 +1,7 @@
 //
 //Controller Service
 //
-//Web UI and backupctl API: apps, policies, run history and alerts.
+//Web UI and backupctl API: agents, policies, runs, snapshots, alerts and system status.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -12,12 +12,13 @@
 /* eslint-disable */
 
 import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import { file_models_v1_db_schema_run_kind } from "./db_schema_run_kind_pb";
 
 /**
  * Describes the file models/v1/run_model_list_request.proto.
  */
 export const file_models_v1_run_model_list_request = /*@__PURE__*/
-  fileDesc("CiZtb2RlbHMvdjEvcnVuX21vZGVsX2xpc3RfcmVxdWVzdC5wcm90bxIJbW9kZWxzLnYxIkoKE1J1bk1vZGVsTGlzdFJlcXVlc3QSEgoGYXBwX2lkGImQ7aABIAEoCRIVCgVsaW1pdBi7l40xIAEoBUgAiAEBQggKBl9saW1pdEIaWhhwcm90by9tb2RlbHMvdjE7bW9kZWxzdjFiBnByb3RvMw");
+  fileDesc("CiZtb2RlbHMvdjEvcnVuX21vZGVsX2xpc3RfcmVxdWVzdC5wcm90bxIJbW9kZWxzLnYxIocBChNSdW5Nb2RlbExpc3RSZXF1ZXN0EhQKCGFnZW50X2lkGJepxrwBIAEoCRIwCgRraW5kGJT3yAEgASgOMhoubW9kZWxzLnYxLkRiU2NoZW1hUnVuS2luZEgAiAEBEhUKBWxpbWl0GLuXjTEgASgFSAGIAQFCBwoFX2tpbmRCCAoGX2xpbWl0QhpaGHByb3RvL21vZGVscy92MTttb2RlbHN2MWIGcHJvdG8z", [file_models_v1_db_schema_run_kind]);
 
 /**
  * Describes the message models.v1.RunModelListRequest.

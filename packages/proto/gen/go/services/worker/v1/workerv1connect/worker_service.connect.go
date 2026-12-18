@@ -33,23 +33,23 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// WorkerServiceWorkerReportProcedure is the procedure name of the WorkerService's WorkerReport RPC.
-	WorkerServiceWorkerReportProcedure = "/services.worker.v1.WorkerService/WorkerReport"
+	// WorkerServiceWorkerSyncProcedure is the procedure name of the WorkerService's WorkerSync RPC.
+	WorkerServiceWorkerSyncProcedure = "/services.worker.v1.WorkerService/WorkerSync"
 )
 
 var (
-	workerServiceWorkerReportSpec = sync.OnceValue(func() connect.Spec {
+	workerServiceWorkerSyncSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_services_worker_v1_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("WorkerReport"),
-			Procedure:  WorkerServiceWorkerReportProcedure,
+			Schema:     v1.File_services_worker_v1_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("WorkerSync"),
+			Procedure:  WorkerServiceWorkerSyncProcedure,
 		}
 	})
 )
 
 // WorkerServiceClient is a client for the services.worker.v1.WorkerService service.
 type WorkerServiceClient interface {
-	WorkerReport(context.Context, *v1.WorkerReportRequest) (*v1.WorkerReportResponse, error)
+	WorkerSync(context.Context, *v1.WorkerSyncRequest) (*v1.WorkerSyncResponse, error)
 }
 
 // NewWorkerServiceClient constructs a client for the services.worker.v1.WorkerService service.
@@ -60,7 +60,7 @@ func NewWorkerServiceClient(client *connect.Client) WorkerServiceClient {
 
 // WorkerServiceHandler is an implementation of the services.worker.v1.WorkerService service.
 type WorkerServiceHandler interface {
-	WorkerReport(context.Context, *v1.WorkerReportRequest) (*v1.WorkerReportResponse, error)
+	WorkerSync(context.Context, *v1.WorkerSyncRequest) (*v1.WorkerSyncResponse, error)
 }
 
 // RegisterWorkerServiceHandler registers svc as the services.worker.v1.WorkerService implementation
@@ -68,24 +68,24 @@ type WorkerServiceHandler interface {
 func RegisterWorkerServiceHandler(server *connect.Server, svc WorkerServiceHandler) {
 	adapter := workerServiceHandler{svc: svc}
 	server.Register(
-		connect.Method{Spec: workerServiceWorkerReportSpec(), Handler: adapter.workerReport},
+		connect.Method{Spec: workerServiceWorkerSyncSpec(), Handler: adapter.workerSync},
 	)
 }
 
 // UnimplementedWorkerServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedWorkerServiceHandler struct{}
 
-func (UnimplementedWorkerServiceHandler) WorkerReport(context.Context, *v1.WorkerReportRequest) (*v1.WorkerReportResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "services.worker.v1.WorkerService.WorkerReport is not implemented")
+func (UnimplementedWorkerServiceHandler) WorkerSync(context.Context, *v1.WorkerSyncRequest) (*v1.WorkerSyncResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "services.worker.v1.WorkerService.WorkerSync is not implemented")
 }
 
 type workerServiceClient struct {
 	client *connect.Client
 }
 
-func (c *workerServiceClient) WorkerReport(ctx context.Context, req *v1.WorkerReportRequest) (*v1.WorkerReportResponse, error) {
-	var res v1.WorkerReportResponse
-	if err := c.client.CallUnary(ctx, workerServiceWorkerReportSpec(), req, &res); err != nil {
+func (c *workerServiceClient) WorkerSync(ctx context.Context, req *v1.WorkerSyncRequest) (*v1.WorkerSyncResponse, error) {
+	var res v1.WorkerSyncResponse
+	if err := c.client.CallUnary(ctx, workerServiceWorkerSyncSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -93,12 +93,12 @@ func (c *workerServiceClient) WorkerReport(ctx context.Context, req *v1.WorkerRe
 
 type workerServiceHandler struct{ svc WorkerServiceHandler }
 
-func (h workerServiceHandler) workerReport(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.WorkerReportRequest
+func (h workerServiceHandler) workerSync(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.WorkerSyncRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.WorkerReport(ctx, &req)
+	res, err := h.svc.WorkerSync(ctx, &req)
 	if err != nil {
 		return err
 	}

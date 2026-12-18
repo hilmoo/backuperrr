@@ -10,52 +10,106 @@ import (
 )
 
 const createPolicy = `-- name: CreatePolicy :exec
-INSERT INTO policies(id, app_id, version, schedule, max_age_seconds)
-    VALUES (?1, ?2, ?3, ?4, ?5)
+INSERT INTO policies(id, agent_id, version, schedule, max_age_seconds, enabled, keep_within_seconds, keep_daily, keep_weekly, keep_monthly)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
 `
 
 type CreatePolicyParams struct {
-	ID            string `json:"id"`
-	AppID         string `json:"app_id"`
-	Version       int64  `json:"version"`
-	Schedule      string `json:"schedule"`
-	MaxAgeSeconds int64  `json:"max_age_seconds"`
+	ID                string `json:"id"`
+	AgentID           string `json:"agent_id"`
+	Version           int64  `json:"version"`
+	Schedule          string `json:"schedule"`
+	MaxAgeSeconds     int64  `json:"max_age_seconds"`
+	Enabled           int64  `json:"enabled"`
+	KeepWithinSeconds *int64 `json:"keep_within_seconds"`
+	KeepDaily         *int64 `json:"keep_daily"`
+	KeepWeekly        *int64 `json:"keep_weekly"`
+	KeepMonthly       *int64 `json:"keep_monthly"`
 }
 
 func (q *Queries) CreatePolicy(ctx context.Context, arg CreatePolicyParams) error {
 	_, err := q.db.ExecContext(ctx, createPolicy,
 		arg.ID,
-		arg.AppID,
+		arg.AgentID,
 		arg.Version,
 		arg.Schedule,
 		arg.MaxAgeSeconds,
+		arg.Enabled,
+		arg.KeepWithinSeconds,
+		arg.KeepDaily,
+		arg.KeepWeekly,
+		arg.KeepMonthly,
 	)
 	return err
 }
 
 const getLatestPolicy = `-- name: GetLatestPolicy :one
-SELECT id,
-    app_id,
-    version,
-    schedule,
-    max_age_seconds,
-    created_at
+SELECT id, agent_id, version, schedule, max_age_seconds, enabled, keep_within_seconds, keep_daily, keep_weekly, keep_monthly, created_at
 FROM policies
-WHERE app_id = ?1
+WHERE agent_id = ?1
 ORDER BY version DESC
 LIMIT 1
 `
 
-func (q *Queries) GetLatestPolicy(ctx context.Context, appID string) (Policy, error) {
-	row := q.db.QueryRowContext(ctx, getLatestPolicy, appID)
+func (q *Queries) GetLatestPolicy(ctx context.Context, agentID string) (Policy, error) {
+	row := q.db.QueryRowContext(ctx, getLatestPolicy, agentID)
 	var i Policy
 	err := row.Scan(
 		&i.ID,
-		&i.AppID,
+		&i.AgentID,
 		&i.Version,
 		&i.Schedule,
 		&i.MaxAgeSeconds,
+		&i.Enabled,
+		&i.KeepWithinSeconds,
+		&i.KeepDaily,
+		&i.KeepWeekly,
+		&i.KeepMonthly,
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const listLatestPolicies = `-- name: ListLatestPolicies :many
+SELECT p.id, p.agent_id, p.version, p.schedule, p.max_age_seconds, p.enabled, p.keep_within_seconds, p.keep_daily, p.keep_weekly, p.keep_monthly, p.created_at
+FROM policies p
+WHERE p.version =(
+        SELECT MAX(version)
+        FROM policies
+        WHERE agent_id = p.agent_id)
+`
+
+func (q *Queries) ListLatestPolicies(ctx context.Context) ([]Policy, error) {
+	rows, err := q.db.QueryContext(ctx, listLatestPolicies)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Policy
+	for rows.Next() {
+		var i Policy
+		if err := rows.Scan(
+			&i.ID,
+			&i.AgentID,
+			&i.Version,
+			&i.Schedule,
+			&i.MaxAgeSeconds,
+			&i.Enabled,
+			&i.KeepWithinSeconds,
+			&i.KeepDaily,
+			&i.KeepWeekly,
+			&i.KeepMonthly,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

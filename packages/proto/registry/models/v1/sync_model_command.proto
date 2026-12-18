@@ -1,7 +1,7 @@
 /*
   Agent Service
 
-  Called by each app's backup agent. Authenticated with the agent's own bearer token.
+  Called by each backup agent. Authenticated with the agent's own bearer token.
 
   The version of the OpenAPI document: 1.0.0
 
@@ -24,6 +24,10 @@ message SyncModelCommand {
   // What the agent should do. The list is fixed so the controller can never run arbitrary code.
   // @gotags: validate:"required"
   DbSchemaCommandType type = 3575610;
+
+  // Snapshot to restore. Set only for restore.
+  // @gotags: validate:"omitempty"
+  optional string snapshot_id = 168585866;
 
 }
 

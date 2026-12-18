@@ -14,39 +14,54 @@
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import { file_models_v1_db_schema_alert_kind } from "../../../models/v1/db_schema_alert_kind_pb";
+import { file_models_v1_worker_sync_model_response } from "../../../models/v1/worker_sync_model_response_pb";
 
 /**
  * Describes the file services/worker/v1/worker_service.proto.
  */
 export const file_services_worker_v1_worker_service = /*@__PURE__*/
-  fileDesc("CidzZXJ2aWNlcy93b3JrZXIvdjEvd29ya2VyX3NlcnZpY2UucHJvdG8SEnNlcnZpY2VzLndvcmtlci52MSLQAwoTV29ya2VyUmVwb3J0UmVxdWVzdBJRCglzbmFwc2hvdHMYr8b/ciADKAsyOy5zZXJ2aWNlcy53b3JrZXIudjEuV29ya2VyUmVwb3J0UmVxdWVzdC5SZXBvcnRNb2RlbFNuYXBzaG90EkwKBmFsZXJ0cxjruuGiASADKAsyOC5zZXJ2aWNlcy53b3JrZXIudjEuV29ya2VyUmVwb3J0UmVxdWVzdC5SZXBvcnRNb2RlbEFsZXJ0GqMBChNSZXBvcnRNb2RlbFNuYXBzaG90Eg0KA2FwcBih9AUgASgJEhYKC3NuYXBzaG90X2lkGIrVsVAgASgJEi8KCHRha2VuX2F0GNbqhzMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI0Cg1maXJzdF9zZWVuX2F0GOurhmAgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBpyChBSZXBvcnRNb2RlbEFsZXJ0EhIKA2FwcBih9AUgASgJSACIAQESLQoEa2luZBiU98gBIAEoDjIcLm1vZGVscy52MS5EYlNjaGVtYUFsZXJ0S2luZBITCgdtZXNzYWdlGIiArMcBIAEoCUIGCgRfYXBwIhYKFFdvcmtlclJlcG9ydFJlc3BvbnNlMnIKDVdvcmtlclNlcnZpY2USYQoMV29ya2VyUmVwb3J0Eicuc2VydmljZXMud29ya2VyLnYxLldvcmtlclJlcG9ydFJlcXVlc3QaKC5zZXJ2aWNlcy53b3JrZXIudjEuV29ya2VyUmVwb3J0UmVzcG9uc2VCI1ohcHJvdG8vc2VydmljZXMvd29ya2VyL3YxO3dvcmtlcnYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_models_v1_db_schema_alert_kind]);
+  fileDesc("CidzZXJ2aWNlcy93b3JrZXIvdjEvd29ya2VyX3NlcnZpY2UucHJvdG8SEnNlcnZpY2VzLndvcmtlci52MSLoBwoRV29ya2VyU3luY1JlcXVlc3QSEwoHdmVyc2lvbhjYudSnASABKAkSWAoLcHJvdmlzaW9uZWQYz/f8WCADKAsyQC5zZXJ2aWNlcy53b3JrZXIudjEuV29ya2VyU3luY1JlcXVlc3QuV29ya2VyU3luY01vZGVsUHJvdmlzaW9uZWQSYwoQcHJvdmlzaW9uX2ZhaWxlZBjnnYmKASADKAsyRS5zZXJ2aWNlcy53b3JrZXIudjEuV29ya2VyU3luY1JlcXVlc3QuV29ya2VyU3luY01vZGVsUHJvdmlzaW9uRmFpbHVyZRJTCglzbmFwc2hvdHMYr8b/ciADKAsyPS5zZXJ2aWNlcy53b3JrZXIudjEuV29ya2VyU3luY1JlcXVlc3QuV29ya2VyU3luY01vZGVsU25hcHNob3QSTgoGYWxlcnRzGOu64aIBIAMoCzI6LnNlcnZpY2VzLndvcmtlci52MS5Xb3JrZXJTeW5jUmVxdWVzdC5Xb3JrZXJTeW5jTW9kZWxBbGVydBqsAQoaV29ya2VyU3luY01vZGVsUHJvdmlzaW9uZWQSFAoIYWdlbnRfaWQYl6nGvAEgASgJEiQKE2NyZWRlbnRpYWxzX3ZlcnNpb24YmNXkngEgASgDSACIAQESHQoSc2VhbGVkX2NyZWRlbnRpYWxzGOmyoVYgASgJEhsKD3NlYWxlZF9yZWNvdmVyeRiY0tvKASABKAlCFgoUX2NyZWRlbnRpYWxzX3ZlcnNpb24aTAofV29ya2VyU3luY01vZGVsUHJvdmlzaW9uRmFpbHVyZRIUCghhZ2VudF9pZBiXqca8ASABKAkSEwoHbWVzc2FnZRiIgKzHASABKAkazQEKF1dvcmtlclN5bmNNb2RlbFNuYXBzaG90EhAKBWFnZW50GIWGnSwgASgJEhYKC3NuYXBzaG90X2lkGIrVsVAgASgJEi8KCHRha2VuX2F0GNbqhzMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI0Cg1maXJzdF9zZWVuX2F0GOurhmAgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCgVwYXRocxjuweAyIAMoCRIPCgR0YWdzGJno2AEgAygJGowBChRXb3JrZXJTeW5jTW9kZWxBbGVydBIVCgVhZ2VudBiFhp0sIAEoCUgAiAEBEi0KBGtpbmQYlPfIASABKA4yHC5tb2RlbHMudjEuRGJTY2hlbWFBbGVydEtpbmQSEwoHbWVzc2FnZRiIgKzHASABKAkSDwoEb3BlbhjKzNABIAEoCEIICgZfYWdlbnQiRgoSV29ya2VyU3luY1Jlc3BvbnNlEjAKBGRhdGEYASABKAsyIi5tb2RlbHMudjEuV29ya2VyU3luY01vZGVsUmVzcG9uc2UybAoNV29ya2VyU2VydmljZRJbCgpXb3JrZXJTeW5jEiUuc2VydmljZXMud29ya2VyLnYxLldvcmtlclN5bmNSZXF1ZXN0GiYuc2VydmljZXMud29ya2VyLnYxLldvcmtlclN5bmNSZXNwb25zZUIjWiFwcm90by9zZXJ2aWNlcy93b3JrZXIvdjE7d29ya2VydjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_models_v1_db_schema_alert_kind, file_models_v1_worker_sync_model_response]);
 
 /**
- * Describes the message services.worker.v1.WorkerReportRequest.
- * Use `create(WorkerReportRequestSchema)` to create a new message.
+ * Describes the message services.worker.v1.WorkerSyncRequest.
+ * Use `create(WorkerSyncRequestSchema)` to create a new message.
  */
-export const WorkerReportRequestSchema = /*@__PURE__*/
+export const WorkerSyncRequestSchema = /*@__PURE__*/
   messageDesc(file_services_worker_v1_worker_service, 0);
 
 /**
- * Describes the message services.worker.v1.WorkerReportRequest.ReportModelSnapshot.
- * Use `create(WorkerReportRequest_ReportModelSnapshotSchema)` to create a new message.
+ * Describes the message services.worker.v1.WorkerSyncRequest.WorkerSyncModelProvisioned.
+ * Use `create(WorkerSyncRequest_WorkerSyncModelProvisionedSchema)` to create a new message.
  */
-export const WorkerReportRequest_ReportModelSnapshotSchema = /*@__PURE__*/
+export const WorkerSyncRequest_WorkerSyncModelProvisionedSchema = /*@__PURE__*/
   messageDesc(file_services_worker_v1_worker_service, 0, 0);
 
 /**
- * Describes the message services.worker.v1.WorkerReportRequest.ReportModelAlert.
- * Use `create(WorkerReportRequest_ReportModelAlertSchema)` to create a new message.
+ * Describes the message services.worker.v1.WorkerSyncRequest.WorkerSyncModelProvisionFailure.
+ * Use `create(WorkerSyncRequest_WorkerSyncModelProvisionFailureSchema)` to create a new message.
  */
-export const WorkerReportRequest_ReportModelAlertSchema = /*@__PURE__*/
+export const WorkerSyncRequest_WorkerSyncModelProvisionFailureSchema = /*@__PURE__*/
   messageDesc(file_services_worker_v1_worker_service, 0, 1);
 
 /**
- * Describes the message services.worker.v1.WorkerReportResponse.
- * Use `create(WorkerReportResponseSchema)` to create a new message.
+ * Describes the message services.worker.v1.WorkerSyncRequest.WorkerSyncModelSnapshot.
+ * Use `create(WorkerSyncRequest_WorkerSyncModelSnapshotSchema)` to create a new message.
  */
-export const WorkerReportResponseSchema = /*@__PURE__*/
+export const WorkerSyncRequest_WorkerSyncModelSnapshotSchema = /*@__PURE__*/
+  messageDesc(file_services_worker_v1_worker_service, 0, 2);
+
+/**
+ * Describes the message services.worker.v1.WorkerSyncRequest.WorkerSyncModelAlert.
+ * Use `create(WorkerSyncRequest_WorkerSyncModelAlertSchema)` to create a new message.
+ */
+export const WorkerSyncRequest_WorkerSyncModelAlertSchema = /*@__PURE__*/
+  messageDesc(file_services_worker_v1_worker_service, 0, 3);
+
+/**
+ * Describes the message services.worker.v1.WorkerSyncResponse.
+ * Use `create(WorkerSyncResponseSchema)` to create a new message.
+ */
+export const WorkerSyncResponseSchema = /*@__PURE__*/
   messageDesc(file_services_worker_v1_worker_service, 1);
 
 /**

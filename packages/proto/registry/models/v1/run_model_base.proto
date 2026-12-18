@@ -1,7 +1,7 @@
 /*
   Controller Service
 
-  Web UI and backupctl API: apps, policies, run history and alerts.
+  Web UI and backupctl API: agents, policies, runs, snapshots, alerts and system status.
 
   The version of the OpenAPI document: 1.0.0
 
@@ -14,7 +14,10 @@ package models.v1;
 option go_package = "proto/models/v1;modelsv1";
 
 import "google/protobuf/timestamp.proto";
+import "models/v1/db_schema_run_failed_step.proto";
+import "models/v1/db_schema_run_kind.proto";
 import "models/v1/db_schema_run_status.proto";
+import "models/v1/db_schema_run_trigger.proto";
 
 message RunModelBase {
 
@@ -22,25 +25,69 @@ message RunModelBase {
   // @gotags: validate:"omitempty,int64"
   optional int64 bytes_added = 204130348;
 
+  // Bytes in the snapshot.
+  // @gotags: validate:"omitempty,int64"
+  optional int64 total_bytes = 408388688;
+
+  // How long the run took.
+  // @gotags: validate:"omitempty,int64"
+  optional int64 duration_ms = 478065615;
+
   // Run identifier chosen by the agent, so a resent report is a duplicate.
   // @gotags: validate:"required,uuid"
   string id = 3355;
 
-  // App the run backed up.
+  // Agent that ran it.
   // @gotags: validate:"required,uuid"
-  string app_id = 337332233;
+  string agent_id = 395416727;
+
+  // Backup or restore.
+  // @gotags: validate:"required"
+  DbSchemaRunKind kind = 3292052;
+
+  // What started the run.
+  // @gotags: validate:"required"
+  DbSchemaRunTrigger trigger = 523020873;
+
+  // Command that started the run. Null for scheduled runs.
+  // @gotags: validate:"omitempty,uuid"
+  optional string command_id = 247286416;
 
   // Outcome of the run.
   // @gotags: validate:"required"
   DbSchemaRunStatus status = 355610639;
 
-  // Restic snapshot the run created. Null when it failed.
+  // Lifecycle step that failed. Null when the run succeeded.
+  // @gotags: validate:"omitempty"
+  optional DbSchemaRunFailedStep failed_step = 351160718;
+
+  // Restic snapshot the run created or restored.
   // @gotags: validate:"omitempty"
   optional string snapshot_id = 168585866;
 
-  // Why the run failed. Null when it succeeded.
+  // Files restic saw for the first time.
+  // @gotags: validate:"omitempty"
+  optional int32 files_new = 224690218;
+
+  // Files that changed since the parent snapshot.
+  // @gotags: validate:"omitempty"
+  optional int32 files_changed = 186688278;
+
+  // Files in the snapshot.
+  // @gotags: validate:"omitempty"
+  optional int32 total_files = 405178948;
+
+  // Where a restore run wrote its files on the agent host.
+  // @gotags: validate:"omitempty"
+  optional string restore_path = 38253369;
+
+  // Why the run failed, with the tail of hook output. Null when it succeeded.
   // @gotags: validate:"omitempty"
   optional string error = 96784904;
+
+  // Non-fatal problems, such as a failed post-backup hook after a good backup.
+  // @gotags: validate:"omitempty"
+  optional string warnings = 498091095;
 
   // When the agent started the run.
   // @gotags: validate:"required"

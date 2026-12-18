@@ -1,7 +1,7 @@
 //
 //Agent Service
 //
-//Called by each app's backup agent. Authenticated with the agent's own bearer token.
+//Called by each backup agent. Authenticated with the agent's own bearer token.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -13,7 +13,10 @@
 
 import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import type { Message } from "@bufbuild/protobuf";
+import type { DbSchemaRunKind } from "./db_schema_run_kind_pb";
+import type { DbSchemaRunTrigger } from "./db_schema_run_trigger_pb";
 import type { DbSchemaRunStatus } from "./db_schema_run_status_pb";
+import type { DbSchemaRunFailedStep } from "./db_schema_run_failed_step_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 
 /**
@@ -42,6 +45,46 @@ export declare type SyncModelRun = Message<"models.v1.SyncModelRun"> & {
   bytesAdded?: bigint | undefined;
 
   /**
+   * Bytes in the snapshot.
+   * @gotags: validate:"omitempty,int64"
+   *
+   * @generated from field: optional int64 total_bytes = 408388688;
+   */
+  totalBytes?: bigint | undefined;
+
+  /**
+   * How long the run took.
+   * @gotags: validate:"omitempty,int64"
+   *
+   * @generated from field: optional int64 duration_ms = 478065615;
+   */
+  durationMs?: bigint | undefined;
+
+  /**
+   * Backup or restore.
+   * @gotags: validate:"required"
+   *
+   * @generated from field: models.v1.DbSchemaRunKind kind = 3292052;
+   */
+  kind: DbSchemaRunKind;
+
+  /**
+   * What started the run.
+   * @gotags: validate:"required"
+   *
+   * @generated from field: models.v1.DbSchemaRunTrigger trigger = 523020873;
+   */
+  trigger: DbSchemaRunTrigger;
+
+  /**
+   * Command that started the run. Null for scheduled runs.
+   * @gotags: validate:"omitempty,uuid"
+   *
+   * @generated from field: optional string command_id = 247286416;
+   */
+  commandId?: string | undefined;
+
+  /**
    * Outcome of the run.
    * @gotags: validate:"required"
    *
@@ -50,7 +93,15 @@ export declare type SyncModelRun = Message<"models.v1.SyncModelRun"> & {
   status: DbSchemaRunStatus;
 
   /**
-   * Restic snapshot the run created. Null when it failed.
+   * Lifecycle step that failed. Null when the run succeeded.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: optional models.v1.DbSchemaRunFailedStep failed_step = 351160718;
+   */
+  failedStep?: DbSchemaRunFailedStep | undefined;
+
+  /**
+   * Restic snapshot the run created or restored.
    * @gotags: validate:"omitempty"
    *
    * @generated from field: optional string snapshot_id = 168585866;
@@ -58,12 +109,52 @@ export declare type SyncModelRun = Message<"models.v1.SyncModelRun"> & {
   snapshotId?: string | undefined;
 
   /**
-   * Why the run failed. Null when it succeeded.
+   * Files restic saw for the first time.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: optional int32 files_new = 224690218;
+   */
+  filesNew?: number | undefined;
+
+  /**
+   * Files that changed since the parent snapshot.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: optional int32 files_changed = 186688278;
+   */
+  filesChanged?: number | undefined;
+
+  /**
+   * Files in the snapshot.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: optional int32 total_files = 405178948;
+   */
+  totalFiles?: number | undefined;
+
+  /**
+   * Where a restore run wrote its files on the agent host.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: optional string restore_path = 38253369;
+   */
+  restorePath?: string | undefined;
+
+  /**
+   * Why the run failed, with the tail of hook output. Null when it succeeded.
    * @gotags: validate:"omitempty"
    *
    * @generated from field: optional string error = 96784904;
    */
   error?: string | undefined;
+
+  /**
+   * Non-fatal problems, such as a failed post-backup hook after a good backup.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: optional string warnings = 498091095;
+   */
+  warnings?: string | undefined;
 
   /**
    * When the agent started the run.

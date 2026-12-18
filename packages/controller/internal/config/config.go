@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"strconv"
+	"time"
 
 	"github.com/caarlos0/env/v11"
 )
@@ -25,6 +26,46 @@ type Config struct {
 
 	DatabaseURL    string `env:"DATABASE_URL,required"`
 	MigrateOnStart bool   `env:"MIGRATE_ON_START"`
+
+	// PublicURL is the controller as agents and people reach it, for snippets and notification links.
+	PublicURL string `env:"PUBLIC_URL" envDefault:"http://localhost:8080"`
+
+	Notify  Notify  `envPrefix:"NOTIFY_"`
+	SMTP    SMTP    `envPrefix:"SMTP_"`
+	Checker Checker `envPrefix:"CHECK_"`
+	Anomaly Anomaly `envPrefix:"ANOMALY_"`
+}
+
+type Notify struct {
+	WebhookURL string `env:"WEBHOOK_URL"`
+}
+
+type SMTP struct {
+	Host     string   `env:"HOST"`
+	Port     int      `env:"PORT"     envDefault:"587"`
+	Username string   `env:"USERNAME"`
+	Password string   `env:"PASSWORD"`
+	From     string   `env:"FROM"`
+	To       []string `env:"TO"                        envSeparator:","`
+}
+
+type Checker struct {
+	Interval               time.Duration `env:"INTERVAL"                 envDefault:"1m"`
+	SyncMissingAfter       time.Duration `env:"SYNC_MISSING_AFTER"       envDefault:"5m"`
+	EnrollmentPendingAfter time.Duration `env:"ENROLLMENT_PENDING_AFTER" envDefault:"15m"`
+	WorkerMissingAfter     time.Duration `env:"WORKER_MISSING_AFTER"     envDefault:"2h"`
+	ReminderInterval       time.Duration `env:"REMINDER_INTERVAL"        envDefault:"24h"`
+	// DrillInterval is how often each ready agent gets a restore drill; 0 turns drills off.
+	DrillInterval time.Duration `env:"DRILL_INTERVAL" envDefault:"720h"`
+}
+
+type Anomaly struct {
+	History       int     `env:"HISTORY"         envDefault:"10"`
+	MinHistory    int     `env:"MIN_HISTORY"     envDefault:"3"`
+	ChangedRatio  float64 `env:"CHANGED_RATIO"   envDefault:"0.3"`
+	ChangedFactor float64 `env:"CHANGED_FACTOR"  envDefault:"5"`
+	AddedFactor   float64 `env:"ADDED_FACTOR"    envDefault:"10"`
+	AddedMinBytes int64   `env:"ADDED_MIN_BYTES" envDefault:"104857600"`
 }
 
 func LoadConfig() (Config, error) {

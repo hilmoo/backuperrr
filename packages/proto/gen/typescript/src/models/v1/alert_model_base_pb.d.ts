@@ -1,7 +1,7 @@
 //
 //Controller Service
 //
-//Web UI and backupctl API: apps, policies, run history and alerts.
+//Web UI and backupctl API: agents, policies, runs, snapshots, alerts and system status.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -35,12 +35,12 @@ export declare type AlertModelBase = Message<"models.v1.AlertModelBase"> & {
   id: string;
 
   /**
-   * App the alert is about. Null for system-wide alerts.
+   * Agent the alert is about. Null for system-wide alerts.
    * @gotags: validate:"omitempty,uuid"
    *
-   * @generated from field: optional string app_id = 337332233;
+   * @generated from field: optional string agent_id = 395416727;
    */
-  appId?: string | undefined;
+  agentId?: string | undefined;
 
   /**
    * Part of the system that raised the alert.
@@ -59,12 +59,28 @@ export declare type AlertModelBase = Message<"models.v1.AlertModelBase"> & {
   kind: DbSchemaAlertKind;
 
   /**
-   * Human-readable details.
+   * Human-readable details of the latest occurrence.
    * @gotags: validate:"required"
    *
    * @generated from field: string message = 418054152;
    */
   message: string;
+
+  /**
+   * How many times the condition was reported while open.
+   * @gotags: validate:"required"
+   *
+   * @generated from field: optional int32 count = 94851343;
+   */
+  count?: number | undefined;
+
+  /**
+   * When the condition was last reported.
+   * @gotags: validate:"required"
+   *
+   * @generated from field: google.protobuf.Timestamp last_seen_at = 139325493;
+   */
+  lastSeenAt?: Timestamp | undefined;
 
   /**
    * When the alert was resolved. Null while open.
@@ -81,6 +97,14 @@ export declare type AlertModelBase = Message<"models.v1.AlertModelBase"> & {
    * @generated from field: google.protobuf.Timestamp created_at = 295938284;
    */
   createdAt?: Timestamp | undefined;
+
+  /**
+   * Name of the agent the alert is about. Absent for system-wide alerts.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: optional string agent_name = 108983421;
+   */
+  agentName?: string | undefined;
 };
 
 /**

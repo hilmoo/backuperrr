@@ -1,7 +1,7 @@
 //
 //Agent Service
 //
-//Called by each app's backup agent. Authenticated with the agent's own bearer token.
+//Called by each backup agent. Authenticated with the agent's own bearer token.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -33,10 +33,10 @@ const (
 type DbSchemaCommandType int32
 
 const (
-	DbSchemaCommandType_DB_SCHEMA_COMMAND_TYPE_UNSPECIFIED    DbSchemaCommandType = 0
-	DbSchemaCommandType_DB_SCHEMA_COMMAND_TYPE_RUN_NOW        DbSchemaCommandType = 1
-	DbSchemaCommandType_DB_SCHEMA_COMMAND_TYPE_CANCEL         DbSchemaCommandType = 2
-	DbSchemaCommandType_DB_SCHEMA_COMMAND_TYPE_SEND_INVENTORY DbSchemaCommandType = 3
+	DbSchemaCommandType_DB_SCHEMA_COMMAND_TYPE_UNSPECIFIED DbSchemaCommandType = 0
+	DbSchemaCommandType_DB_SCHEMA_COMMAND_TYPE_RUN_NOW     DbSchemaCommandType = 1
+	DbSchemaCommandType_DB_SCHEMA_COMMAND_TYPE_CANCEL      DbSchemaCommandType = 2
+	DbSchemaCommandType_DB_SCHEMA_COMMAND_TYPE_RESTORE     DbSchemaCommandType = 3
 )
 
 // Enum value maps for DbSchemaCommandType.
@@ -45,13 +45,13 @@ var (
 		0: "DB_SCHEMA_COMMAND_TYPE_UNSPECIFIED",
 		1: "DB_SCHEMA_COMMAND_TYPE_RUN_NOW",
 		2: "DB_SCHEMA_COMMAND_TYPE_CANCEL",
-		3: "DB_SCHEMA_COMMAND_TYPE_SEND_INVENTORY",
+		3: "DB_SCHEMA_COMMAND_TYPE_RESTORE",
 	}
 	DbSchemaCommandType_value = map[string]int32{
-		"DB_SCHEMA_COMMAND_TYPE_UNSPECIFIED":    0,
-		"DB_SCHEMA_COMMAND_TYPE_RUN_NOW":        1,
-		"DB_SCHEMA_COMMAND_TYPE_CANCEL":         2,
-		"DB_SCHEMA_COMMAND_TYPE_SEND_INVENTORY": 3,
+		"DB_SCHEMA_COMMAND_TYPE_UNSPECIFIED": 0,
+		"DB_SCHEMA_COMMAND_TYPE_RUN_NOW":     1,
+		"DB_SCHEMA_COMMAND_TYPE_CANCEL":      2,
+		"DB_SCHEMA_COMMAND_TYPE_RESTORE":     3,
 	}
 )
 
@@ -86,12 +86,12 @@ var File_models_v1_db_schema_command_type_proto protoreflect.FileDescriptor
 
 const file_models_v1_db_schema_command_type_proto_rawDesc = "" +
 	"\n" +
-	"&models/v1/db_schema_command_type.proto\x12\tmodels.v1*\xaf\x01\n" +
+	"&models/v1/db_schema_command_type.proto\x12\tmodels.v1*\xa8\x01\n" +
 	"\x13DbSchemaCommandType\x12&\n" +
 	"\"DB_SCHEMA_COMMAND_TYPE_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eDB_SCHEMA_COMMAND_TYPE_RUN_NOW\x10\x01\x12!\n" +
-	"\x1dDB_SCHEMA_COMMAND_TYPE_CANCEL\x10\x02\x12)\n" +
-	"%DB_SCHEMA_COMMAND_TYPE_SEND_INVENTORY\x10\x03B\x1aZ\x18proto/models/v1;modelsv1b\x06proto3"
+	"\x1dDB_SCHEMA_COMMAND_TYPE_CANCEL\x10\x02\x12\"\n" +
+	"\x1eDB_SCHEMA_COMMAND_TYPE_RESTORE\x10\x03B\x1aZ\x18proto/models/v1;modelsv1b\x06proto3"
 
 var (
 	file_models_v1_db_schema_command_type_proto_rawDescOnce sync.Once

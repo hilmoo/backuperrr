@@ -15,17 +15,46 @@ option go_package = "proto/services/worker/v1;workerv1";
 
 import "google/protobuf/timestamp.proto";
 import "models/v1/db_schema_alert_kind.proto";
+import "models/v1/worker_sync_model_response.proto";
 
 service WorkerService {
-  rpc WorkerReport (WorkerReportRequest) returns (WorkerReportResponse);
+  rpc WorkerSync (WorkerSyncRequest) returns (WorkerSyncResponse);
 
 }
 
-message WorkerReportRequest {
-  message ReportModelSnapshot {
-    // App name the repo belongs to.
+message WorkerSyncRequest {
+  message WorkerSyncModelProvisioned {
+    // The ID of the agent.
     // @gotags: validate:"required"
-    string app = 96801;
+    string agent_id = 395416727;
+
+    // Credentials version the worker sealed.
+    // @gotags: validate:"required,int64"
+    optional int64 credentials_version = 332999320;
+
+    // Repo URL, gateway login and agent password, sealed to the agent's key (age, ASCII armor).
+    // @gotags: validate:"required"
+    string sealed_credentials = 180902249;
+
+    // Repo locations and the recovery password, sealed to the operator's keys (age, ASCII armor).
+    // @gotags: validate:"required"
+    string sealed_recovery = 425126168;
+  }
+
+  message WorkerSyncModelProvisionFailure {
+    // The ID of the agent.
+    // @gotags: validate:"required"
+    string agent_id = 395416727;
+
+    // Why provisioning failed.
+    // @gotags: validate:"required"
+    string message = 418054152;
+  }
+
+  message WorkerSyncModelSnapshot {
+    // Agent name the repo belongs to.
+    // @gotags: validate:"required"
+    string agent = 92750597;
 
     // Restic snapshot ID.
     // @gotags: validate:"required"
@@ -38,31 +67,55 @@ message WorkerReportRequest {
     // When the worker first listed the snapshot. Retention uses this, not taken_at.
     // @gotags: validate:"required"
     google.protobuf.Timestamp first_seen_at = 201430507;
+
+    // Paths in the snapshot.
+    // @gotags: validate:"omitempty"
+    repeated string paths = 106438894;
+
+    // Tags on the snapshot.
+    // @gotags: validate:"omitempty"
+    repeated string tags = 3552281;
   }
 
-  message ReportModelAlert {
-    // App name the alert is about; empty for system-wide alerts.
+  message WorkerSyncModelAlert {
+    // Agent name the alert is about; absent for system-wide alerts.
     // @gotags: validate:"omitempty"
-    optional string app = 96801;
+    optional string agent = 92750597;
 
     // What went wrong.
     // @gotags: validate:"required"
     models.v1.DbSchemaAlertKind kind = 3292052;
 
-    // Human-readable details.
+    // Human-readable details of the latest occurrence.
     // @gotags: validate:"required"
     string message = 418054152;
+
+    // True while the condition holds; false resolves the open alert.
+    bool open = 3417674;
   }
+
+  // Worker build version.
+  // @gotags: validate:"required"
+  string version = 351608024;
+
+  // Agents provisioned since the last sync.
+  // @gotags: validate:"omitempty"
+  repeated WorkerSyncModelProvisioned provisioned = 186596303;
+
+  // Agents that could not be provisioned.
+  // @gotags: validate:"omitempty"
+  repeated WorkerSyncModelProvisionFailure provision_failed = 289558247;
 
   // Snapshots seen for the first time.
   // @gotags: validate:"omitempty"
-  repeated ReportModelSnapshot snapshots = 241165103;
+  repeated WorkerSyncModelSnapshot snapshots = 241165103;
 
-  // New problems.
+  // Alert states.
   // @gotags: validate:"omitempty"
-  repeated ReportModelAlert alerts = 341335403;
+  repeated WorkerSyncModelAlert alerts = 341335403;
 }
 
-message WorkerReportResponse {
+message WorkerSyncResponse {
+  models.v1.WorkerSyncModelResponse data = 1;
 }
 

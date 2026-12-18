@@ -1,7 +1,7 @@
 //
 //Agent Service
 //
-//Called by each app's backup agent. Authenticated with the agent's own bearer token.
+//Called by each backup agent. Authenticated with the agent's own bearer token.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -41,6 +41,8 @@ type SyncModelPolicy struct {
 	// A run older than this raises a missing-backup alert.
 	// @gotags: validate:"required"
 	MaxAgeSeconds *int32 `protobuf:"varint,184678174,opt,name=max_age_seconds,json=maxAgeSeconds,proto3,oneof" json:"max_age_seconds,omitempty" validate:"required"`
+	// Scheduled backups run only while enabled; run-now still works.
+	Enabled       bool `protobuf:"varint,535852225,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -96,15 +98,23 @@ func (x *SyncModelPolicy) GetMaxAgeSeconds() int32 {
 	return 0
 }
 
+func (x *SyncModelPolicy) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
 var File_models_v1_sync_model_policy_proto protoreflect.FileDescriptor
 
 const file_models_v1_sync_model_policy_proto_rawDesc = "" +
 	"\n" +
-	"!models/v1/sync_model_policy.proto\x12\tmodels.v1\"\xa3\x01\n" +
+	"!models/v1/sync_model_policy.proto\x12\tmodels.v1\"\xc1\x01\n" +
 	"\x0fSyncModelPolicy\x12!\n" +
 	"\aversion\x18عԧ\x01 \x01(\x05H\x00R\aversion\x88\x01\x01\x12\x1d\n" +
 	"\bschedule\x18\xea\xda\xe5L \x01(\tR\bschedule\x12.\n" +
-	"\x0fmax_age_seconds\x18\x9e\xee\x87X \x01(\x05H\x01R\rmaxAgeSeconds\x88\x01\x01B\n" +
+	"\x0fmax_age_seconds\x18\x9e\xee\x87X \x01(\x05H\x01R\rmaxAgeSeconds\x88\x01\x01\x12\x1c\n" +
+	"\aenabled\x18\xc1\xe9\xc1\xff\x01 \x01(\bR\aenabledB\n" +
 	"\n" +
 	"\b_versionB\x12\n" +
 	"\x10_max_age_secondsB\x1aZ\x18proto/models/v1;modelsv1b\x06proto3"

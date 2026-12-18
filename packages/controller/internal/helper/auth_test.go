@@ -21,7 +21,7 @@ const (
 	adminToken      = "admin-token"
 	workerToken     = "worker-token"
 	agentToken      = "agent-token"
-	agentAppID      = "app-1"
+	agentID         = "agent-1"
 )
 
 var errUnknown = errors.New("unknown")
@@ -37,7 +37,7 @@ func (f fakeSessions) ValidateSession(_ context.Context, token string) error {
 
 type fakeAgents map[string]string
 
-func (f fakeAgents) AppIDByAgentToken(_ context.Context, token string) (string, error) {
+func (f fakeAgents) AgentIDByAgentToken(_ context.Context, token string) (string, error) {
 	id, ok := f[token]
 	if !ok {
 		return "", errUnknown
@@ -55,9 +55,10 @@ func newClient(t *testing.T, procedure string, seen *helper.Principal) *connect.
 			DB:       nil,
 			Queries:  nil,
 			Config:   config.Config{AdminToken: adminToken, WorkerToken: workerToken},
+			Notifier: nil,
 		},
 		fakeSessions{"good": true},
-		fakeAgents{agentToken: agentAppID},
+		fakeAgents{agentToken: agentID},
 		helper.AccessPolicy{
 			publicProcedure: helper.AccessPublic,
 			agentProcedure:  helper.AccessAgent,
@@ -106,10 +107,10 @@ func bearer(token string) map[string]string {
 func TestAuthInterceptor(t *testing.T) {
 	t.Parallel()
 
-	admin := helper.Principal{Kind: helper.PrincipalAdmin, AppID: ""}
-	agent := helper.Principal{Kind: helper.PrincipalAgent, AppID: agentAppID}
-	worker := helper.Principal{Kind: helper.PrincipalWorker, AppID: ""}
-	none := helper.Principal{Kind: 0, AppID: ""}
+	admin := helper.Principal{Kind: helper.PrincipalAdmin, AgentID: ""}
+	agent := helper.Principal{Kind: helper.PrincipalAgent, AgentID: agentID}
+	worker := helper.Principal{Kind: helper.PrincipalWorker, AgentID: ""}
+	none := helper.Principal{Kind: 0, AgentID: ""}
 
 	tests := []struct {
 		name      string

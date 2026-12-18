@@ -3,7 +3,7 @@ package agent
 import (
 	"database/sql"
 
-	"proto/services/agent/v1/agentv1connect"
+	"proto/services/controller/v1/controllerv1connect"
 
 	"backuperrr/controller/internal/x/validx"
 )
@@ -14,11 +14,9 @@ type Deps struct {
 }
 
 type Bundle struct {
-	Handler agentv1connect.AgentServiceHandler
-	Svc     Service
+	Handler controllerv1connect.AgentServiceHandler
 }
 
 func Provide(d Deps) Bundle {
-	svc := NewService(NewSQLiteRepository(d.DB))
-	return Bundle{Handler: NewHandler(svc, d.Validate), Svc: svc}
+	return Bundle{Handler: NewHandler(NewService(NewSQLiteRepository(d.DB)), d.Validate)}
 }

@@ -4,52 +4,98 @@
 
 package db
 
-type Alert struct {
-	ID         string  `json:"id"`
-	AppID      *string `json:"app_id"`
-	Source     string  `json:"source"`
-	Kind       string  `json:"kind"`
-	Message    string  `json:"message"`
-	ResolvedAt *int64  `json:"resolved_at"`
-	CreatedAt  int64   `json:"created_at"`
+type Agent struct {
+	ID                 string  `json:"id"`
+	Name               string  `json:"name"`
+	TokenHash          string  `json:"token_hash"`
+	Status             string  `json:"status"`
+	PublicKey          *string `json:"public_key"`
+	KeyFingerprint     *string `json:"key_fingerprint"`
+	EnrolledAt         *int64  `json:"enrolled_at"`
+	ReadyAt            *int64  `json:"ready_at"`
+	EnrollmentResetAt  *int64  `json:"enrollment_reset_at"`
+	SealedCredentials  *string `json:"sealed_credentials"`
+	CredentialsVersion int64   `json:"credentials_version"`
+	Hostname           *string `json:"hostname"`
+	AgentVersion       *string `json:"agent_version"`
+	ConfigJson         *string `json:"config_json"`
+	ConfigHash         *string `json:"config_hash"`
+	ConfigChangedAt    *int64  `json:"config_changed_at"`
+	LastSyncAt         *int64  `json:"last_sync_at"`
+	DisabledAt         *int64  `json:"disabled_at"`
+	CreatedAt          int64   `json:"created_at"`
 }
 
-type App struct {
-	ID           string  `json:"id"`
-	Name         string  `json:"name"`
-	TokenHash    string  `json:"token_hash"`
-	AgentVersion *string `json:"agent_version"`
-	LastSyncAt   *int64  `json:"last_sync_at"`
-	CreatedAt    int64   `json:"created_at"`
+type Alert struct {
+	ID                string  `json:"id"`
+	AgentID           *string `json:"agent_id"`
+	Source            string  `json:"source"`
+	Kind              string  `json:"kind"`
+	Message           string  `json:"message"`
+	Count             int64   `json:"count"`
+	LastSeenAt        int64   `json:"last_seen_at"`
+	NotifiedAt        *int64  `json:"notified_at"`
+	ResolvedAt        *int64  `json:"resolved_at"`
+	ResolveNotifiedAt *int64  `json:"resolve_notified_at"`
+	CreatedAt         int64   `json:"created_at"`
 }
 
 type Command struct {
-	ID          string `json:"id"`
-	AppID       string `json:"app_id"`
-	Type        string `json:"type"`
-	DeliveredAt *int64 `json:"delivered_at"`
-	CreatedAt   int64  `json:"created_at"`
+	ID          string  `json:"id"`
+	AgentID     string  `json:"agent_id"`
+	Type        string  `json:"type"`
+	SnapshotID  *string `json:"snapshot_id"`
+	Status      string  `json:"status"`
+	Result      *string `json:"result"`
+	DeliveredAt *int64  `json:"delivered_at"`
+	FinishedAt  *int64  `json:"finished_at"`
+	CreatedAt   int64   `json:"created_at"`
 }
 
 type Policy struct {
-	ID            string `json:"id"`
-	AppID         string `json:"app_id"`
-	Version       int64  `json:"version"`
-	Schedule      string `json:"schedule"`
-	MaxAgeSeconds int64  `json:"max_age_seconds"`
-	CreatedAt     int64  `json:"created_at"`
+	ID                string `json:"id"`
+	AgentID           string `json:"agent_id"`
+	Version           int64  `json:"version"`
+	Schedule          string `json:"schedule"`
+	MaxAgeSeconds     int64  `json:"max_age_seconds"`
+	Enabled           int64  `json:"enabled"`
+	KeepWithinSeconds *int64 `json:"keep_within_seconds"`
+	KeepDaily         *int64 `json:"keep_daily"`
+	KeepWeekly        *int64 `json:"keep_weekly"`
+	KeepMonthly       *int64 `json:"keep_monthly"`
+	CreatedAt         int64  `json:"created_at"`
+}
+
+type RecoveryKit struct {
+	ID                 string `json:"id"`
+	AgentID            string `json:"agent_id"`
+	Ciphertext         string `json:"ciphertext"`
+	CredentialsVersion int64  `json:"credentials_version"`
+	DownloadedAt       *int64 `json:"downloaded_at"`
+	CreatedAt          int64  `json:"created_at"`
 }
 
 type Run struct {
-	ID         string  `json:"id"`
-	AppID      string  `json:"app_id"`
-	Status     string  `json:"status"`
-	SnapshotID *string `json:"snapshot_id"`
-	BytesAdded *int64  `json:"bytes_added"`
-	Error      *string `json:"error"`
-	StartedAt  int64   `json:"started_at"`
-	FinishedAt int64   `json:"finished_at"`
-	ReceivedAt int64   `json:"received_at"`
+	ID           string  `json:"id"`
+	AgentID      string  `json:"agent_id"`
+	Kind         string  `json:"kind"`
+	Trigger      string  `json:"trigger"`
+	CommandID    *string `json:"command_id"`
+	Status       string  `json:"status"`
+	FailedStep   *string `json:"failed_step"`
+	SnapshotID   *string `json:"snapshot_id"`
+	BytesAdded   *int64  `json:"bytes_added"`
+	FilesNew     *int64  `json:"files_new"`
+	FilesChanged *int64  `json:"files_changed"`
+	TotalFiles   *int64  `json:"total_files"`
+	TotalBytes   *int64  `json:"total_bytes"`
+	DurationMs   *int64  `json:"duration_ms"`
+	RestorePath  *string `json:"restore_path"`
+	Error        *string `json:"error"`
+	Warnings     *string `json:"warnings"`
+	StartedAt    int64   `json:"started_at"`
+	FinishedAt   int64   `json:"finished_at"`
+	ReceivedAt   int64   `json:"received_at"`
 }
 
 type Session struct {
@@ -63,9 +109,17 @@ type Session struct {
 
 type Snapshot struct {
 	ID          string `json:"id"`
-	AppID       string `json:"app_id"`
+	AgentID     string `json:"agent_id"`
 	SnapshotID  string `json:"snapshot_id"`
 	TakenAt     int64  `json:"taken_at"`
 	FirstSeenAt int64  `json:"first_seen_at"`
+	PathsJson   string `json:"paths_json"`
+	TagsJson    string `json:"tags_json"`
 	CreatedAt   int64  `json:"created_at"`
+}
+
+type WorkerState struct {
+	ID         int64  `json:"id"`
+	LastSyncAt int64  `json:"last_sync_at"`
+	Version    string `json:"version"`
 }

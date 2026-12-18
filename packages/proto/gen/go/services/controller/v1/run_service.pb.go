@@ -1,7 +1,7 @@
 //
 //Controller Service
 //
-//Web UI and backupctl API: apps, policies, run history and alerts.
+//Web UI and backupctl API: agents, policies, runs, snapshots, alerts and system status.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -31,11 +31,104 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type RunGetRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The ID of the run.
+	// @gotags: validate:"required"
+	RunId         string `protobuf:"bytes,382949554,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty" validate:"required"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunGetRequest) Reset() {
+	*x = RunGetRequest{}
+	mi := &file_services_controller_v1_run_service_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunGetRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunGetRequest) ProtoMessage() {}
+
+func (x *RunGetRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_services_controller_v1_run_service_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunGetRequest.ProtoReflect.Descriptor instead.
+func (*RunGetRequest) Descriptor() ([]byte, []int) {
+	return file_services_controller_v1_run_service_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *RunGetRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+type RunGetResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Data          *v1.RunModelBase       `protobuf:"bytes,1,opt,name=data,proto3" json:"data,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunGetResponse) Reset() {
+	*x = RunGetResponse{}
+	mi := &file_services_controller_v1_run_service_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunGetResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunGetResponse) ProtoMessage() {}
+
+func (x *RunGetResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_services_controller_v1_run_service_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunGetResponse.ProtoReflect.Descriptor instead.
+func (*RunGetResponse) Descriptor() ([]byte, []int) {
+	return file_services_controller_v1_run_service_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *RunGetResponse) GetData() *v1.RunModelBase {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
 type RunListRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The ID of the app.
+	// The ID of the agent.
 	// @gotags: validate:"required"
-	AppId string `protobuf:"bytes,337332233,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty" validate:"required"`
+	AgentId string `protobuf:"bytes,395416727,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty" validate:"required"`
+	// Only runs of this kind. All kinds when absent.
+	// @gotags: validate:"omitempty"
+	Kind *v1.DbSchemaRunKind `protobuf:"varint,3292052,opt,name=kind,proto3,enum=models.v1.DbSchemaRunKind,oneof" json:"kind,omitempty" validate:"omitempty"`
 	// Maximum number of runs to return.
 	// @gotags: validate:"required,gte=1,lte=500,int32"
 	Limit         *int32 `protobuf:"varint,102976443,opt,name=limit,proto3,oneof" json:"limit,omitempty" validate:"required,gte=1,lte=500,int32"`
@@ -45,7 +138,7 @@ type RunListRequest struct {
 
 func (x *RunListRequest) Reset() {
 	*x = RunListRequest{}
-	mi := &file_services_controller_v1_run_service_proto_msgTypes[0]
+	mi := &file_services_controller_v1_run_service_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -57,7 +150,7 @@ func (x *RunListRequest) String() string {
 func (*RunListRequest) ProtoMessage() {}
 
 func (x *RunListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_services_controller_v1_run_service_proto_msgTypes[0]
+	mi := &file_services_controller_v1_run_service_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -70,14 +163,21 @@ func (x *RunListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunListRequest.ProtoReflect.Descriptor instead.
 func (*RunListRequest) Descriptor() ([]byte, []int) {
-	return file_services_controller_v1_run_service_proto_rawDescGZIP(), []int{0}
+	return file_services_controller_v1_run_service_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *RunListRequest) GetAppId() string {
+func (x *RunListRequest) GetAgentId() string {
 	if x != nil {
-		return x.AppId
+		return x.AgentId
 	}
 	return ""
+}
+
+func (x *RunListRequest) GetKind() v1.DbSchemaRunKind {
+	if x != nil && x.Kind != nil {
+		return *x.Kind
+	}
+	return v1.DbSchemaRunKind(0)
 }
 
 func (x *RunListRequest) GetLimit() int32 {
@@ -96,7 +196,7 @@ type RunListResponse struct {
 
 func (x *RunListResponse) Reset() {
 	*x = RunListResponse{}
-	mi := &file_services_controller_v1_run_service_proto_msgTypes[1]
+	mi := &file_services_controller_v1_run_service_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -108,7 +208,7 @@ func (x *RunListResponse) String() string {
 func (*RunListResponse) ProtoMessage() {}
 
 func (x *RunListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_services_controller_v1_run_service_proto_msgTypes[1]
+	mi := &file_services_controller_v1_run_service_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -121,7 +221,7 @@ func (x *RunListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunListResponse.ProtoReflect.Descriptor instead.
 func (*RunListResponse) Descriptor() ([]byte, []int) {
-	return file_services_controller_v1_run_service_proto_rawDescGZIP(), []int{1}
+	return file_services_controller_v1_run_service_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *RunListResponse) GetData() []*v1.RunModelBase {
@@ -135,15 +235,22 @@ var File_services_controller_v1_run_service_proto protoreflect.FileDescriptor
 
 const file_services_controller_v1_run_service_proto_rawDesc = "" +
 	"\n" +
-	"(services/controller/v1/run_service.proto\x12\x16services.controller.v1\x1a\x1emodels/v1/run_model_base.proto\"S\n" +
-	"\x0eRunListRequest\x12\x19\n" +
-	"\x06app_id\x18\x89\x90\xed\xa0\x01 \x01(\tR\x05appId\x12\x1c\n" +
-	"\x05limit\x18\xbb\x97\x8d1 \x01(\x05H\x00R\x05limit\x88\x01\x01B\b\n" +
+	"(services/controller/v1/run_service.proto\x12\x16services.controller.v1\x1a\"models/v1/db_schema_run_kind.proto\x1a\x1emodels/v1/run_model_base.proto\"*\n" +
+	"\rRunGetRequest\x12\x19\n" +
+	"\x06run_id\x18\xb2\xb1Ͷ\x01 \x01(\tR\x05runId\"=\n" +
+	"\x0eRunGetResponse\x12+\n" +
+	"\x04data\x18\x01 \x01(\v2\x17.models.v1.RunModelBaseR\x04data\"\x98\x01\n" +
+	"\x0eRunListRequest\x12\x1d\n" +
+	"\bagent_id\x18\x97\xa9Ƽ\x01 \x01(\tR\aagentId\x126\n" +
+	"\x04kind\x18\x94\xf7\xc8\x01 \x01(\x0e2\x1a.models.v1.DbSchemaRunKindH\x00R\x04kind\x88\x01\x01\x12\x1c\n" +
+	"\x05limit\x18\xbb\x97\x8d1 \x01(\x05H\x01R\x05limit\x88\x01\x01B\a\n" +
+	"\x05_kindB\b\n" +
 	"\x06_limit\">\n" +
 	"\x0fRunListResponse\x12+\n" +
-	"\x04data\x18\x01 \x03(\v2\x17.models.v1.RunModelBaseR\x04data2h\n" +
+	"\x04data\x18\x01 \x03(\v2\x17.models.v1.RunModelBaseR\x04data2\xc1\x01\n" +
 	"\n" +
-	"RunService\x12Z\n" +
+	"RunService\x12W\n" +
+	"\x06RunGet\x12%.services.controller.v1.RunGetRequest\x1a&.services.controller.v1.RunGetResponse\x12Z\n" +
 	"\aRunList\x12&.services.controller.v1.RunListRequest\x1a'.services.controller.v1.RunListResponseB+Z)proto/services/controller/v1;controllerv1b\x06proto3"
 
 var (
@@ -158,21 +265,28 @@ func file_services_controller_v1_run_service_proto_rawDescGZIP() []byte {
 	return file_services_controller_v1_run_service_proto_rawDescData
 }
 
-var file_services_controller_v1_run_service_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_services_controller_v1_run_service_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_services_controller_v1_run_service_proto_goTypes = []any{
-	(*RunListRequest)(nil),  // 0: services.controller.v1.RunListRequest
-	(*RunListResponse)(nil), // 1: services.controller.v1.RunListResponse
-	(*v1.RunModelBase)(nil), // 2: models.v1.RunModelBase
+	(*RunGetRequest)(nil),   // 0: services.controller.v1.RunGetRequest
+	(*RunGetResponse)(nil),  // 1: services.controller.v1.RunGetResponse
+	(*RunListRequest)(nil),  // 2: services.controller.v1.RunListRequest
+	(*RunListResponse)(nil), // 3: services.controller.v1.RunListResponse
+	(*v1.RunModelBase)(nil), // 4: models.v1.RunModelBase
+	(v1.DbSchemaRunKind)(0), // 5: models.v1.DbSchemaRunKind
 }
 var file_services_controller_v1_run_service_proto_depIdxs = []int32{
-	2, // 0: services.controller.v1.RunListResponse.data:type_name -> models.v1.RunModelBase
-	0, // 1: services.controller.v1.RunService.RunList:input_type -> services.controller.v1.RunListRequest
-	1, // 2: services.controller.v1.RunService.RunList:output_type -> services.controller.v1.RunListResponse
-	2, // [2:3] is the sub-list for method output_type
-	1, // [1:2] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	4, // 0: services.controller.v1.RunGetResponse.data:type_name -> models.v1.RunModelBase
+	5, // 1: services.controller.v1.RunListRequest.kind:type_name -> models.v1.DbSchemaRunKind
+	4, // 2: services.controller.v1.RunListResponse.data:type_name -> models.v1.RunModelBase
+	0, // 3: services.controller.v1.RunService.RunGet:input_type -> services.controller.v1.RunGetRequest
+	2, // 4: services.controller.v1.RunService.RunList:input_type -> services.controller.v1.RunListRequest
+	1, // 5: services.controller.v1.RunService.RunGet:output_type -> services.controller.v1.RunGetResponse
+	3, // 6: services.controller.v1.RunService.RunList:output_type -> services.controller.v1.RunListResponse
+	5, // [5:7] is the sub-list for method output_type
+	3, // [3:5] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_services_controller_v1_run_service_proto_init() }
@@ -180,14 +294,14 @@ func file_services_controller_v1_run_service_proto_init() {
 	if File_services_controller_v1_run_service_proto != nil {
 		return
 	}
-	file_services_controller_v1_run_service_proto_msgTypes[0].OneofWrappers = []any{}
+	file_services_controller_v1_run_service_proto_msgTypes[2].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_services_controller_v1_run_service_proto_rawDesc), len(file_services_controller_v1_run_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

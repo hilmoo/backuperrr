@@ -1,7 +1,7 @@
 //
 //Controller Service
 //
-//Web UI and backupctl API: apps, policies, run history and alerts.
+//Web UI and backupctl API: agents, policies, runs, snapshots, alerts and system status.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -68,9 +68,29 @@ export enum DbSchemaAlertKind {
   COPY_FAILED = 8,
 
   /**
-   * @generated from enum value: DB_SCHEMA_ALERT_KIND_WAL_CHAIN_BROKEN = 9;
+   * @generated from enum value: DB_SCHEMA_ALERT_KIND_ENROLLMENT_PENDING = 9;
    */
-  WAL_CHAIN_BROKEN = 9,
+  ENROLLMENT_PENDING = 9,
+
+  /**
+   * @generated from enum value: DB_SCHEMA_ALERT_KIND_PROVISIONING_FAILED = 10;
+   */
+  PROVISIONING_FAILED = 10,
+
+  /**
+   * @generated from enum value: DB_SCHEMA_ALERT_KIND_WORKER_MISSING = 11;
+   */
+  WORKER_MISSING = 11,
+
+  /**
+   * @generated from enum value: DB_SCHEMA_ALERT_KIND_BACKUP_ANOMALY = 12;
+   */
+  BACKUP_ANOMALY = 12,
+
+  /**
+   * @generated from enum value: DB_SCHEMA_ALERT_KIND_RESTORE_FAILED = 13;
+   */
+  RESTORE_FAILED = 13,
 }
 
 /**

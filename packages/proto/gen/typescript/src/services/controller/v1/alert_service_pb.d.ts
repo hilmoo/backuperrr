@@ -1,7 +1,7 @@
 //
 //Controller Service
 //
-//Web UI and backupctl API: apps, policies, run history and alerts.
+//Web UI and backupctl API: agents, policies, runs, snapshots, alerts and system status.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -24,6 +24,20 @@ export declare const file_services_controller_v1_alert_service: GenFile;
  * @generated from message services.controller.v1.AlertListRequest
  */
 export declare type AlertListRequest = Message<"services.controller.v1.AlertListRequest"> & {
+  /**
+   * Only open alerts when true; open and resolved when false.
+   *
+   * @generated from field: bool open_only = 472453251;
+   */
+  openOnly: boolean;
+
+  /**
+   * Only alerts about this agent. All agents when absent.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: optional string agent_id = 395416727;
+   */
+  agentId?: string | undefined;
 };
 
 /**
@@ -49,6 +63,37 @@ export declare type AlertListResponse = Message<"services.controller.v1.AlertLis
 export declare const AlertListResponseSchema: GenMessage<AlertListResponse>;
 
 /**
+ * @generated from message services.controller.v1.AlertResolveRequest
+ */
+export declare type AlertResolveRequest = Message<"services.controller.v1.AlertResolveRequest"> & {
+  /**
+   * The ID of the alert.
+   * @gotags: validate:"required"
+   *
+   * @generated from field: string alert_id = 4791009;
+   */
+  alertId: string;
+};
+
+/**
+ * Describes the message services.controller.v1.AlertResolveRequest.
+ * Use `create(AlertResolveRequestSchema)` to create a new message.
+ */
+export declare const AlertResolveRequestSchema: GenMessage<AlertResolveRequest>;
+
+/**
+ * @generated from message services.controller.v1.AlertResolveResponse
+ */
+export declare type AlertResolveResponse = Message<"services.controller.v1.AlertResolveResponse"> & {
+};
+
+/**
+ * Describes the message services.controller.v1.AlertResolveResponse.
+ * Use `create(AlertResolveResponseSchema)` to create a new message.
+ */
+export declare const AlertResolveResponseSchema: GenMessage<AlertResolveResponse>;
+
+/**
  * @generated from service services.controller.v1.AlertService
  */
 export declare const AlertService: GenService<{
@@ -59,6 +104,14 @@ export declare const AlertService: GenService<{
     methodKind: "unary";
     input: typeof AlertListRequestSchema;
     output: typeof AlertListResponseSchema;
+  },
+  /**
+   * @generated from rpc services.controller.v1.AlertService.AlertResolve
+   */
+  alertResolve: {
+    methodKind: "unary";
+    input: typeof AlertResolveRequestSchema;
+    output: typeof AlertResolveResponseSchema;
   },
 }>;
 

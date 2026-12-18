@@ -1,7 +1,7 @@
 //
 //Controller Service
 //
-//Web UI and backupctl API: apps, policies, run history and alerts.
+//Web UI and backupctl API: agents, policies, runs, snapshots, alerts and system status.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -18,7 +18,7 @@ import { file_models_v1_alert_model_base } from "../../../models/v1/alert_model_
  * Describes the file services/controller/v1/alert_service.proto.
  */
 export const file_services_controller_v1_alert_service = /*@__PURE__*/
-  fileDesc("CipzZXJ2aWNlcy9jb250cm9sbGVyL3YxL2FsZXJ0X3NlcnZpY2UucHJvdG8SFnNlcnZpY2VzLmNvbnRyb2xsZXIudjEiEgoQQWxlcnRMaXN0UmVxdWVzdCI8ChFBbGVydExpc3RSZXNwb25zZRInCgRkYXRhGAEgAygLMhkubW9kZWxzLnYxLkFsZXJ0TW9kZWxCYXNlMnAKDEFsZXJ0U2VydmljZRJgCglBbGVydExpc3QSKC5zZXJ2aWNlcy5jb250cm9sbGVyLnYxLkFsZXJ0TGlzdFJlcXVlc3QaKS5zZXJ2aWNlcy5jb250cm9sbGVyLnYxLkFsZXJ0TGlzdFJlc3BvbnNlQitaKXByb3RvL3NlcnZpY2VzL2NvbnRyb2xsZXIvdjE7Y29udHJvbGxlcnYxYgZwcm90bzM", [file_models_v1_alert_model_base]);
+  fileDesc("CipzZXJ2aWNlcy9jb250cm9sbGVyL3YxL2FsZXJ0X3NlcnZpY2UucHJvdG8SFnNlcnZpY2VzLmNvbnRyb2xsZXIudjEiUQoQQWxlcnRMaXN0UmVxdWVzdBIVCglvcGVuX29ubHkYg6Gk4QEgASgIEhkKCGFnZW50X2lkGJepxrwBIAEoCUgAiAEBQgsKCV9hZ2VudF9pZCI8ChFBbGVydExpc3RSZXNwb25zZRInCgRkYXRhGAEgAygLMhkubW9kZWxzLnYxLkFsZXJ0TW9kZWxCYXNlIioKE0FsZXJ0UmVzb2x2ZVJlcXVlc3QSEwoIYWxlcnRfaWQY4bWkAiABKAkiFgoUQWxlcnRSZXNvbHZlUmVzcG9uc2Uy2wEKDEFsZXJ0U2VydmljZRJgCglBbGVydExpc3QSKC5zZXJ2aWNlcy5jb250cm9sbGVyLnYxLkFsZXJ0TGlzdFJlcXVlc3QaKS5zZXJ2aWNlcy5jb250cm9sbGVyLnYxLkFsZXJ0TGlzdFJlc3BvbnNlEmkKDEFsZXJ0UmVzb2x2ZRIrLnNlcnZpY2VzLmNvbnRyb2xsZXIudjEuQWxlcnRSZXNvbHZlUmVxdWVzdBosLnNlcnZpY2VzLmNvbnRyb2xsZXIudjEuQWxlcnRSZXNvbHZlUmVzcG9uc2VCK1opcHJvdG8vc2VydmljZXMvY29udHJvbGxlci92MTtjb250cm9sbGVydjFiBnByb3RvMw", [file_models_v1_alert_model_base]);
 
 /**
  * Describes the message services.controller.v1.AlertListRequest.
@@ -33,6 +33,20 @@ export const AlertListRequestSchema = /*@__PURE__*/
  */
 export const AlertListResponseSchema = /*@__PURE__*/
   messageDesc(file_services_controller_v1_alert_service, 1);
+
+/**
+ * Describes the message services.controller.v1.AlertResolveRequest.
+ * Use `create(AlertResolveRequestSchema)` to create a new message.
+ */
+export const AlertResolveRequestSchema = /*@__PURE__*/
+  messageDesc(file_services_controller_v1_alert_service, 2);
+
+/**
+ * Describes the message services.controller.v1.AlertResolveResponse.
+ * Use `create(AlertResolveResponseSchema)` to create a new message.
+ */
+export const AlertResolveResponseSchema = /*@__PURE__*/
+  messageDesc(file_services_controller_v1_alert_service, 3);
 
 /**
  * @generated from service services.controller.v1.AlertService

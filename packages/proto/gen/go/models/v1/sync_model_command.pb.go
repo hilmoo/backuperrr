@@ -1,7 +1,7 @@
 //
 //Agent Service
 //
-//Called by each app's backup agent. Authenticated with the agent's own bearer token.
+//Called by each backup agent. Authenticated with the agent's own bearer token.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -37,7 +37,10 @@ type SyncModelCommand struct {
 	Id string `protobuf:"bytes,3355,opt,name=id,proto3" json:"id,omitempty" validate:"required,uuid"`
 	// What the agent should do. The list is fixed so the controller can never run arbitrary code.
 	// @gotags: validate:"required"
-	Type          DbSchemaCommandType `protobuf:"varint,3575610,opt,name=type,proto3,enum=models.v1.DbSchemaCommandType" json:"type,omitempty" validate:"required"`
+	Type DbSchemaCommandType `protobuf:"varint,3575610,opt,name=type,proto3,enum=models.v1.DbSchemaCommandType" json:"type,omitempty" validate:"required"`
+	// Snapshot to restore. Set only for restore.
+	// @gotags: validate:"omitempty"
+	SnapshotId    *string `protobuf:"bytes,168585866,opt,name=snapshot_id,json=snapshotId,proto3,oneof" json:"snapshot_id,omitempty" validate:"omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -86,14 +89,24 @@ func (x *SyncModelCommand) GetType() DbSchemaCommandType {
 	return DbSchemaCommandType_DB_SCHEMA_COMMAND_TYPE_UNSPECIFIED
 }
 
+func (x *SyncModelCommand) GetSnapshotId() string {
+	if x != nil && x.SnapshotId != nil {
+		return *x.SnapshotId
+	}
+	return ""
+}
+
 var File_models_v1_sync_model_command_proto protoreflect.FileDescriptor
 
 const file_models_v1_sync_model_command_proto_rawDesc = "" +
 	"\n" +
-	"\"models/v1/sync_model_command.proto\x12\tmodels.v1\x1a&models/v1/db_schema_command_type.proto\"Z\n" +
+	"\"models/v1/sync_model_command.proto\x12\tmodels.v1\x1a&models/v1/db_schema_command_type.proto\"\x93\x01\n" +
 	"\x10SyncModelCommand\x12\x0f\n" +
 	"\x02id\x18\x9b\x1a \x01(\tR\x02id\x125\n" +
-	"\x04type\x18\xba\x9e\xda\x01 \x01(\x0e2\x1e.models.v1.DbSchemaCommandTypeR\x04typeB\x1aZ\x18proto/models/v1;modelsv1b\x06proto3"
+	"\x04type\x18\xba\x9e\xda\x01 \x01(\x0e2\x1e.models.v1.DbSchemaCommandTypeR\x04type\x12'\n" +
+	"\vsnapshot_id\x18\x8aձP \x01(\tH\x00R\n" +
+	"snapshotId\x88\x01\x01B\x0e\n" +
+	"\f_snapshot_idB\x1aZ\x18proto/models/v1;modelsv1b\x06proto3"
 
 var (
 	file_models_v1_sync_model_command_proto_rawDescOnce sync.Once
@@ -127,6 +140,7 @@ func file_models_v1_sync_model_command_proto_init() {
 		return
 	}
 	file_models_v1_db_schema_command_type_proto_init()
+	file_models_v1_sync_model_command_proto_msgTypes[0].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

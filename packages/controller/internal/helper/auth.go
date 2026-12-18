@@ -22,7 +22,7 @@ const (
 	// AccessAdmin accepts an admin session cookie or the ADMIN_TOKEN bearer (backupctl).
 	AccessAdmin Access = iota
 	AccessPublic
-	// AccessAgent accepts an app's agent token as a bearer.
+	// AccessAgent accepts an agent token as a bearer.
 	AccessAgent
 	// AccessWorker accepts the WORKER_TOKEN bearer.
 	AccessWorker
@@ -42,8 +42,8 @@ const (
 
 type Principal struct {
 	Kind PrincipalKind
-	// AppID is the app the agent token belongs to. Set only for PrincipalAgent.
-	AppID string
+	// AgentID is the agent the token belongs to. Set only for PrincipalAgent.
+	AgentID string
 }
 
 type principalCtxKey struct{}
@@ -55,13 +55,13 @@ func PrincipalFromContext(ctx context.Context) (Principal, bool) {
 	return p, ok
 }
 
-// AgentAppIDFromContext returns the app of the calling agent, failing for any other caller.
-func AgentAppIDFromContext(ctx context.Context) (string, *connectx.Error) {
+// AgentIDFromContext returns the calling agent, failing for any other caller.
+func AgentIDFromContext(ctx context.Context) (string, *connectx.Error) {
 	p, ok := PrincipalFromContext(ctx)
 	if !ok || p.Kind != PrincipalAgent {
 		return "", connectx.Unauthorized().WithReason("agent token required")
 	}
-	return p.AppID, nil
+	return p.AgentID, nil
 }
 
 // SessionResolver validates an admin session token. Any error means it is not a valid,
@@ -70,9 +70,9 @@ type SessionResolver interface {
 	ValidateSession(ctx context.Context, token string) error
 }
 
-// AgentResolver maps an agent token to the id of its app. Any error means the token is unknown.
+// AgentResolver maps an agent token to the id of its agent. Any error means the token is unknown.
 type AgentResolver interface {
-	AppIDByAgentToken(ctx context.Context, token string) (string, error)
+	AgentIDByAgentToken(ctx context.Context, token string) (string, error)
 }
 
 type authenticator struct {
@@ -133,16 +133,16 @@ func (a *authenticator) authenticate(
 		if !hasBearer {
 			return nil, connectx.Unauthorized().WithReason("agent token required")
 		}
-		appID, err := a.agents.AppIDByAgentToken(ctx, bearer)
+		agentID, err := a.agents.AgentIDByAgentToken(ctx, bearer)
 		if err != nil {
 			return nil, connectx.Unauthorized().WithReason("invalid agent token").WithDebug(err.Error())
 		}
-		return &Principal{Kind: PrincipalAgent, AppID: appID}, nil
+		return &Principal{Kind: PrincipalAgent, AgentID: agentID}, nil
 	case AccessWorker:
 		if !hasBearer || !secretEqual(bearer, a.workerToken) {
 			return nil, connectx.Unauthorized().WithReason("worker token required")
 		}
-		return &Principal{Kind: PrincipalWorker, AppID: ""}, nil
+		return &Principal{Kind: PrincipalWorker, AgentID: ""}, nil
 	case AccessAdmin:
 	}
 
@@ -150,7 +150,7 @@ func (a *authenticator) authenticate(
 		if !secretEqual(bearer, a.adminToken) {
 			return nil, connectx.Unauthorized().WithReason("invalid admin token")
 		}
-		return &Principal{Kind: PrincipalAdmin, AppID: ""}, nil
+		return &Principal{Kind: PrincipalAdmin, AgentID: ""}, nil
 	}
 	token, errH := SessionTokenFromHeader(header)
 	if errH != nil {
@@ -159,7 +159,7 @@ func (a *authenticator) authenticate(
 	if err := a.sessions.ValidateSession(ctx, token); err != nil {
 		return nil, connectx.Unauthorized().WithReason("authentication required").WithDebug(err.Error())
 	}
-	return &Principal{Kind: PrincipalAdmin, AppID: ""}, nil
+	return &Principal{Kind: PrincipalAdmin, AgentID: ""}, nil
 }
 
 // secretEqual compares in constant time and never matches an unset secret.

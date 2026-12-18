@@ -1,7 +1,7 @@
 //
 //Controller Service
 //
-//Web UI and backupctl API: apps, policies, run history and alerts.
+//Web UI and backupctl API: agents, policies, runs, snapshots, alerts and system status.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -32,9 +32,12 @@ const (
 
 type RunModelListRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The ID of the app.
+	// The ID of the agent.
 	// @gotags: validate:"required"
-	AppId string `protobuf:"bytes,337332233,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty" validate:"required"`
+	AgentId string `protobuf:"bytes,395416727,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty" validate:"required"`
+	// Only runs of this kind. All kinds when absent.
+	// @gotags: validate:"omitempty"
+	Kind *DbSchemaRunKind `protobuf:"varint,3292052,opt,name=kind,proto3,enum=models.v1.DbSchemaRunKind,oneof" json:"kind,omitempty" validate:"omitempty"`
 	// Maximum number of runs to return.
 	// @gotags: validate:"required,gte=1,lte=500,int32"
 	Limit         *int32 `protobuf:"varint,102976443,opt,name=limit,proto3,oneof" json:"limit,omitempty" validate:"required,gte=1,lte=500,int32"`
@@ -72,11 +75,18 @@ func (*RunModelListRequest) Descriptor() ([]byte, []int) {
 	return file_models_v1_run_model_list_request_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *RunModelListRequest) GetAppId() string {
+func (x *RunModelListRequest) GetAgentId() string {
 	if x != nil {
-		return x.AppId
+		return x.AgentId
 	}
 	return ""
+}
+
+func (x *RunModelListRequest) GetKind() DbSchemaRunKind {
+	if x != nil && x.Kind != nil {
+		return *x.Kind
+	}
+	return DbSchemaRunKind_DB_SCHEMA_RUN_KIND_UNSPECIFIED
 }
 
 func (x *RunModelListRequest) GetLimit() int32 {
@@ -90,10 +100,12 @@ var File_models_v1_run_model_list_request_proto protoreflect.FileDescriptor
 
 const file_models_v1_run_model_list_request_proto_rawDesc = "" +
 	"\n" +
-	"&models/v1/run_model_list_request.proto\x12\tmodels.v1\"X\n" +
-	"\x13RunModelListRequest\x12\x19\n" +
-	"\x06app_id\x18\x89\x90\xed\xa0\x01 \x01(\tR\x05appId\x12\x1c\n" +
-	"\x05limit\x18\xbb\x97\x8d1 \x01(\x05H\x00R\x05limit\x88\x01\x01B\b\n" +
+	"&models/v1/run_model_list_request.proto\x12\tmodels.v1\x1a\"models/v1/db_schema_run_kind.proto\"\x9d\x01\n" +
+	"\x13RunModelListRequest\x12\x1d\n" +
+	"\bagent_id\x18\x97\xa9Ƽ\x01 \x01(\tR\aagentId\x126\n" +
+	"\x04kind\x18\x94\xf7\xc8\x01 \x01(\x0e2\x1a.models.v1.DbSchemaRunKindH\x00R\x04kind\x88\x01\x01\x12\x1c\n" +
+	"\x05limit\x18\xbb\x97\x8d1 \x01(\x05H\x01R\x05limit\x88\x01\x01B\a\n" +
+	"\x05_kindB\b\n" +
 	"\x06_limitB\x1aZ\x18proto/models/v1;modelsv1b\x06proto3"
 
 var (
@@ -111,13 +123,15 @@ func file_models_v1_run_model_list_request_proto_rawDescGZIP() []byte {
 var file_models_v1_run_model_list_request_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
 var file_models_v1_run_model_list_request_proto_goTypes = []any{
 	(*RunModelListRequest)(nil), // 0: models.v1.RunModelListRequest
+	(DbSchemaRunKind)(0),        // 1: models.v1.DbSchemaRunKind
 }
 var file_models_v1_run_model_list_request_proto_depIdxs = []int32{
-	0, // [0:0] is the sub-list for method output_type
-	0, // [0:0] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	1, // 0: models.v1.RunModelListRequest.kind:type_name -> models.v1.DbSchemaRunKind
+	1, // [1:1] is the sub-list for method output_type
+	1, // [1:1] is the sub-list for method input_type
+	1, // [1:1] is the sub-list for extension type_name
+	1, // [1:1] is the sub-list for extension extendee
+	0, // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_models_v1_run_model_list_request_proto_init() }
@@ -125,6 +139,7 @@ func file_models_v1_run_model_list_request_proto_init() {
 	if File_models_v1_run_model_list_request_proto != nil {
 		return
 	}
+	file_models_v1_db_schema_run_kind_proto_init()
 	file_models_v1_run_model_list_request_proto_msgTypes[0].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

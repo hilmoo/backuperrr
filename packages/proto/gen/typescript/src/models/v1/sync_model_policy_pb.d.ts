@@ -1,7 +1,7 @@
 //
 //Agent Service
 //
-//Called by each app's backup agent. Authenticated with the agent's own bearer token.
+//Called by each backup agent. Authenticated with the agent's own bearer token.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -46,6 +46,13 @@ export declare type SyncModelPolicy = Message<"models.v1.SyncModelPolicy"> & {
    * @generated from field: optional int32 max_age_seconds = 184678174;
    */
   maxAgeSeconds?: number | undefined;
+
+  /**
+   * Scheduled backups run only while enabled; run-now still works.
+   *
+   * @generated from field: bool enabled = 535852225;
+   */
+  enabled: boolean;
 };
 
 /**

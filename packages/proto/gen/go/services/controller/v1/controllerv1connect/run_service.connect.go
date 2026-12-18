@@ -1,7 +1,7 @@
 //
 //Controller Service
 //
-//Web UI and backupctl API: apps, policies, run history and alerts.
+//Web UI and backupctl API: agents, policies, runs, snapshots, alerts and system status.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -33,11 +33,20 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// RunServiceRunGetProcedure is the procedure name of the RunService's RunGet RPC.
+	RunServiceRunGetProcedure = "/services.controller.v1.RunService/RunGet"
 	// RunServiceRunListProcedure is the procedure name of the RunService's RunList RPC.
 	RunServiceRunListProcedure = "/services.controller.v1.RunService/RunList"
 )
 
 var (
+	runServiceRunGetSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_services_controller_v1_run_service_proto.Services().ByName("RunService").Methods().ByName("RunGet"),
+			Procedure:  RunServiceRunGetProcedure,
+		}
+	})
 	runServiceRunListSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -49,6 +58,7 @@ var (
 
 // RunServiceClient is a client for the services.controller.v1.RunService service.
 type RunServiceClient interface {
+	RunGet(context.Context, *v1.RunGetRequest) (*v1.RunGetResponse, error)
 	RunList(context.Context, *v1.RunListRequest) (*v1.RunListResponse, error)
 }
 
@@ -60,6 +70,7 @@ func NewRunServiceClient(client *connect.Client) RunServiceClient {
 
 // RunServiceHandler is an implementation of the services.controller.v1.RunService service.
 type RunServiceHandler interface {
+	RunGet(context.Context, *v1.RunGetRequest) (*v1.RunGetResponse, error)
 	RunList(context.Context, *v1.RunListRequest) (*v1.RunListResponse, error)
 }
 
@@ -68,6 +79,7 @@ type RunServiceHandler interface {
 func RegisterRunServiceHandler(server *connect.Server, svc RunServiceHandler) {
 	adapter := runServiceHandler{svc: svc}
 	server.Register(
+		connect.Method{Spec: runServiceRunGetSpec(), Handler: adapter.runGet},
 		connect.Method{Spec: runServiceRunListSpec(), Handler: adapter.runList},
 	)
 }
@@ -75,12 +87,24 @@ func RegisterRunServiceHandler(server *connect.Server, svc RunServiceHandler) {
 // UnimplementedRunServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedRunServiceHandler struct{}
 
+func (UnimplementedRunServiceHandler) RunGet(context.Context, *v1.RunGetRequest) (*v1.RunGetResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "services.controller.v1.RunService.RunGet is not implemented")
+}
+
 func (UnimplementedRunServiceHandler) RunList(context.Context, *v1.RunListRequest) (*v1.RunListResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "services.controller.v1.RunService.RunList is not implemented")
 }
 
 type runServiceClient struct {
 	client *connect.Client
+}
+
+func (c *runServiceClient) RunGet(ctx context.Context, req *v1.RunGetRequest) (*v1.RunGetResponse, error) {
+	var res v1.RunGetResponse
+	if err := c.client.CallUnary(ctx, runServiceRunGetSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
 }
 
 func (c *runServiceClient) RunList(ctx context.Context, req *v1.RunListRequest) (*v1.RunListResponse, error) {
@@ -92,6 +116,18 @@ func (c *runServiceClient) RunList(ctx context.Context, req *v1.RunListRequest) 
 }
 
 type runServiceHandler struct{ svc RunServiceHandler }
+
+func (h runServiceHandler) runGet(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RunGetRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RunGet(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
 
 func (h runServiceHandler) runList(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.RunListRequest

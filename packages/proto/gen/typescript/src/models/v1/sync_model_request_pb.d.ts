@@ -1,7 +1,7 @@
 //
 //Agent Service
 //
-//Called by each app's backup agent. Authenticated with the agent's own bearer token.
+//Called by each backup agent. Authenticated with the agent's own bearer token.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -14,6 +14,7 @@
 import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import type { Message } from "@bufbuild/protobuf";
 import type { SyncModelRun } from "./sync_model_run_pb";
+import type { SyncModelCommandResult } from "./sync_model_command_result_pb";
 
 /**
  * Describes the file models/v1/sync_model_request.proto.
@@ -25,20 +26,20 @@ export declare const file_models_v1_sync_model_request: GenFile;
  */
 export declare type SyncModelRequest = Message<"models.v1.SyncModelRequest"> & {
   /**
-   * App name the agent backs up. Must match the app its token belongs to.
-   * @gotags: validate:"required"
-   *
-   * @generated from field: string app = 96801;
-   */
-  app: string;
-
-  /**
    * Agent build version.
    * @gotags: validate:"required"
    *
    * @generated from field: string agent_version = 26267234;
    */
   agentVersion: string;
+
+  /**
+   * Host name of the machine the agent runs on.
+   * @gotags: validate:"required"
+   *
+   * @generated from field: string hostname = 299803597;
+   */
+  hostname: string;
 
   /**
    * Version of the policy the agent has cached; 0 when it has none.
@@ -49,12 +50,44 @@ export declare type SyncModelRequest = Message<"models.v1.SyncModelRequest"> & {
   policyVersion?: bigint | undefined;
 
   /**
+   * Version of the credentials the agent holds; 0 when it has none.
+   * @gotags: validate:"required,int64"
+   *
+   * @generated from field: optional int64 credentials_version = 332999320;
+   */
+  credentialsVersion?: bigint | undefined;
+
+  /**
+   * SHA-256 of the agent's local config, as reported.
+   * @gotags: validate:"required"
+   *
+   * @generated from field: string config_hash = 17149931;
+   */
+  configHash: string;
+
+  /**
+   * The agent's sources and hooks as JSON. Sent only when the hash changed or the controller asked for it.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: optional string config_json = 17226693;
+   */
+  configJson?: string | undefined;
+
+  /**
    * Queued run reports, oldest first.
    * @gotags: validate:"omitempty"
    *
    * @generated from field: repeated models.v1.SyncModelRun runs = 3512136;
    */
   runs: SyncModelRun[];
+
+  /**
+   * Results of commands received earlier.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: repeated models.v1.SyncModelCommandResult command_results = 27375873;
+   */
+  commandResults: SyncModelCommandResult[];
 };
 
 /**

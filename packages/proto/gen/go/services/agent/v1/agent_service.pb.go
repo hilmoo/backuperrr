@@ -1,7 +1,7 @@
 //
 //Agent Service
 //
-//Called by each app's backup agent. Authenticated with the agent's own bearer token.
+//Called by each backup agent. Authenticated with the agent's own bearer token.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -32,27 +32,149 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-type AgentSyncRequest struct {
+type AgentEnrollRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// App name the agent backs up. Must match the app its token belongs to.
+	// age X25519 recipient of the agent's identity.
 	// @gotags: validate:"required"
-	App string `protobuf:"bytes,96801,opt,name=app,proto3" json:"app,omitempty" validate:"required"`
+	PublicKey string `protobuf:"bytes,294200204,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty" validate:"required"`
+	// Host name of the machine the agent runs on.
+	// @gotags: validate:"required"
+	Hostname string `protobuf:"bytes,299803597,opt,name=hostname,proto3" json:"hostname,omitempty" validate:"required"`
 	// Agent build version.
 	// @gotags: validate:"required"
-	AgentVersion string `protobuf:"bytes,26267234,opt,name=agent_version,json=agentVersion,proto3" json:"agent_version,omitempty" validate:"required"`
-	// Version of the policy the agent has cached; 0 when it has none.
-	// @gotags: validate:"required,int64"
-	PolicyVersion *int64 `protobuf:"varint,86305079,opt,name=policy_version,json=policyVersion,proto3,oneof" json:"policy_version,omitempty" validate:"required,int64"`
-	// Queued run reports, oldest first.
-	// @gotags: validate:"omitempty"
-	Runs          []*AgentSyncRequest_SyncModelRun `protobuf:"bytes,3512136,rep,name=runs,proto3" json:"runs,omitempty" validate:"omitempty"`
+	AgentVersion  string `protobuf:"bytes,26267234,opt,name=agent_version,json=agentVersion,proto3" json:"agent_version,omitempty" validate:"required"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
+func (x *AgentEnrollRequest) Reset() {
+	*x = AgentEnrollRequest{}
+	mi := &file_services_agent_v1_agent_service_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentEnrollRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentEnrollRequest) ProtoMessage() {}
+
+func (x *AgentEnrollRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_services_agent_v1_agent_service_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentEnrollRequest.ProtoReflect.Descriptor instead.
+func (*AgentEnrollRequest) Descriptor() ([]byte, []int) {
+	return file_services_agent_v1_agent_service_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *AgentEnrollRequest) GetPublicKey() string {
+	if x != nil {
+		return x.PublicKey
+	}
+	return ""
+}
+
+func (x *AgentEnrollRequest) GetHostname() string {
+	if x != nil {
+		return x.Hostname
+	}
+	return ""
+}
+
+func (x *AgentEnrollRequest) GetAgentVersion() string {
+	if x != nil {
+		return x.AgentVersion
+	}
+	return ""
+}
+
+type AgentEnrollResponse struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Data          *v1.EnrollModelResponse `protobuf:"bytes,1,opt,name=data,proto3" json:"data,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentEnrollResponse) Reset() {
+	*x = AgentEnrollResponse{}
+	mi := &file_services_agent_v1_agent_service_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentEnrollResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentEnrollResponse) ProtoMessage() {}
+
+func (x *AgentEnrollResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_services_agent_v1_agent_service_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentEnrollResponse.ProtoReflect.Descriptor instead.
+func (*AgentEnrollResponse) Descriptor() ([]byte, []int) {
+	return file_services_agent_v1_agent_service_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *AgentEnrollResponse) GetData() *v1.EnrollModelResponse {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+type AgentSyncRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Agent build version.
+	// @gotags: validate:"required"
+	AgentVersion string `protobuf:"bytes,26267234,opt,name=agent_version,json=agentVersion,proto3" json:"agent_version,omitempty" validate:"required"`
+	// Host name of the machine the agent runs on.
+	// @gotags: validate:"required"
+	Hostname string `protobuf:"bytes,299803597,opt,name=hostname,proto3" json:"hostname,omitempty" validate:"required"`
+	// Version of the policy the agent has cached; 0 when it has none.
+	// @gotags: validate:"required,int64"
+	PolicyVersion *int64 `protobuf:"varint,86305079,opt,name=policy_version,json=policyVersion,proto3,oneof" json:"policy_version,omitempty" validate:"required,int64"`
+	// Version of the credentials the agent holds; 0 when it has none.
+	// @gotags: validate:"required,int64"
+	CredentialsVersion *int64 `protobuf:"varint,332999320,opt,name=credentials_version,json=credentialsVersion,proto3,oneof" json:"credentials_version,omitempty" validate:"required,int64"`
+	// SHA-256 of the agent's local config, as reported.
+	// @gotags: validate:"required"
+	ConfigHash string `protobuf:"bytes,17149931,opt,name=config_hash,json=configHash,proto3" json:"config_hash,omitempty" validate:"required"`
+	// The agent's sources and hooks as JSON. Sent only when the hash changed or the controller asked for it.
+	// @gotags: validate:"omitempty"
+	ConfigJson *string `protobuf:"bytes,17226693,opt,name=config_json,json=configJson,proto3,oneof" json:"config_json,omitempty" validate:"omitempty"`
+	// Queued run reports, oldest first.
+	// @gotags: validate:"omitempty"
+	Runs []*AgentSyncRequest_SyncModelRun `protobuf:"bytes,3512136,rep,name=runs,proto3" json:"runs,omitempty" validate:"omitempty"`
+	// Results of commands received earlier.
+	// @gotags: validate:"omitempty"
+	CommandResults []*AgentSyncRequest_SyncModelCommandResult `protobuf:"bytes,27375873,rep,name=command_results,json=commandResults,proto3" json:"command_results,omitempty" validate:"omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
 func (x *AgentSyncRequest) Reset() {
 	*x = AgentSyncRequest{}
-	mi := &file_services_agent_v1_agent_service_proto_msgTypes[0]
+	mi := &file_services_agent_v1_agent_service_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -64,7 +186,7 @@ func (x *AgentSyncRequest) String() string {
 func (*AgentSyncRequest) ProtoMessage() {}
 
 func (x *AgentSyncRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_services_agent_v1_agent_service_proto_msgTypes[0]
+	mi := &file_services_agent_v1_agent_service_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -77,19 +199,19 @@ func (x *AgentSyncRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentSyncRequest.ProtoReflect.Descriptor instead.
 func (*AgentSyncRequest) Descriptor() ([]byte, []int) {
-	return file_services_agent_v1_agent_service_proto_rawDescGZIP(), []int{0}
-}
-
-func (x *AgentSyncRequest) GetApp() string {
-	if x != nil {
-		return x.App
-	}
-	return ""
+	return file_services_agent_v1_agent_service_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *AgentSyncRequest) GetAgentVersion() string {
 	if x != nil {
 		return x.AgentVersion
+	}
+	return ""
+}
+
+func (x *AgentSyncRequest) GetHostname() string {
+	if x != nil {
+		return x.Hostname
 	}
 	return ""
 }
@@ -101,9 +223,37 @@ func (x *AgentSyncRequest) GetPolicyVersion() int64 {
 	return 0
 }
 
+func (x *AgentSyncRequest) GetCredentialsVersion() int64 {
+	if x != nil && x.CredentialsVersion != nil {
+		return *x.CredentialsVersion
+	}
+	return 0
+}
+
+func (x *AgentSyncRequest) GetConfigHash() string {
+	if x != nil {
+		return x.ConfigHash
+	}
+	return ""
+}
+
+func (x *AgentSyncRequest) GetConfigJson() string {
+	if x != nil && x.ConfigJson != nil {
+		return *x.ConfigJson
+	}
+	return ""
+}
+
 func (x *AgentSyncRequest) GetRuns() []*AgentSyncRequest_SyncModelRun {
 	if x != nil {
 		return x.Runs
+	}
+	return nil
+}
+
+func (x *AgentSyncRequest) GetCommandResults() []*AgentSyncRequest_SyncModelCommandResult {
+	if x != nil {
+		return x.CommandResults
 	}
 	return nil
 }
@@ -117,7 +267,7 @@ type AgentSyncResponse struct {
 
 func (x *AgentSyncResponse) Reset() {
 	*x = AgentSyncResponse{}
-	mi := &file_services_agent_v1_agent_service_proto_msgTypes[1]
+	mi := &file_services_agent_v1_agent_service_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -129,7 +279,7 @@ func (x *AgentSyncResponse) String() string {
 func (*AgentSyncResponse) ProtoMessage() {}
 
 func (x *AgentSyncResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_services_agent_v1_agent_service_proto_msgTypes[1]
+	mi := &file_services_agent_v1_agent_service_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -142,7 +292,7 @@ func (x *AgentSyncResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentSyncResponse.ProtoReflect.Descriptor instead.
 func (*AgentSyncResponse) Descriptor() ([]byte, []int) {
-	return file_services_agent_v1_agent_service_proto_rawDescGZIP(), []int{1}
+	return file_services_agent_v1_agent_service_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *AgentSyncResponse) GetData() *v1.SyncModelResponse {
@@ -160,15 +310,48 @@ type AgentSyncRequest_SyncModelRun struct {
 	// New data restic added to the repo.
 	// @gotags: validate:"omitempty,int64"
 	BytesAdded *int64 `protobuf:"varint,204130348,opt,name=bytes_added,json=bytesAdded,proto3,oneof" json:"bytes_added,omitempty" validate:"omitempty,int64"`
+	// Bytes in the snapshot.
+	// @gotags: validate:"omitempty,int64"
+	TotalBytes *int64 `protobuf:"varint,408388688,opt,name=total_bytes,json=totalBytes,proto3,oneof" json:"total_bytes,omitempty" validate:"omitempty,int64"`
+	// How long the run took.
+	// @gotags: validate:"omitempty,int64"
+	DurationMs *int64 `protobuf:"varint,478065615,opt,name=duration_ms,json=durationMs,proto3,oneof" json:"duration_ms,omitempty" validate:"omitempty,int64"`
+	// Backup or restore.
+	// @gotags: validate:"required"
+	Kind v1.DbSchemaRunKind `protobuf:"varint,3292052,opt,name=kind,proto3,enum=models.v1.DbSchemaRunKind" json:"kind,omitempty" validate:"required"`
+	// What started the run.
+	// @gotags: validate:"required"
+	Trigger v1.DbSchemaRunTrigger `protobuf:"varint,523020873,opt,name=trigger,proto3,enum=models.v1.DbSchemaRunTrigger" json:"trigger,omitempty" validate:"required"`
+	// Command that started the run. Null for scheduled runs.
+	// @gotags: validate:"omitempty,uuid"
+	CommandId *string `protobuf:"bytes,247286416,opt,name=command_id,json=commandId,proto3,oneof" json:"command_id,omitempty" validate:"omitempty,uuid"`
 	// Outcome of the run.
 	// @gotags: validate:"required"
 	Status v1.DbSchemaRunStatus `protobuf:"varint,355610639,opt,name=status,proto3,enum=models.v1.DbSchemaRunStatus" json:"status,omitempty" validate:"required"`
-	// Restic snapshot the run created. Null when it failed.
+	// Lifecycle step that failed. Null when the run succeeded.
+	// @gotags: validate:"omitempty"
+	FailedStep *v1.DbSchemaRunFailedStep `protobuf:"varint,351160718,opt,name=failed_step,json=failedStep,proto3,enum=models.v1.DbSchemaRunFailedStep,oneof" json:"failed_step,omitempty" validate:"omitempty"`
+	// Restic snapshot the run created or restored.
 	// @gotags: validate:"omitempty"
 	SnapshotId *string `protobuf:"bytes,168585866,opt,name=snapshot_id,json=snapshotId,proto3,oneof" json:"snapshot_id,omitempty" validate:"omitempty"`
-	// Why the run failed. Null when it succeeded.
+	// Files restic saw for the first time.
+	// @gotags: validate:"omitempty"
+	FilesNew *int32 `protobuf:"varint,224690218,opt,name=files_new,json=filesNew,proto3,oneof" json:"files_new,omitempty" validate:"omitempty"`
+	// Files that changed since the parent snapshot.
+	// @gotags: validate:"omitempty"
+	FilesChanged *int32 `protobuf:"varint,186688278,opt,name=files_changed,json=filesChanged,proto3,oneof" json:"files_changed,omitempty" validate:"omitempty"`
+	// Files in the snapshot.
+	// @gotags: validate:"omitempty"
+	TotalFiles *int32 `protobuf:"varint,405178948,opt,name=total_files,json=totalFiles,proto3,oneof" json:"total_files,omitempty" validate:"omitempty"`
+	// Where a restore run wrote its files on the agent host.
+	// @gotags: validate:"omitempty"
+	RestorePath *string `protobuf:"bytes,38253369,opt,name=restore_path,json=restorePath,proto3,oneof" json:"restore_path,omitempty" validate:"omitempty"`
+	// Why the run failed, with the tail of hook output. Null when it succeeded.
 	// @gotags: validate:"omitempty"
 	Error *string `protobuf:"bytes,96784904,opt,name=error,proto3,oneof" json:"error,omitempty" validate:"omitempty"`
+	// Non-fatal problems, such as a failed post-backup hook after a good backup.
+	// @gotags: validate:"omitempty"
+	Warnings *string `protobuf:"bytes,498091095,opt,name=warnings,proto3,oneof" json:"warnings,omitempty" validate:"omitempty"`
 	// When the agent started the run.
 	// @gotags: validate:"required"
 	StartedAt *timestamppb.Timestamp `protobuf:"bytes,494349137,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty" validate:"required"`
@@ -181,7 +364,7 @@ type AgentSyncRequest_SyncModelRun struct {
 
 func (x *AgentSyncRequest_SyncModelRun) Reset() {
 	*x = AgentSyncRequest_SyncModelRun{}
-	mi := &file_services_agent_v1_agent_service_proto_msgTypes[2]
+	mi := &file_services_agent_v1_agent_service_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -193,7 +376,7 @@ func (x *AgentSyncRequest_SyncModelRun) String() string {
 func (*AgentSyncRequest_SyncModelRun) ProtoMessage() {}
 
 func (x *AgentSyncRequest_SyncModelRun) ProtoReflect() protoreflect.Message {
-	mi := &file_services_agent_v1_agent_service_proto_msgTypes[2]
+	mi := &file_services_agent_v1_agent_service_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -206,7 +389,7 @@ func (x *AgentSyncRequest_SyncModelRun) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentSyncRequest_SyncModelRun.ProtoReflect.Descriptor instead.
 func (*AgentSyncRequest_SyncModelRun) Descriptor() ([]byte, []int) {
-	return file_services_agent_v1_agent_service_proto_rawDescGZIP(), []int{0, 0}
+	return file_services_agent_v1_agent_service_proto_rawDescGZIP(), []int{2, 0}
 }
 
 func (x *AgentSyncRequest_SyncModelRun) GetId() string {
@@ -223,11 +406,53 @@ func (x *AgentSyncRequest_SyncModelRun) GetBytesAdded() int64 {
 	return 0
 }
 
+func (x *AgentSyncRequest_SyncModelRun) GetTotalBytes() int64 {
+	if x != nil && x.TotalBytes != nil {
+		return *x.TotalBytes
+	}
+	return 0
+}
+
+func (x *AgentSyncRequest_SyncModelRun) GetDurationMs() int64 {
+	if x != nil && x.DurationMs != nil {
+		return *x.DurationMs
+	}
+	return 0
+}
+
+func (x *AgentSyncRequest_SyncModelRun) GetKind() v1.DbSchemaRunKind {
+	if x != nil {
+		return x.Kind
+	}
+	return v1.DbSchemaRunKind(0)
+}
+
+func (x *AgentSyncRequest_SyncModelRun) GetTrigger() v1.DbSchemaRunTrigger {
+	if x != nil {
+		return x.Trigger
+	}
+	return v1.DbSchemaRunTrigger(0)
+}
+
+func (x *AgentSyncRequest_SyncModelRun) GetCommandId() string {
+	if x != nil && x.CommandId != nil {
+		return *x.CommandId
+	}
+	return ""
+}
+
 func (x *AgentSyncRequest_SyncModelRun) GetStatus() v1.DbSchemaRunStatus {
 	if x != nil {
 		return x.Status
 	}
 	return v1.DbSchemaRunStatus(0)
+}
+
+func (x *AgentSyncRequest_SyncModelRun) GetFailedStep() v1.DbSchemaRunFailedStep {
+	if x != nil && x.FailedStep != nil {
+		return *x.FailedStep
+	}
+	return v1.DbSchemaRunFailedStep(0)
 }
 
 func (x *AgentSyncRequest_SyncModelRun) GetSnapshotId() string {
@@ -237,9 +462,44 @@ func (x *AgentSyncRequest_SyncModelRun) GetSnapshotId() string {
 	return ""
 }
 
+func (x *AgentSyncRequest_SyncModelRun) GetFilesNew() int32 {
+	if x != nil && x.FilesNew != nil {
+		return *x.FilesNew
+	}
+	return 0
+}
+
+func (x *AgentSyncRequest_SyncModelRun) GetFilesChanged() int32 {
+	if x != nil && x.FilesChanged != nil {
+		return *x.FilesChanged
+	}
+	return 0
+}
+
+func (x *AgentSyncRequest_SyncModelRun) GetTotalFiles() int32 {
+	if x != nil && x.TotalFiles != nil {
+		return *x.TotalFiles
+	}
+	return 0
+}
+
+func (x *AgentSyncRequest_SyncModelRun) GetRestorePath() string {
+	if x != nil && x.RestorePath != nil {
+		return *x.RestorePath
+	}
+	return ""
+}
+
 func (x *AgentSyncRequest_SyncModelRun) GetError() string {
 	if x != nil && x.Error != nil {
 		return *x.Error
+	}
+	return ""
+}
+
+func (x *AgentSyncRequest_SyncModelRun) GetWarnings() string {
+	if x != nil && x.Warnings != nil {
+		return *x.Warnings
 	}
 	return ""
 }
@@ -258,35 +518,149 @@ func (x *AgentSyncRequest_SyncModelRun) GetFinishedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+type AgentSyncRequest_SyncModelCommandResult struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The ID of the command.
+	// @gotags: validate:"required"
+	Id string `protobuf:"bytes,3355,opt,name=id,proto3" json:"id,omitempty" validate:"required"`
+	// done or failed.
+	// @gotags: validate:"required"
+	Status v1.DbSchemaCommandStatus `protobuf:"varint,355610639,opt,name=status,proto3,enum=models.v1.DbSchemaCommandStatus" json:"status,omitempty" validate:"required"`
+	// Run ID, or why the agent refused.
+	// @gotags: validate:"omitempty"
+	Result        *string `protobuf:"bytes,397555684,opt,name=result,proto3,oneof" json:"result,omitempty" validate:"omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentSyncRequest_SyncModelCommandResult) Reset() {
+	*x = AgentSyncRequest_SyncModelCommandResult{}
+	mi := &file_services_agent_v1_agent_service_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentSyncRequest_SyncModelCommandResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentSyncRequest_SyncModelCommandResult) ProtoMessage() {}
+
+func (x *AgentSyncRequest_SyncModelCommandResult) ProtoReflect() protoreflect.Message {
+	mi := &file_services_agent_v1_agent_service_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentSyncRequest_SyncModelCommandResult.ProtoReflect.Descriptor instead.
+func (*AgentSyncRequest_SyncModelCommandResult) Descriptor() ([]byte, []int) {
+	return file_services_agent_v1_agent_service_proto_rawDescGZIP(), []int{2, 1}
+}
+
+func (x *AgentSyncRequest_SyncModelCommandResult) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *AgentSyncRequest_SyncModelCommandResult) GetStatus() v1.DbSchemaCommandStatus {
+	if x != nil {
+		return x.Status
+	}
+	return v1.DbSchemaCommandStatus(0)
+}
+
+func (x *AgentSyncRequest_SyncModelCommandResult) GetResult() string {
+	if x != nil && x.Result != nil {
+		return *x.Result
+	}
+	return ""
+}
+
 var File_services_agent_v1_agent_service_proto protoreflect.FileDescriptor
 
 const file_services_agent_v1_agent_service_proto_rawDesc = "" +
 	"\n" +
-	"%services/agent/v1/agent_service.proto\x12\x11services.agent.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$models/v1/db_schema_run_status.proto\x1a#models/v1/sync_model_response.proto\"\xcf\x04\n" +
-	"\x10AgentSyncRequest\x12\x12\n" +
-	"\x03app\x18\xa1\xf4\x05 \x01(\tR\x03app\x12&\n" +
-	"\ragent_version\x18\xe2\x9c\xc3\f \x01(\tR\fagentVersion\x12-\n" +
-	"\x0epolicy_version\x18\xb7ғ) \x01(\x03H\x00R\rpolicyVersion\x88\x01\x01\x12G\n" +
-	"\x04runs\x18Ȯ\xd6\x01 \x03(\v20.services.agent.v1.AgentSyncRequest.SyncModelRunR\x04runs\x1a\xf3\x02\n" +
+	"%services/agent/v1/agent_service.proto\x12\x11services.agent.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a(models/v1/db_schema_command_status.proto\x1a)models/v1/db_schema_run_failed_step.proto\x1a\"models/v1/db_schema_run_kind.proto\x1a$models/v1/db_schema_run_status.proto\x1a%models/v1/db_schema_run_trigger.proto\x1a%models/v1/enroll_model_response.proto\x1a#models/v1/sync_model_response.proto\"\x7f\n" +
+	"\x12AgentEnrollRequest\x12!\n" +
+	"\n" +
+	"public_key\x18\x8cǤ\x8c\x01 \x01(\tR\tpublicKey\x12\x1e\n" +
+	"\bhostname\x18\xcd\xc7\xfa\x8e\x01 \x01(\tR\bhostname\x12&\n" +
+	"\ragent_version\x18\xe2\x9c\xc3\f \x01(\tR\fagentVersion\"I\n" +
+	"\x13AgentEnrollResponse\x122\n" +
+	"\x04data\x18\x01 \x01(\v2\x1e.models.v1.EnrollModelResponseR\x04data\"\x98\r\n" +
+	"\x10AgentSyncRequest\x12&\n" +
+	"\ragent_version\x18\xe2\x9c\xc3\f \x01(\tR\fagentVersion\x12\x1e\n" +
+	"\bhostname\x18\xcd\xc7\xfa\x8e\x01 \x01(\tR\bhostname\x12-\n" +
+	"\x0epolicy_version\x18\xb7ғ) \x01(\x03H\x00R\rpolicyVersion\x88\x01\x01\x128\n" +
+	"\x13credentials_version\x18\x98\xd5\xe4\x9e\x01 \x01(\x03H\x01R\x12credentialsVersion\x88\x01\x01\x12\"\n" +
+	"\vconfig_hash\x18\xebߖ\b \x01(\tR\n" +
+	"configHash\x12'\n" +
+	"\vconfig_json\x18ŷ\x9b\b \x01(\tH\x02R\n" +
+	"configJson\x88\x01\x01\x12G\n" +
+	"\x04runs\x18Ȯ\xd6\x01 \x03(\v20.services.agent.v1.AgentSyncRequest.SyncModelRunR\x04runs\x12f\n" +
+	"\x0fcommand_results\x18\x81\xf2\x86\r \x03(\v2:.services.agent.v1.AgentSyncRequest.SyncModelCommandResultR\x0ecommandResults\x1a\x83\b\n" +
 	"\fSyncModelRun\x12\x0f\n" +
 	"\x02id\x18\x9b\x1a \x01(\tR\x02id\x12'\n" +
 	"\vbytes_added\x18\xac\x90\xaba \x01(\x03H\x00R\n" +
-	"bytesAdded\x88\x01\x01\x128\n" +
-	"\x06status\x18\x8f\xe0ȩ\x01 \x01(\x0e2\x1c.models.v1.DbSchemaRunStatusR\x06status\x12'\n" +
-	"\vsnapshot_id\x18\x8aձP \x01(\tH\x01R\n" +
-	"snapshotId\x88\x01\x01\x12\x1c\n" +
-	"\x05error\x18\x88\xa4\x93. \x01(\tH\x02R\x05error\x88\x01\x01\x12=\n" +
+	"bytesAdded\x88\x01\x01\x12(\n" +
+	"\vtotal_bytes\x18Ј\xde\xc2\x01 \x01(\x03H\x01R\n" +
+	"totalBytes\x88\x01\x01\x12(\n" +
+	"\vduration_ms\x18\xcf\xe7\xfa\xe3\x01 \x01(\x03H\x02R\n" +
+	"durationMs\x88\x01\x01\x121\n" +
+	"\x04kind\x18\x94\xf7\xc8\x01 \x01(\x0e2\x1a.models.v1.DbSchemaRunKindR\x04kind\x12;\n" +
+	"\atrigger\x18\xc9Բ\xf9\x01 \x01(\x0e2\x1d.models.v1.DbSchemaRunTriggerR\atrigger\x12%\n" +
+	"\n" +
+	"command_id\x18\x90\x95\xf5u \x01(\tH\x03R\tcommandId\x88\x01\x01\x128\n" +
+	"\x06status\x18\x8f\xe0ȩ\x01 \x01(\x0e2\x1c.models.v1.DbSchemaRunStatusR\x06status\x12J\n" +
+	"\vfailed_step\x18\x8e\x93\xb9\xa7\x01 \x01(\x0e2 .models.v1.DbSchemaRunFailedStepH\x04R\n" +
+	"failedStep\x88\x01\x01\x12'\n" +
+	"\vsnapshot_id\x18\x8aձP \x01(\tH\x05R\n" +
+	"snapshotId\x88\x01\x01\x12#\n" +
+	"\tfiles_new\x18\xaa\x80\x92k \x01(\x05H\x06R\bfilesNew\x88\x01\x01\x12+\n" +
+	"\rfiles_changed\x18\x96ƂY \x01(\x05H\aR\ffilesChanged\x88\x01\x01\x12(\n" +
+	"\vtotal_files\x18Ĕ\x9a\xc1\x01 \x01(\x05H\bR\n" +
+	"totalFiles\x88\x01\x01\x12)\n" +
+	"\frestore_path\x18\xb9\xe6\x9e\x12 \x01(\tH\tR\vrestorePath\x88\x01\x01\x12\x1c\n" +
+	"\x05error\x18\x88\xa4\x93. \x01(\tH\n" +
+	"R\x05error\x88\x01\x01\x12#\n" +
+	"\bwarnings\x18\u05c8\xc1\xed\x01 \x01(\tH\vR\bwarnings\x88\x01\x01\x12=\n" +
 	"\n" +
 	"started_at\x18\xd1\xd6\xdc\xeb\x01 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12?\n" +
 	"\vfinished_at\x18\xa2\x86\x92\x85\x01 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"finishedAtB\x0e\n" +
 	"\f_bytes_addedB\x0e\n" +
-	"\f_snapshot_idB\b\n" +
-	"\x06_errorB\x11\n" +
-	"\x0f_policy_version\"E\n" +
+	"\f_total_bytesB\x0e\n" +
+	"\f_duration_msB\r\n" +
+	"\v_command_idB\x0e\n" +
+	"\f_failed_stepB\x0e\n" +
+	"\f_snapshot_idB\f\n" +
+	"\n" +
+	"_files_newB\x10\n" +
+	"\x0e_files_changedB\x0e\n" +
+	"\f_total_filesB\x0f\n" +
+	"\r_restore_pathB\b\n" +
+	"\x06_errorB\v\n" +
+	"\t_warnings\x1a\x93\x01\n" +
+	"\x16SyncModelCommandResult\x12\x0f\n" +
+	"\x02id\x18\x9b\x1a \x01(\tR\x02id\x12<\n" +
+	"\x06status\x18\x8f\xe0ȩ\x01 \x01(\x0e2 .models.v1.DbSchemaCommandStatusR\x06status\x12\x1f\n" +
+	"\x06result\x18\xe4\xefȽ\x01 \x01(\tH\x00R\x06result\x88\x01\x01B\t\n" +
+	"\a_resultB\x11\n" +
+	"\x0f_policy_versionB\x16\n" +
+	"\x14_credentials_versionB\x0e\n" +
+	"\f_config_json\"E\n" +
 	"\x11AgentSyncResponse\x120\n" +
-	"\x04data\x18\x01 \x01(\v2\x1c.models.v1.SyncModelResponseR\x04data2f\n" +
-	"\fAgentService\x12V\n" +
+	"\x04data\x18\x01 \x01(\v2\x1c.models.v1.SyncModelResponseR\x04data2\xc4\x01\n" +
+	"\fAgentService\x12\\\n" +
+	"\vAgentEnroll\x12%.services.agent.v1.AgentEnrollRequest\x1a&.services.agent.v1.AgentEnrollResponse\x12V\n" +
 	"\tAgentSync\x12#.services.agent.v1.AgentSyncRequest\x1a$.services.agent.v1.AgentSyncResponseB!Z\x1fproto/services/agent/v1;agentv1b\x06proto3"
 
 var (
@@ -301,28 +675,44 @@ func file_services_agent_v1_agent_service_proto_rawDescGZIP() []byte {
 	return file_services_agent_v1_agent_service_proto_rawDescData
 }
 
-var file_services_agent_v1_agent_service_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_services_agent_v1_agent_service_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_services_agent_v1_agent_service_proto_goTypes = []any{
-	(*AgentSyncRequest)(nil),              // 0: services.agent.v1.AgentSyncRequest
-	(*AgentSyncResponse)(nil),             // 1: services.agent.v1.AgentSyncResponse
-	(*AgentSyncRequest_SyncModelRun)(nil), // 2: services.agent.v1.AgentSyncRequest.SyncModelRun
-	(*v1.SyncModelResponse)(nil),          // 3: models.v1.SyncModelResponse
-	(v1.DbSchemaRunStatus)(0),             // 4: models.v1.DbSchemaRunStatus
-	(*timestamppb.Timestamp)(nil),         // 5: google.protobuf.Timestamp
+	(*AgentEnrollRequest)(nil),                      // 0: services.agent.v1.AgentEnrollRequest
+	(*AgentEnrollResponse)(nil),                     // 1: services.agent.v1.AgentEnrollResponse
+	(*AgentSyncRequest)(nil),                        // 2: services.agent.v1.AgentSyncRequest
+	(*AgentSyncResponse)(nil),                       // 3: services.agent.v1.AgentSyncResponse
+	(*AgentSyncRequest_SyncModelRun)(nil),           // 4: services.agent.v1.AgentSyncRequest.SyncModelRun
+	(*AgentSyncRequest_SyncModelCommandResult)(nil), // 5: services.agent.v1.AgentSyncRequest.SyncModelCommandResult
+	(*v1.EnrollModelResponse)(nil),                  // 6: models.v1.EnrollModelResponse
+	(*v1.SyncModelResponse)(nil),                    // 7: models.v1.SyncModelResponse
+	(v1.DbSchemaRunKind)(0),                         // 8: models.v1.DbSchemaRunKind
+	(v1.DbSchemaRunTrigger)(0),                      // 9: models.v1.DbSchemaRunTrigger
+	(v1.DbSchemaRunStatus)(0),                       // 10: models.v1.DbSchemaRunStatus
+	(v1.DbSchemaRunFailedStep)(0),                   // 11: models.v1.DbSchemaRunFailedStep
+	(*timestamppb.Timestamp)(nil),                   // 12: google.protobuf.Timestamp
+	(v1.DbSchemaCommandStatus)(0),                   // 13: models.v1.DbSchemaCommandStatus
 }
 var file_services_agent_v1_agent_service_proto_depIdxs = []int32{
-	2, // 0: services.agent.v1.AgentSyncRequest.runs:type_name -> services.agent.v1.AgentSyncRequest.SyncModelRun
-	3, // 1: services.agent.v1.AgentSyncResponse.data:type_name -> models.v1.SyncModelResponse
-	4, // 2: services.agent.v1.AgentSyncRequest.SyncModelRun.status:type_name -> models.v1.DbSchemaRunStatus
-	5, // 3: services.agent.v1.AgentSyncRequest.SyncModelRun.started_at:type_name -> google.protobuf.Timestamp
-	5, // 4: services.agent.v1.AgentSyncRequest.SyncModelRun.finished_at:type_name -> google.protobuf.Timestamp
-	0, // 5: services.agent.v1.AgentService.AgentSync:input_type -> services.agent.v1.AgentSyncRequest
-	1, // 6: services.agent.v1.AgentService.AgentSync:output_type -> services.agent.v1.AgentSyncResponse
-	6, // [6:7] is the sub-list for method output_type
-	5, // [5:6] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	6,  // 0: services.agent.v1.AgentEnrollResponse.data:type_name -> models.v1.EnrollModelResponse
+	4,  // 1: services.agent.v1.AgentSyncRequest.runs:type_name -> services.agent.v1.AgentSyncRequest.SyncModelRun
+	5,  // 2: services.agent.v1.AgentSyncRequest.command_results:type_name -> services.agent.v1.AgentSyncRequest.SyncModelCommandResult
+	7,  // 3: services.agent.v1.AgentSyncResponse.data:type_name -> models.v1.SyncModelResponse
+	8,  // 4: services.agent.v1.AgentSyncRequest.SyncModelRun.kind:type_name -> models.v1.DbSchemaRunKind
+	9,  // 5: services.agent.v1.AgentSyncRequest.SyncModelRun.trigger:type_name -> models.v1.DbSchemaRunTrigger
+	10, // 6: services.agent.v1.AgentSyncRequest.SyncModelRun.status:type_name -> models.v1.DbSchemaRunStatus
+	11, // 7: services.agent.v1.AgentSyncRequest.SyncModelRun.failed_step:type_name -> models.v1.DbSchemaRunFailedStep
+	12, // 8: services.agent.v1.AgentSyncRequest.SyncModelRun.started_at:type_name -> google.protobuf.Timestamp
+	12, // 9: services.agent.v1.AgentSyncRequest.SyncModelRun.finished_at:type_name -> google.protobuf.Timestamp
+	13, // 10: services.agent.v1.AgentSyncRequest.SyncModelCommandResult.status:type_name -> models.v1.DbSchemaCommandStatus
+	0,  // 11: services.agent.v1.AgentService.AgentEnroll:input_type -> services.agent.v1.AgentEnrollRequest
+	2,  // 12: services.agent.v1.AgentService.AgentSync:input_type -> services.agent.v1.AgentSyncRequest
+	1,  // 13: services.agent.v1.AgentService.AgentEnroll:output_type -> services.agent.v1.AgentEnrollResponse
+	3,  // 14: services.agent.v1.AgentService.AgentSync:output_type -> services.agent.v1.AgentSyncResponse
+	13, // [13:15] is the sub-list for method output_type
+	11, // [11:13] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_services_agent_v1_agent_service_proto_init() }
@@ -330,15 +720,16 @@ func file_services_agent_v1_agent_service_proto_init() {
 	if File_services_agent_v1_agent_service_proto != nil {
 		return
 	}
-	file_services_agent_v1_agent_service_proto_msgTypes[0].OneofWrappers = []any{}
 	file_services_agent_v1_agent_service_proto_msgTypes[2].OneofWrappers = []any{}
+	file_services_agent_v1_agent_service_proto_msgTypes[4].OneofWrappers = []any{}
+	file_services_agent_v1_agent_service_proto_msgTypes[5].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_services_agent_v1_agent_service_proto_rawDesc), len(file_services_agent_v1_agent_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

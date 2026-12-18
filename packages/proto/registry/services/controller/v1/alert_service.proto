@@ -1,7 +1,7 @@
 /*
   Controller Service
 
-  Web UI and backupctl API: apps, policies, run history and alerts.
+  Web UI and backupctl API: agents, policies, runs, snapshots, alerts and system status.
 
   The version of the OpenAPI document: 1.0.0
 
@@ -18,12 +18,29 @@ import "models/v1/alert_model_base.proto";
 service AlertService {
   rpc AlertList (AlertListRequest) returns (AlertListResponse);
 
+  rpc AlertResolve (AlertResolveRequest) returns (AlertResolveResponse);
+
 }
 
 message AlertListRequest {
+  // Only open alerts when true; open and resolved when false.
+  bool open_only = 472453251;
+
+  // Only alerts about this agent. All agents when absent.
+  // @gotags: validate:"omitempty"
+  optional string agent_id = 395416727;
 }
 
 message AlertListResponse {
   repeated models.v1.AlertModelBase data = 1;
+}
+
+message AlertResolveRequest {
+  // The ID of the alert.
+  // @gotags: validate:"required"
+  string alert_id = 4791009;
+}
+
+message AlertResolveResponse {
 }
 

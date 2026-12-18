@@ -9,61 +9,115 @@ import (
 	"context"
 )
 
-const insertRunIgnoringDuplicate = `-- name: InsertRunIgnoringDuplicate :exec
-INSERT INTO runs(id, app_id, status, snapshot_id, bytes_added, error, started_at, finished_at)
-    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+const getRun = `-- name: GetRun :one
+SELECT id, agent_id, kind, "trigger", command_id, status, failed_step, snapshot_id, bytes_added, files_new, files_changed, total_files, total_bytes, duration_ms, restore_path, error, warnings, started_at, finished_at, received_at
+FROM runs
+WHERE id = ?1
+`
+
+func (q *Queries) GetRun(ctx context.Context, id string) (Run, error) {
+	row := q.db.QueryRowContext(ctx, getRun, id)
+	var i Run
+	err := row.Scan(
+		&i.ID,
+		&i.AgentID,
+		&i.Kind,
+		&i.Trigger,
+		&i.CommandID,
+		&i.Status,
+		&i.FailedStep,
+		&i.SnapshotID,
+		&i.BytesAdded,
+		&i.FilesNew,
+		&i.FilesChanged,
+		&i.TotalFiles,
+		&i.TotalBytes,
+		&i.DurationMs,
+		&i.RestorePath,
+		&i.Error,
+		&i.Warnings,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.ReceivedAt,
+	)
+	return i, err
+}
+
+const insertRunIgnoringDuplicate = `-- name: InsertRunIgnoringDuplicate :execrows
+INSERT INTO runs(id, agent_id, kind, trigger, command_id, status, failed_step, snapshot_id, bytes_added, files_new, files_changed, total_files, total_bytes, duration_ms, restore_path, error, warnings, started_at, finished_at, received_at)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)
 ON CONFLICT (id)
     DO NOTHING
 `
 
 type InsertRunIgnoringDuplicateParams struct {
-	ID         string  `json:"id"`
-	AppID      string  `json:"app_id"`
-	Status     string  `json:"status"`
-	SnapshotID *string `json:"snapshot_id"`
-	BytesAdded *int64  `json:"bytes_added"`
-	Error      *string `json:"error"`
-	StartedAt  int64   `json:"started_at"`
-	FinishedAt int64   `json:"finished_at"`
+	ID           string  `json:"id"`
+	AgentID      string  `json:"agent_id"`
+	Kind         string  `json:"kind"`
+	Trigger      string  `json:"trigger"`
+	CommandID    *string `json:"command_id"`
+	Status       string  `json:"status"`
+	FailedStep   *string `json:"failed_step"`
+	SnapshotID   *string `json:"snapshot_id"`
+	BytesAdded   *int64  `json:"bytes_added"`
+	FilesNew     *int64  `json:"files_new"`
+	FilesChanged *int64  `json:"files_changed"`
+	TotalFiles   *int64  `json:"total_files"`
+	TotalBytes   *int64  `json:"total_bytes"`
+	DurationMs   *int64  `json:"duration_ms"`
+	RestorePath  *string `json:"restore_path"`
+	Error        *string `json:"error"`
+	Warnings     *string `json:"warnings"`
+	StartedAt    int64   `json:"started_at"`
+	FinishedAt   int64   `json:"finished_at"`
+	ReceivedAt   int64   `json:"received_at"`
 }
 
-func (q *Queries) InsertRunIgnoringDuplicate(ctx context.Context, arg InsertRunIgnoringDuplicateParams) error {
-	_, err := q.db.ExecContext(ctx, insertRunIgnoringDuplicate,
+func (q *Queries) InsertRunIgnoringDuplicate(ctx context.Context, arg InsertRunIgnoringDuplicateParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, insertRunIgnoringDuplicate,
 		arg.ID,
-		arg.AppID,
+		arg.AgentID,
+		arg.Kind,
+		arg.Trigger,
+		arg.CommandID,
 		arg.Status,
+		arg.FailedStep,
 		arg.SnapshotID,
 		arg.BytesAdded,
+		arg.FilesNew,
+		arg.FilesChanged,
+		arg.TotalFiles,
+		arg.TotalBytes,
+		arg.DurationMs,
+		arg.RestorePath,
 		arg.Error,
+		arg.Warnings,
 		arg.StartedAt,
 		arg.FinishedAt,
+		arg.ReceivedAt,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
-const listRunsByApp = `-- name: ListRunsByApp :many
-SELECT id,
-    app_id,
-    status,
-    snapshot_id,
-    bytes_added,
-    error,
-    started_at,
-    finished_at,
-    received_at
-FROM runs
-WHERE app_id = ?1
-ORDER BY finished_at DESC
-LIMIT ?2
+const listLastBackups = `-- name: ListLastBackups :many
+SELECT r.id, r.agent_id, r.kind, r."trigger", r.command_id, r.status, r.failed_step, r.snapshot_id, r.bytes_added, r.files_new, r.files_changed, r.total_files, r.total_bytes, r.duration_ms, r.restore_path, r.error, r.warnings, r.started_at, r.finished_at, r.received_at
+FROM runs r
+WHERE r.kind = 'backup'
+    AND r.id =(
+        SELECT r2.id
+        FROM runs r2
+        WHERE r2.agent_id = r.agent_id
+            AND r2.kind = 'backup'
+        ORDER BY r2.finished_at DESC,
+            r2.id DESC
+        LIMIT 1)
 `
 
-type ListRunsByAppParams struct {
-	AppID string `json:"app_id"`
-	Limit int64  `json:"limit"`
-}
-
-func (q *Queries) ListRunsByApp(ctx context.Context, arg ListRunsByAppParams) ([]Run, error) {
-	rows, err := q.db.QueryContext(ctx, listRunsByApp, arg.AppID, arg.Limit)
+func (q *Queries) ListLastBackups(ctx context.Context) ([]Run, error) {
+	rows, err := q.db.QueryContext(ctx, listLastBackups)
 	if err != nil {
 		return nil, err
 	}
@@ -73,11 +127,181 @@ func (q *Queries) ListRunsByApp(ctx context.Context, arg ListRunsByAppParams) ([
 		var i Run
 		if err := rows.Scan(
 			&i.ID,
-			&i.AppID,
+			&i.AgentID,
+			&i.Kind,
+			&i.Trigger,
+			&i.CommandID,
 			&i.Status,
+			&i.FailedStep,
 			&i.SnapshotID,
 			&i.BytesAdded,
+			&i.FilesNew,
+			&i.FilesChanged,
+			&i.TotalFiles,
+			&i.TotalBytes,
+			&i.DurationMs,
+			&i.RestorePath,
 			&i.Error,
+			&i.Warnings,
+			&i.StartedAt,
+			&i.FinishedAt,
+			&i.ReceivedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLastOkBackupTimes = `-- name: ListLastOkBackupTimes :many
+SELECT agent_id,
+    CAST(MAX(finished_at) AS INTEGER) AS finished_at
+FROM runs
+WHERE kind = 'backup'
+    AND status = 'ok'
+GROUP BY agent_id
+`
+
+type ListLastOkBackupTimesRow struct {
+	AgentID    string `json:"agent_id"`
+	FinishedAt int64  `json:"finished_at"`
+}
+
+func (q *Queries) ListLastOkBackupTimes(ctx context.Context) ([]ListLastOkBackupTimesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLastOkBackupTimes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListLastOkBackupTimesRow
+	for rows.Next() {
+		var i ListLastOkBackupTimesRow
+		if err := rows.Scan(&i.AgentID, &i.FinishedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOkBackupsBefore = `-- name: ListOkBackupsBefore :many
+SELECT id, agent_id, kind, "trigger", command_id, status, failed_step, snapshot_id, bytes_added, files_new, files_changed, total_files, total_bytes, duration_ms, restore_path, error, warnings, started_at, finished_at, received_at
+FROM runs
+WHERE agent_id = ?1
+    AND kind = 'backup'
+    AND status = 'ok'
+    AND finished_at < ?2
+ORDER BY finished_at DESC
+LIMIT ?3
+`
+
+type ListOkBackupsBeforeParams struct {
+	AgentID  string `json:"agent_id"`
+	Before   int64  `json:"before"`
+	RowLimit int64  `json:"row_limit"`
+}
+
+func (q *Queries) ListOkBackupsBefore(ctx context.Context, arg ListOkBackupsBeforeParams) ([]Run, error) {
+	rows, err := q.db.QueryContext(ctx, listOkBackupsBefore, arg.AgentID, arg.Before, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Run
+	for rows.Next() {
+		var i Run
+		if err := rows.Scan(
+			&i.ID,
+			&i.AgentID,
+			&i.Kind,
+			&i.Trigger,
+			&i.CommandID,
+			&i.Status,
+			&i.FailedStep,
+			&i.SnapshotID,
+			&i.BytesAdded,
+			&i.FilesNew,
+			&i.FilesChanged,
+			&i.TotalFiles,
+			&i.TotalBytes,
+			&i.DurationMs,
+			&i.RestorePath,
+			&i.Error,
+			&i.Warnings,
+			&i.StartedAt,
+			&i.FinishedAt,
+			&i.ReceivedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRunsByAgent = `-- name: ListRunsByAgent :many
+SELECT id, agent_id, kind, "trigger", command_id, status, failed_step, snapshot_id, bytes_added, files_new, files_changed, total_files, total_bytes, duration_ms, restore_path, error, warnings, started_at, finished_at, received_at
+FROM runs
+WHERE agent_id = ?1
+    AND (CAST(?2 AS text) IS NULL
+        OR kind = ?2)
+ORDER BY finished_at DESC,
+    id DESC
+LIMIT ?3
+`
+
+type ListRunsByAgentParams struct {
+	AgentID  string  `json:"agent_id"`
+	Kind     *string `json:"kind"`
+	RowLimit int64   `json:"row_limit"`
+}
+
+func (q *Queries) ListRunsByAgent(ctx context.Context, arg ListRunsByAgentParams) ([]Run, error) {
+	rows, err := q.db.QueryContext(ctx, listRunsByAgent, arg.AgentID, arg.Kind, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Run
+	for rows.Next() {
+		var i Run
+		if err := rows.Scan(
+			&i.ID,
+			&i.AgentID,
+			&i.Kind,
+			&i.Trigger,
+			&i.CommandID,
+			&i.Status,
+			&i.FailedStep,
+			&i.SnapshotID,
+			&i.BytesAdded,
+			&i.FilesNew,
+			&i.FilesChanged,
+			&i.TotalFiles,
+			&i.TotalBytes,
+			&i.DurationMs,
+			&i.RestorePath,
+			&i.Error,
+			&i.Warnings,
 			&i.StartedAt,
 			&i.FinishedAt,
 			&i.ReceivedAt,

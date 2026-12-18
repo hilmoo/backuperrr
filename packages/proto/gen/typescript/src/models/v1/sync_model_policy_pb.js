@@ -1,7 +1,7 @@
 //
 //Agent Service
 //
-//Called by each app's backup agent. Authenticated with the agent's own bearer token.
+//Called by each backup agent. Authenticated with the agent's own bearer token.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -17,7 +17,7 @@ import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
  * Describes the file models/v1/sync_model_policy.proto.
  */
 export const file_models_v1_sync_model_policy = /*@__PURE__*/
-  fileDesc("CiFtb2RlbHMvdjEvc3luY19tb2RlbF9wb2xpY3kucHJvdG8SCW1vZGVscy52MSKBAQoPU3luY01vZGVsUG9saWN5EhgKB3ZlcnNpb24Y2LnUpwEgASgFSACIAQESEwoIc2NoZWR1bGUY6trlTCABKAkSHwoPbWF4X2FnZV9zZWNvbmRzGJ7uh1ggASgFSAGIAQFCCgoIX3ZlcnNpb25CEgoQX21heF9hZ2Vfc2Vjb25kc0IaWhhwcm90by9tb2RlbHMvdjE7bW9kZWxzdjFiBnByb3RvMw");
+  fileDesc("CiFtb2RlbHMvdjEvc3luY19tb2RlbF9wb2xpY3kucHJvdG8SCW1vZGVscy52MSKWAQoPU3luY01vZGVsUG9saWN5EhgKB3ZlcnNpb24Y2LnUpwEgASgFSACIAQESEwoIc2NoZWR1bGUY6trlTCABKAkSHwoPbWF4X2FnZV9zZWNvbmRzGJ7uh1ggASgFSAGIAQESEwoHZW5hYmxlZBjB6cH/ASABKAhCCgoIX3ZlcnNpb25CEgoQX21heF9hZ2Vfc2Vjb25kc0IaWhhwcm90by9tb2RlbHMvdjE7bW9kZWxzdjFiBnByb3RvMw");
 
 /**
  * Describes the message models.v1.SyncModelPolicy.

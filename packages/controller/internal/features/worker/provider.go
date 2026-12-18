@@ -2,6 +2,7 @@ package worker
 
 import (
 	"database/sql"
+	"log/slog"
 
 	"proto/services/worker/v1/workerv1connect"
 
@@ -11,6 +12,7 @@ import (
 type Deps struct {
 	DB       *sql.DB
 	Validate *validx.Validator
+	Logger   *slog.Logger
 }
 
 type Bundle struct {
@@ -18,5 +20,5 @@ type Bundle struct {
 }
 
 func Provide(d Deps) Bundle {
-	return Bundle{Handler: NewHandler(NewService(NewSQLiteRepository(d.DB)), d.Validate)}
+	return Bundle{Handler: NewHandler(NewService(NewSQLiteRepository(d.DB), d.Logger), d.Validate)}
 }

@@ -1,7 +1,7 @@
 //
 //Agent Service
 //
-//Called by each app's backup agent. Authenticated with the agent's own bearer token.
+//Called by each backup agent. Authenticated with the agent's own bearer token.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -33,11 +33,20 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// AgentServiceAgentEnrollProcedure is the procedure name of the AgentService's AgentEnroll RPC.
+	AgentServiceAgentEnrollProcedure = "/services.agent.v1.AgentService/AgentEnroll"
 	// AgentServiceAgentSyncProcedure is the procedure name of the AgentService's AgentSync RPC.
 	AgentServiceAgentSyncProcedure = "/services.agent.v1.AgentService/AgentSync"
 )
 
 var (
+	agentServiceAgentEnrollSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_services_agent_v1_agent_service_proto.Services().ByName("AgentService").Methods().ByName("AgentEnroll"),
+			Procedure:  AgentServiceAgentEnrollProcedure,
+		}
+	})
 	agentServiceAgentSyncSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -49,6 +58,7 @@ var (
 
 // AgentServiceClient is a client for the services.agent.v1.AgentService service.
 type AgentServiceClient interface {
+	AgentEnroll(context.Context, *v1.AgentEnrollRequest) (*v1.AgentEnrollResponse, error)
 	AgentSync(context.Context, *v1.AgentSyncRequest) (*v1.AgentSyncResponse, error)
 }
 
@@ -60,6 +70,7 @@ func NewAgentServiceClient(client *connect.Client) AgentServiceClient {
 
 // AgentServiceHandler is an implementation of the services.agent.v1.AgentService service.
 type AgentServiceHandler interface {
+	AgentEnroll(context.Context, *v1.AgentEnrollRequest) (*v1.AgentEnrollResponse, error)
 	AgentSync(context.Context, *v1.AgentSyncRequest) (*v1.AgentSyncResponse, error)
 }
 
@@ -68,6 +79,7 @@ type AgentServiceHandler interface {
 func RegisterAgentServiceHandler(server *connect.Server, svc AgentServiceHandler) {
 	adapter := agentServiceHandler{svc: svc}
 	server.Register(
+		connect.Method{Spec: agentServiceAgentEnrollSpec(), Handler: adapter.agentEnroll},
 		connect.Method{Spec: agentServiceAgentSyncSpec(), Handler: adapter.agentSync},
 	)
 }
@@ -75,12 +87,24 @@ func RegisterAgentServiceHandler(server *connect.Server, svc AgentServiceHandler
 // UnimplementedAgentServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedAgentServiceHandler struct{}
 
+func (UnimplementedAgentServiceHandler) AgentEnroll(context.Context, *v1.AgentEnrollRequest) (*v1.AgentEnrollResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "services.agent.v1.AgentService.AgentEnroll is not implemented")
+}
+
 func (UnimplementedAgentServiceHandler) AgentSync(context.Context, *v1.AgentSyncRequest) (*v1.AgentSyncResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "services.agent.v1.AgentService.AgentSync is not implemented")
 }
 
 type agentServiceClient struct {
 	client *connect.Client
+}
+
+func (c *agentServiceClient) AgentEnroll(ctx context.Context, req *v1.AgentEnrollRequest) (*v1.AgentEnrollResponse, error) {
+	var res v1.AgentEnrollResponse
+	if err := c.client.CallUnary(ctx, agentServiceAgentEnrollSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
 }
 
 func (c *agentServiceClient) AgentSync(ctx context.Context, req *v1.AgentSyncRequest) (*v1.AgentSyncResponse, error) {
@@ -92,6 +116,18 @@ func (c *agentServiceClient) AgentSync(ctx context.Context, req *v1.AgentSyncReq
 }
 
 type agentServiceHandler struct{ svc AgentServiceHandler }
+
+func (h agentServiceHandler) agentEnroll(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AgentEnrollRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AgentEnroll(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
 
 func (h agentServiceHandler) agentSync(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.AgentSyncRequest

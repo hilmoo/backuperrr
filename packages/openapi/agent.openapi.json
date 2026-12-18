@@ -3,7 +3,7 @@
   "info": {
     "title": "Agent Service",
     "version": "1.0.0",
-    "description": "Called by each app's backup agent. Authenticated with the agent's own bearer token."
+    "description": "Called by each backup agent. Authenticated with the agent's own bearer token."
   },
   "servers": [
     {
@@ -13,10 +13,82 @@
     }
   ],
   "paths": {
+    "/services.agent.v1.AgentService/AgentEnroll": {
+      "post": {
+        "operationId": "agentEnroll",
+        "description": "Send the agent's public key so the worker can provision its repo. Safe to repeat.",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnrollModelRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The request has succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollModelResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The server could not understand the request due to invalid syntax.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommonErrorError400"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access is unauthorized.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommonErrorError401"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The server cannot find the requested resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommonErrorError404"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommonErrorError500"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Agent"
+        ]
+      }
+    },
     "/services.agent.v1.AgentService/AgentSync": {
       "post": {
         "operationId": "agentSync",
-        "description": "Report finished runs and fetch policy changes and pending commands.",
+        "description": "Report finished runs and command results; fetch policy, credentials and pending commands.",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -55,6 +127,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CommonErrorError401"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The server cannot find the requested resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommonErrorError404"
                 }
               }
             }
@@ -176,12 +258,62 @@
           }
         ]
       },
+      "DbSchemaAgentStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "enrolled",
+          "ready",
+          "disabled"
+        ],
+        "x-protoforge-extra-tags": {
+          "validate": "omitempty"
+        }
+      },
+      "DbSchemaCommandStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "delivered",
+          "done",
+          "failed"
+        ],
+        "x-protoforge-extra-tags": {
+          "validate": "omitempty"
+        }
+      },
       "DbSchemaCommandType": {
         "type": "string",
         "enum": [
           "run_now",
           "cancel",
-          "send_inventory"
+          "restore"
+        ],
+        "x-protoforge-extra-tags": {
+          "validate": "omitempty"
+        }
+      },
+      "DbSchemaRunFailedStep": {
+        "type": "string",
+        "enum": [
+          "validate",
+          "pre_backup",
+          "prepare",
+          "verify",
+          "backup",
+          "restore",
+          "verify_restore",
+          "in_place"
+        ],
+        "x-protoforge-extra-tags": {
+          "validate": "omitempty"
+        }
+      },
+      "DbSchemaRunKind": {
+        "type": "string",
+        "enum": [
+          "backup",
+          "restore"
         ],
         "x-protoforge-extra-tags": {
           "validate": "omitempty"
@@ -196,6 +328,90 @@
         "x-protoforge-extra-tags": {
           "validate": "omitempty"
         }
+      },
+      "DbSchemaRunTrigger": {
+        "type": "string",
+        "enum": [
+          "schedule",
+          "manual",
+          "retry"
+        ],
+        "x-protoforge-extra-tags": {
+          "validate": "omitempty"
+        }
+      },
+      "EnrollModelRequest": {
+        "description": "An agent's first contact: its public key, so the worker can seal credentials to it.",
+        "type": "object",
+        "properties": {
+          "publicKey": {
+            "description": "age X25519 recipient of the agent's identity.",
+            "type": "string",
+            "example": "age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p",
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          },
+          "hostname": {
+            "description": "Host name of the machine the agent runs on.",
+            "type": "string",
+            "example": "app-host-1",
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          },
+          "agentVersion": {
+            "description": "Agent build version.",
+            "type": "string",
+            "example": "0.1.0",
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          }
+        },
+        "required": [
+          "publicKey",
+          "hostname",
+          "agentVersion"
+        ]
+      },
+      "EnrollModelResponse": {
+        "description": "The enrollment state after the call.",
+        "type": "object",
+        "properties": {
+          "agentName": {
+            "description": "The agent's name, as created in the UI.",
+            "type": "string",
+            "example": "vaultwarden",
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          },
+          "keyFingerprint": {
+            "description": "Short hash of the accepted public key; it must match what the agent printed.",
+            "type": "string",
+            "example": "ab12cd34ef56",
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          },
+          "status": {
+            "description": "The agent's status.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DbSchemaAgentStatus"
+              }
+            ],
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          }
+        },
+        "required": [
+          "agentName",
+          "keyFingerprint",
+          "status"
+        ]
       },
       "SyncModelCommand": {
         "description": "A command from the fixed list the agent understands.",
@@ -219,11 +435,83 @@
             "x-protoforge-extra-tags": {
               "validate": "required"
             }
+          },
+          "snapshotId": {
+            "description": "Snapshot to restore. Set only for restore.",
+            "type": "string",
+            "example": "0330d98e",
+            "x-protoforge-extra-tags": {
+              "validate": "omitempty"
+            }
           }
         },
         "required": [
           "id",
           "type"
+        ]
+      },
+      "SyncModelCommandResult": {
+        "description": "What the agent did with a command it received.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "The ID of the command.",
+            "type": "string",
+            "example": "01937b4e-6f1a-7c3e-9d2b-4a5f6e7d8c9b",
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          },
+          "status": {
+            "description": "done or failed.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DbSchemaCommandStatus"
+              }
+            ],
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          },
+          "result": {
+            "description": "Run ID, or why the agent refused.",
+            "type": "string",
+            "example": "busy",
+            "x-protoforge-extra-tags": {
+              "validate": "omitempty"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ]
+      },
+      "SyncModelCredentials": {
+        "description": "Repo credentials sealed by the worker to the agent's public key.",
+        "type": "object",
+        "properties": {
+          "version": {
+            "description": "Credentials version; the agent reports it back once it has stored them.",
+            "type": "integer",
+            "format": "int64",
+            "example": 1,
+            "x-protoforge-extra-tags": {
+              "validate": "required,int64"
+            },
+            "x-protoforge-presence": true
+          },
+          "sealed": {
+            "description": "age ciphertext, ASCII armor.",
+            "type": "string",
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          }
+        },
+        "required": [
+          "version",
+          "sealed"
         ]
       },
       "SyncModelPolicy": {
@@ -255,30 +543,35 @@
               "validate": "required"
             },
             "x-protoforge-presence": true
+          },
+          "enabled": {
+            "description": "Scheduled backups run only while enabled; run-now still works.",
+            "type": "boolean"
           }
         },
         "required": [
           "version",
           "schedule",
-          "maxAgeSeconds"
+          "maxAgeSeconds",
+          "enabled"
         ]
       },
       "SyncModelRequest": {
-        "description": "The agent's periodic check-in: who it is, what it has, and the runs it has not reported yet.",
+        "description": "The agent's periodic check-in: who it is, what it has, and what it has not reported yet.",
         "type": "object",
         "properties": {
-          "app": {
-            "description": "App name the agent backs up. Must match the app its token belongs to.",
-            "type": "string",
-            "example": "vaultwarden",
-            "x-protoforge-extra-tags": {
-              "validate": "required"
-            }
-          },
           "agentVersion": {
             "description": "Agent build version.",
             "type": "string",
             "example": "0.1.0",
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          },
+          "hostname": {
+            "description": "Host name of the machine the agent runs on.",
+            "type": "string",
+            "example": "app-host-1",
             "x-protoforge-extra-tags": {
               "validate": "required"
             }
@@ -293,6 +586,31 @@
             },
             "x-protoforge-presence": true
           },
+          "credentialsVersion": {
+            "description": "Version of the credentials the agent holds; 0 when it has none.",
+            "type": "integer",
+            "format": "int64",
+            "example": 1,
+            "x-protoforge-extra-tags": {
+              "validate": "required,int64"
+            },
+            "x-protoforge-presence": true
+          },
+          "configHash": {
+            "description": "SHA-256 of the agent's local config, as reported.",
+            "type": "string",
+            "example": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          },
+          "configJson": {
+            "description": "The agent's sources and hooks as JSON. Sent only when the hash changed or the controller asked for it.",
+            "type": "string",
+            "x-protoforge-extra-tags": {
+              "validate": "omitempty"
+            }
+          },
           "runs": {
             "description": "Queued run reports, oldest first.",
             "type": "array",
@@ -302,18 +620,38 @@
             "x-protoforge-extra-tags": {
               "validate": "omitempty"
             }
+          },
+          "commandResults": {
+            "description": "Results of commands received earlier.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncModelCommandResult"
+            },
+            "x-protoforge-extra-tags": {
+              "validate": "omitempty"
+            }
           }
         },
         "required": [
-          "app",
           "agentVersion",
-          "policyVersion"
+          "hostname",
+          "policyVersion",
+          "credentialsVersion",
+          "configHash"
         ]
       },
       "SyncModelResponse": {
-        "description": "The controller's reply: a newer policy if there is one, and pending commands.",
+        "description": "The controller's reply: a newer policy or credentials if there are any, and pending commands.",
         "type": "object",
         "properties": {
+          "agentName": {
+            "description": "The agent's name, as created in the UI.",
+            "type": "string",
+            "example": "vaultwarden",
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          },
           "policy": {
             "description": "Set only when the controller has a newer policy than the agent.",
             "allOf": [
@@ -321,6 +659,18 @@
                 "$ref": "#/components/schemas/SyncModelPolicy"
               }
             ]
+          },
+          "credentials": {
+            "description": "Set only when the controller holds newer credentials than the agent.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SyncModelCredentials"
+              }
+            ]
+          },
+          "configWanted": {
+            "description": "True when the controller has no config for this hash and wants the agent to send it.",
+            "type": "boolean"
           },
           "commands": {
             "description": "Commands for the agent to run, in order.",
@@ -334,11 +684,13 @@
           }
         },
         "required": [
+          "agentName",
+          "configWanted",
           "commands"
         ]
       },
       "SyncModelRun": {
-        "description": "A finished backup run. The agent picks the ID, so resending a report is harmless.",
+        "description": "A finished backup or restore run. The agent picks the ID, so resending a report is harmless.",
         "type": "object",
         "properties": {
           "id": {
@@ -359,6 +711,54 @@
               "validate": "omitempty,int64"
             }
           },
+          "totalBytes": {
+            "description": "Bytes in the snapshot.",
+            "type": "integer",
+            "format": "int64",
+            "example": 52428800,
+            "x-protoforge-extra-tags": {
+              "validate": "omitempty,int64"
+            }
+          },
+          "durationMs": {
+            "description": "How long the run took.",
+            "type": "integer",
+            "format": "int64",
+            "example": 8123,
+            "x-protoforge-extra-tags": {
+              "validate": "omitempty,int64"
+            }
+          },
+          "kind": {
+            "description": "Backup or restore.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DbSchemaRunKind"
+              }
+            ],
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          },
+          "trigger": {
+            "description": "What started the run.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DbSchemaRunTrigger"
+              }
+            ],
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          },
+          "commandId": {
+            "description": "Command that started the run. Null for scheduled runs.",
+            "type": "string",
+            "format": "uuid",
+            "x-protoforge-extra-tags": {
+              "validate": "omitempty,uuid"
+            }
+          },
           "status": {
             "description": "Outcome of the run.",
             "allOf": [
@@ -370,16 +770,66 @@
               "validate": "required"
             }
           },
+          "failedStep": {
+            "description": "Lifecycle step that failed. Null when the run succeeded.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DbSchemaRunFailedStep"
+              }
+            ],
+            "x-protoforge-extra-tags": {
+              "validate": "omitempty"
+            }
+          },
           "snapshotId": {
-            "description": "Restic snapshot the run created. Null when it failed.",
+            "description": "Restic snapshot the run created or restored.",
             "type": "string",
             "example": "0330d98e",
             "x-protoforge-extra-tags": {
               "validate": "omitempty"
             }
           },
+          "filesNew": {
+            "description": "Files restic saw for the first time.",
+            "type": "integer",
+            "example": 12,
+            "x-protoforge-extra-tags": {
+              "validate": "omitempty"
+            }
+          },
+          "filesChanged": {
+            "description": "Files that changed since the parent snapshot.",
+            "type": "integer",
+            "example": 3,
+            "x-protoforge-extra-tags": {
+              "validate": "omitempty"
+            }
+          },
+          "totalFiles": {
+            "description": "Files in the snapshot.",
+            "type": "integer",
+            "example": 1200,
+            "x-protoforge-extra-tags": {
+              "validate": "omitempty"
+            }
+          },
+          "restorePath": {
+            "description": "Where a restore run wrote its files on the agent host.",
+            "type": "string",
+            "example": "/restore/01937b4e-6f1a-7c3e-9d2b-4a5f6e7d8c9b",
+            "x-protoforge-extra-tags": {
+              "validate": "omitempty"
+            }
+          },
           "error": {
-            "description": "Why the run failed. Null when it succeeded.",
+            "description": "Why the run failed, with the tail of hook output. Null when it succeeded.",
+            "type": "string",
+            "x-protoforge-extra-tags": {
+              "validate": "omitempty"
+            }
+          },
+          "warnings": {
+            "description": "Non-fatal problems, such as a failed post-backup hook after a good backup.",
             "type": "string",
             "x-protoforge-extra-tags": {
               "validate": "omitempty"
@@ -404,6 +854,8 @@
         },
         "required": [
           "id",
+          "kind",
+          "trigger",
           "status",
           "startedAt",
           "finishedAt"

@@ -4,10 +4,13 @@ import (
 	"database/sql"
 
 	"proto/services/controller/v1/controllerv1connect"
+
+	"backuperrr/controller/internal/x/validx"
 )
 
 type Deps struct {
-	DB *sql.DB
+	DB       *sql.DB
+	Validate *validx.Validator
 }
 
 type Bundle struct {
@@ -15,5 +18,5 @@ type Bundle struct {
 }
 
 func Provide(d Deps) Bundle {
-	return Bundle{Handler: NewHandler(NewService(NewSQLiteRepository(d.DB)))}
+	return Bundle{Handler: NewHandler(NewService(NewSQLiteRepository(d.DB)), d.Validate)}
 }

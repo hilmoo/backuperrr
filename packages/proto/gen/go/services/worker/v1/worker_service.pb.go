@@ -32,32 +32,41 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-type WorkerReportRequest struct {
+type WorkerSyncRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
+	// Worker build version.
+	// @gotags: validate:"required"
+	Version string `protobuf:"bytes,351608024,opt,name=version,proto3" json:"version,omitempty" validate:"required"`
+	// Agents provisioned since the last sync.
+	// @gotags: validate:"omitempty"
+	Provisioned []*WorkerSyncRequest_WorkerSyncModelProvisioned `protobuf:"bytes,186596303,rep,name=provisioned,proto3" json:"provisioned,omitempty" validate:"omitempty"`
+	// Agents that could not be provisioned.
+	// @gotags: validate:"omitempty"
+	ProvisionFailed []*WorkerSyncRequest_WorkerSyncModelProvisionFailure `protobuf:"bytes,289558247,rep,name=provision_failed,json=provisionFailed,proto3" json:"provision_failed,omitempty" validate:"omitempty"`
 	// Snapshots seen for the first time.
 	// @gotags: validate:"omitempty"
-	Snapshots []*WorkerReportRequest_ReportModelSnapshot `protobuf:"bytes,241165103,rep,name=snapshots,proto3" json:"snapshots,omitempty" validate:"omitempty"`
-	// New problems.
+	Snapshots []*WorkerSyncRequest_WorkerSyncModelSnapshot `protobuf:"bytes,241165103,rep,name=snapshots,proto3" json:"snapshots,omitempty" validate:"omitempty"`
+	// Alert states.
 	// @gotags: validate:"omitempty"
-	Alerts        []*WorkerReportRequest_ReportModelAlert `protobuf:"bytes,341335403,rep,name=alerts,proto3" json:"alerts,omitempty" validate:"omitempty"`
+	Alerts        []*WorkerSyncRequest_WorkerSyncModelAlert `protobuf:"bytes,341335403,rep,name=alerts,proto3" json:"alerts,omitempty" validate:"omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *WorkerReportRequest) Reset() {
-	*x = WorkerReportRequest{}
+func (x *WorkerSyncRequest) Reset() {
+	*x = WorkerSyncRequest{}
 	mi := &file_services_worker_v1_worker_service_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *WorkerReportRequest) String() string {
+func (x *WorkerSyncRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*WorkerReportRequest) ProtoMessage() {}
+func (*WorkerSyncRequest) ProtoMessage() {}
 
-func (x *WorkerReportRequest) ProtoReflect() protoreflect.Message {
+func (x *WorkerSyncRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_services_worker_v1_worker_service_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -69,45 +78,67 @@ func (x *WorkerReportRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use WorkerReportRequest.ProtoReflect.Descriptor instead.
-func (*WorkerReportRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use WorkerSyncRequest.ProtoReflect.Descriptor instead.
+func (*WorkerSyncRequest) Descriptor() ([]byte, []int) {
 	return file_services_worker_v1_worker_service_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *WorkerReportRequest) GetSnapshots() []*WorkerReportRequest_ReportModelSnapshot {
+func (x *WorkerSyncRequest) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *WorkerSyncRequest) GetProvisioned() []*WorkerSyncRequest_WorkerSyncModelProvisioned {
+	if x != nil {
+		return x.Provisioned
+	}
+	return nil
+}
+
+func (x *WorkerSyncRequest) GetProvisionFailed() []*WorkerSyncRequest_WorkerSyncModelProvisionFailure {
+	if x != nil {
+		return x.ProvisionFailed
+	}
+	return nil
+}
+
+func (x *WorkerSyncRequest) GetSnapshots() []*WorkerSyncRequest_WorkerSyncModelSnapshot {
 	if x != nil {
 		return x.Snapshots
 	}
 	return nil
 }
 
-func (x *WorkerReportRequest) GetAlerts() []*WorkerReportRequest_ReportModelAlert {
+func (x *WorkerSyncRequest) GetAlerts() []*WorkerSyncRequest_WorkerSyncModelAlert {
 	if x != nil {
 		return x.Alerts
 	}
 	return nil
 }
 
-type WorkerReportResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+type WorkerSyncResponse struct {
+	state         protoimpl.MessageState      `protogen:"open.v1"`
+	Data          *v1.WorkerSyncModelResponse `protobuf:"bytes,1,opt,name=data,proto3" json:"data,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *WorkerReportResponse) Reset() {
-	*x = WorkerReportResponse{}
+func (x *WorkerSyncResponse) Reset() {
+	*x = WorkerSyncResponse{}
 	mi := &file_services_worker_v1_worker_service_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *WorkerReportResponse) String() string {
+func (x *WorkerSyncResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*WorkerReportResponse) ProtoMessage() {}
+func (*WorkerSyncResponse) ProtoMessage() {}
 
-func (x *WorkerReportResponse) ProtoReflect() protoreflect.Message {
+func (x *WorkerSyncResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_services_worker_v1_worker_service_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -119,16 +150,155 @@ func (x *WorkerReportResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use WorkerReportResponse.ProtoReflect.Descriptor instead.
-func (*WorkerReportResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use WorkerSyncResponse.ProtoReflect.Descriptor instead.
+func (*WorkerSyncResponse) Descriptor() ([]byte, []int) {
 	return file_services_worker_v1_worker_service_proto_rawDescGZIP(), []int{1}
 }
 
-type WorkerReportRequest_ReportModelSnapshot struct {
+func (x *WorkerSyncResponse) GetData() *v1.WorkerSyncModelResponse {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+type WorkerSyncRequest_WorkerSyncModelProvisioned struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// App name the repo belongs to.
+	// The ID of the agent.
 	// @gotags: validate:"required"
-	App string `protobuf:"bytes,96801,opt,name=app,proto3" json:"app,omitempty" validate:"required"`
+	AgentId string `protobuf:"bytes,395416727,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty" validate:"required"`
+	// Credentials version the worker sealed.
+	// @gotags: validate:"required,int64"
+	CredentialsVersion *int64 `protobuf:"varint,332999320,opt,name=credentials_version,json=credentialsVersion,proto3,oneof" json:"credentials_version,omitempty" validate:"required,int64"`
+	// Repo URL, gateway login and agent password, sealed to the agent's key (age, ASCII armor).
+	// @gotags: validate:"required"
+	SealedCredentials string `protobuf:"bytes,180902249,opt,name=sealed_credentials,json=sealedCredentials,proto3" json:"sealed_credentials,omitempty" validate:"required"`
+	// Repo locations and the recovery password, sealed to the operator's keys (age, ASCII armor).
+	// @gotags: validate:"required"
+	SealedRecovery string `protobuf:"bytes,425126168,opt,name=sealed_recovery,json=sealedRecovery,proto3" json:"sealed_recovery,omitempty" validate:"required"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *WorkerSyncRequest_WorkerSyncModelProvisioned) Reset() {
+	*x = WorkerSyncRequest_WorkerSyncModelProvisioned{}
+	mi := &file_services_worker_v1_worker_service_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkerSyncRequest_WorkerSyncModelProvisioned) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkerSyncRequest_WorkerSyncModelProvisioned) ProtoMessage() {}
+
+func (x *WorkerSyncRequest_WorkerSyncModelProvisioned) ProtoReflect() protoreflect.Message {
+	mi := &file_services_worker_v1_worker_service_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkerSyncRequest_WorkerSyncModelProvisioned.ProtoReflect.Descriptor instead.
+func (*WorkerSyncRequest_WorkerSyncModelProvisioned) Descriptor() ([]byte, []int) {
+	return file_services_worker_v1_worker_service_proto_rawDescGZIP(), []int{0, 0}
+}
+
+func (x *WorkerSyncRequest_WorkerSyncModelProvisioned) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *WorkerSyncRequest_WorkerSyncModelProvisioned) GetCredentialsVersion() int64 {
+	if x != nil && x.CredentialsVersion != nil {
+		return *x.CredentialsVersion
+	}
+	return 0
+}
+
+func (x *WorkerSyncRequest_WorkerSyncModelProvisioned) GetSealedCredentials() string {
+	if x != nil {
+		return x.SealedCredentials
+	}
+	return ""
+}
+
+func (x *WorkerSyncRequest_WorkerSyncModelProvisioned) GetSealedRecovery() string {
+	if x != nil {
+		return x.SealedRecovery
+	}
+	return ""
+}
+
+type WorkerSyncRequest_WorkerSyncModelProvisionFailure struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The ID of the agent.
+	// @gotags: validate:"required"
+	AgentId string `protobuf:"bytes,395416727,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty" validate:"required"`
+	// Why provisioning failed.
+	// @gotags: validate:"required"
+	Message       string `protobuf:"bytes,418054152,opt,name=message,proto3" json:"message,omitempty" validate:"required"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkerSyncRequest_WorkerSyncModelProvisionFailure) Reset() {
+	*x = WorkerSyncRequest_WorkerSyncModelProvisionFailure{}
+	mi := &file_services_worker_v1_worker_service_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkerSyncRequest_WorkerSyncModelProvisionFailure) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkerSyncRequest_WorkerSyncModelProvisionFailure) ProtoMessage() {}
+
+func (x *WorkerSyncRequest_WorkerSyncModelProvisionFailure) ProtoReflect() protoreflect.Message {
+	mi := &file_services_worker_v1_worker_service_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkerSyncRequest_WorkerSyncModelProvisionFailure.ProtoReflect.Descriptor instead.
+func (*WorkerSyncRequest_WorkerSyncModelProvisionFailure) Descriptor() ([]byte, []int) {
+	return file_services_worker_v1_worker_service_proto_rawDescGZIP(), []int{0, 1}
+}
+
+func (x *WorkerSyncRequest_WorkerSyncModelProvisionFailure) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *WorkerSyncRequest_WorkerSyncModelProvisionFailure) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+type WorkerSyncRequest_WorkerSyncModelSnapshot struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Agent name the repo belongs to.
+	// @gotags: validate:"required"
+	Agent string `protobuf:"bytes,92750597,opt,name=agent,proto3" json:"agent,omitempty" validate:"required"`
 	// Restic snapshot ID.
 	// @gotags: validate:"required"
 	SnapshotId string `protobuf:"bytes,168585866,opt,name=snapshot_id,json=snapshotId,proto3" json:"snapshot_id,omitempty" validate:"required"`
@@ -137,26 +307,32 @@ type WorkerReportRequest_ReportModelSnapshot struct {
 	TakenAt *timestamppb.Timestamp `protobuf:"bytes,107083094,opt,name=taken_at,json=takenAt,proto3" json:"taken_at,omitempty" validate:"required"`
 	// When the worker first listed the snapshot. Retention uses this, not taken_at.
 	// @gotags: validate:"required"
-	FirstSeenAt   *timestamppb.Timestamp `protobuf:"bytes,201430507,opt,name=first_seen_at,json=firstSeenAt,proto3" json:"first_seen_at,omitempty" validate:"required"`
+	FirstSeenAt *timestamppb.Timestamp `protobuf:"bytes,201430507,opt,name=first_seen_at,json=firstSeenAt,proto3" json:"first_seen_at,omitempty" validate:"required"`
+	// Paths in the snapshot.
+	// @gotags: validate:"omitempty"
+	Paths []string `protobuf:"bytes,106438894,rep,name=paths,proto3" json:"paths,omitempty" validate:"omitempty"`
+	// Tags on the snapshot.
+	// @gotags: validate:"omitempty"
+	Tags          []string `protobuf:"bytes,3552281,rep,name=tags,proto3" json:"tags,omitempty" validate:"omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *WorkerReportRequest_ReportModelSnapshot) Reset() {
-	*x = WorkerReportRequest_ReportModelSnapshot{}
-	mi := &file_services_worker_v1_worker_service_proto_msgTypes[2]
+func (x *WorkerSyncRequest_WorkerSyncModelSnapshot) Reset() {
+	*x = WorkerSyncRequest_WorkerSyncModelSnapshot{}
+	mi := &file_services_worker_v1_worker_service_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *WorkerReportRequest_ReportModelSnapshot) String() string {
+func (x *WorkerSyncRequest_WorkerSyncModelSnapshot) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*WorkerReportRequest_ReportModelSnapshot) ProtoMessage() {}
+func (*WorkerSyncRequest_WorkerSyncModelSnapshot) ProtoMessage() {}
 
-func (x *WorkerReportRequest_ReportModelSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_services_worker_v1_worker_service_proto_msgTypes[2]
+func (x *WorkerSyncRequest_WorkerSyncModelSnapshot) ProtoReflect() protoreflect.Message {
+	mi := &file_services_worker_v1_worker_service_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -167,69 +343,85 @@ func (x *WorkerReportRequest_ReportModelSnapshot) ProtoReflect() protoreflect.Me
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use WorkerReportRequest_ReportModelSnapshot.ProtoReflect.Descriptor instead.
-func (*WorkerReportRequest_ReportModelSnapshot) Descriptor() ([]byte, []int) {
-	return file_services_worker_v1_worker_service_proto_rawDescGZIP(), []int{0, 0}
+// Deprecated: Use WorkerSyncRequest_WorkerSyncModelSnapshot.ProtoReflect.Descriptor instead.
+func (*WorkerSyncRequest_WorkerSyncModelSnapshot) Descriptor() ([]byte, []int) {
+	return file_services_worker_v1_worker_service_proto_rawDescGZIP(), []int{0, 2}
 }
 
-func (x *WorkerReportRequest_ReportModelSnapshot) GetApp() string {
+func (x *WorkerSyncRequest_WorkerSyncModelSnapshot) GetAgent() string {
 	if x != nil {
-		return x.App
+		return x.Agent
 	}
 	return ""
 }
 
-func (x *WorkerReportRequest_ReportModelSnapshot) GetSnapshotId() string {
+func (x *WorkerSyncRequest_WorkerSyncModelSnapshot) GetSnapshotId() string {
 	if x != nil {
 		return x.SnapshotId
 	}
 	return ""
 }
 
-func (x *WorkerReportRequest_ReportModelSnapshot) GetTakenAt() *timestamppb.Timestamp {
+func (x *WorkerSyncRequest_WorkerSyncModelSnapshot) GetTakenAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.TakenAt
 	}
 	return nil
 }
 
-func (x *WorkerReportRequest_ReportModelSnapshot) GetFirstSeenAt() *timestamppb.Timestamp {
+func (x *WorkerSyncRequest_WorkerSyncModelSnapshot) GetFirstSeenAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.FirstSeenAt
 	}
 	return nil
 }
 
-type WorkerReportRequest_ReportModelAlert struct {
+func (x *WorkerSyncRequest_WorkerSyncModelSnapshot) GetPaths() []string {
+	if x != nil {
+		return x.Paths
+	}
+	return nil
+}
+
+func (x *WorkerSyncRequest_WorkerSyncModelSnapshot) GetTags() []string {
+	if x != nil {
+		return x.Tags
+	}
+	return nil
+}
+
+type WorkerSyncRequest_WorkerSyncModelAlert struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// App name the alert is about; empty for system-wide alerts.
+	// Agent name the alert is about; absent for system-wide alerts.
 	// @gotags: validate:"omitempty"
-	App *string `protobuf:"bytes,96801,opt,name=app,proto3,oneof" json:"app,omitempty" validate:"omitempty"`
+	Agent *string `protobuf:"bytes,92750597,opt,name=agent,proto3,oneof" json:"agent,omitempty" validate:"omitempty"`
 	// What went wrong.
 	// @gotags: validate:"required"
 	Kind v1.DbSchemaAlertKind `protobuf:"varint,3292052,opt,name=kind,proto3,enum=models.v1.DbSchemaAlertKind" json:"kind,omitempty" validate:"required"`
-	// Human-readable details.
+	// Human-readable details of the latest occurrence.
 	// @gotags: validate:"required"
-	Message       string `protobuf:"bytes,418054152,opt,name=message,proto3" json:"message,omitempty" validate:"required"`
+	Message string `protobuf:"bytes,418054152,opt,name=message,proto3" json:"message,omitempty" validate:"required"`
+	// True while the condition holds; false resolves the open alert.
+	Open          bool `protobuf:"varint,3417674,opt,name=open,proto3" json:"open,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *WorkerReportRequest_ReportModelAlert) Reset() {
-	*x = WorkerReportRequest_ReportModelAlert{}
-	mi := &file_services_worker_v1_worker_service_proto_msgTypes[3]
+func (x *WorkerSyncRequest_WorkerSyncModelAlert) Reset() {
+	*x = WorkerSyncRequest_WorkerSyncModelAlert{}
+	mi := &file_services_worker_v1_worker_service_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *WorkerReportRequest_ReportModelAlert) String() string {
+func (x *WorkerSyncRequest_WorkerSyncModelAlert) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*WorkerReportRequest_ReportModelAlert) ProtoMessage() {}
+func (*WorkerSyncRequest_WorkerSyncModelAlert) ProtoMessage() {}
 
-func (x *WorkerReportRequest_ReportModelAlert) ProtoReflect() protoreflect.Message {
-	mi := &file_services_worker_v1_worker_service_proto_msgTypes[3]
+func (x *WorkerSyncRequest_WorkerSyncModelAlert) ProtoReflect() protoreflect.Message {
+	mi := &file_services_worker_v1_worker_service_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -240,54 +432,78 @@ func (x *WorkerReportRequest_ReportModelAlert) ProtoReflect() protoreflect.Messa
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use WorkerReportRequest_ReportModelAlert.ProtoReflect.Descriptor instead.
-func (*WorkerReportRequest_ReportModelAlert) Descriptor() ([]byte, []int) {
-	return file_services_worker_v1_worker_service_proto_rawDescGZIP(), []int{0, 1}
+// Deprecated: Use WorkerSyncRequest_WorkerSyncModelAlert.ProtoReflect.Descriptor instead.
+func (*WorkerSyncRequest_WorkerSyncModelAlert) Descriptor() ([]byte, []int) {
+	return file_services_worker_v1_worker_service_proto_rawDescGZIP(), []int{0, 3}
 }
 
-func (x *WorkerReportRequest_ReportModelAlert) GetApp() string {
-	if x != nil && x.App != nil {
-		return *x.App
+func (x *WorkerSyncRequest_WorkerSyncModelAlert) GetAgent() string {
+	if x != nil && x.Agent != nil {
+		return *x.Agent
 	}
 	return ""
 }
 
-func (x *WorkerReportRequest_ReportModelAlert) GetKind() v1.DbSchemaAlertKind {
+func (x *WorkerSyncRequest_WorkerSyncModelAlert) GetKind() v1.DbSchemaAlertKind {
 	if x != nil {
 		return x.Kind
 	}
 	return v1.DbSchemaAlertKind(0)
 }
 
-func (x *WorkerReportRequest_ReportModelAlert) GetMessage() string {
+func (x *WorkerSyncRequest_WorkerSyncModelAlert) GetMessage() string {
 	if x != nil {
 		return x.Message
 	}
 	return ""
 }
 
+func (x *WorkerSyncRequest_WorkerSyncModelAlert) GetOpen() bool {
+	if x != nil {
+		return x.Open
+	}
+	return false
+}
+
 var File_services_worker_v1_worker_service_proto protoreflect.FileDescriptor
 
 const file_services_worker_v1_worker_service_proto_rawDesc = "" +
 	"\n" +
-	"'services/worker/v1/worker_service.proto\x12\x12services.worker.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$models/v1/db_schema_alert_kind.proto\"\x9f\x04\n" +
-	"\x13WorkerReportRequest\x12\\\n" +
-	"\tsnapshots\x18\xaf\xc6\xffr \x03(\v2;.services.worker.v1.WorkerReportRequest.ReportModelSnapshotR\tsnapshots\x12T\n" +
-	"\x06alerts\x18\xeb\xba\xe1\xa2\x01 \x03(\v28.services.worker.v1.WorkerReportRequest.ReportModelAlertR\x06alerts\x1a\xca\x01\n" +
-	"\x13ReportModelSnapshot\x12\x12\n" +
-	"\x03app\x18\xa1\xf4\x05 \x01(\tR\x03app\x12\"\n" +
+	"'services/worker/v1/worker_service.proto\x12\x12services.worker.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$models/v1/db_schema_alert_kind.proto\x1a*models/v1/worker_sync_model_response.proto\"\xc6\t\n" +
+	"\x11WorkerSyncRequest\x12\x1c\n" +
+	"\aversion\x18عԧ\x01 \x01(\tR\aversion\x12e\n" +
+	"\vprovisioned\x18\xcf\xf7\xfcX \x03(\v2@.services.worker.v1.WorkerSyncRequest.WorkerSyncModelProvisionedR\vprovisioned\x12t\n" +
+	"\x10provision_failed\x18睉\x8a\x01 \x03(\v2E.services.worker.v1.WorkerSyncRequest.WorkerSyncModelProvisionFailureR\x0fprovisionFailed\x12^\n" +
+	"\tsnapshots\x18\xaf\xc6\xffr \x03(\v2=.services.worker.v1.WorkerSyncRequest.WorkerSyncModelSnapshotR\tsnapshots\x12V\n" +
+	"\x06alerts\x18\xeb\xba\xe1\xa2\x01 \x03(\v2:.services.worker.v1.WorkerSyncRequest.WorkerSyncModelAlertR\x06alerts\x1a\xec\x01\n" +
+	"\x1aWorkerSyncModelProvisioned\x12\x1d\n" +
+	"\bagent_id\x18\x97\xa9Ƽ\x01 \x01(\tR\aagentId\x128\n" +
+	"\x13credentials_version\x18\x98\xd5\xe4\x9e\x01 \x01(\x03H\x00R\x12credentialsVersion\x88\x01\x01\x120\n" +
+	"\x12sealed_credentials\x18鲡V \x01(\tR\x11sealedCredentials\x12+\n" +
+	"\x0fsealed_recovery\x18\x98\xd2\xdb\xca\x01 \x01(\tR\x0esealedRecoveryB\x16\n" +
+	"\x14_credentials_version\x1a^\n" +
+	"\x1fWorkerSyncModelProvisionFailure\x12\x1d\n" +
+	"\bagent_id\x18\x97\xa9Ƽ\x01 \x01(\tR\aagentId\x12\x1c\n" +
+	"\amessage\x18\x88\x80\xac\xc7\x01 \x01(\tR\amessage\x1a\x83\x02\n" +
+	"\x17WorkerSyncModelSnapshot\x12\x17\n" +
+	"\x05agent\x18\x85\x86\x9d, \x01(\tR\x05agent\x12\"\n" +
 	"\vsnapshot_id\x18\x8aձP \x01(\tR\n" +
 	"snapshotId\x128\n" +
 	"\btaken_at\x18\xd6\xea\x873 \x01(\v2\x1a.google.protobuf.TimestampR\atakenAt\x12A\n" +
-	"\rfirst_seen_at\x18뫆` \x01(\v2\x1a.google.protobuf.TimestampR\vfirstSeenAt\x1a\x86\x01\n" +
-	"\x10ReportModelAlert\x12\x17\n" +
-	"\x03app\x18\xa1\xf4\x05 \x01(\tH\x00R\x03app\x88\x01\x01\x123\n" +
+	"\rfirst_seen_at\x18뫆` \x01(\v2\x1a.google.protobuf.TimestampR\vfirstSeenAt\x12\x17\n" +
+	"\x05paths\x18\xee\xc1\xe02 \x03(\tR\x05paths\x12\x15\n" +
+	"\x04tags\x18\x99\xe8\xd8\x01 \x03(\tR\x04tags\x1a\xa8\x01\n" +
+	"\x14WorkerSyncModelAlert\x12\x1c\n" +
+	"\x05agent\x18\x85\x86\x9d, \x01(\tH\x00R\x05agent\x88\x01\x01\x123\n" +
 	"\x04kind\x18\x94\xf7\xc8\x01 \x01(\x0e2\x1c.models.v1.DbSchemaAlertKindR\x04kind\x12\x1c\n" +
-	"\amessage\x18\x88\x80\xac\xc7\x01 \x01(\tR\amessageB\x06\n" +
-	"\x04_app\"\x16\n" +
-	"\x14WorkerReportResponse2r\n" +
-	"\rWorkerService\x12a\n" +
-	"\fWorkerReport\x12'.services.worker.v1.WorkerReportRequest\x1a(.services.worker.v1.WorkerReportResponseB#Z!proto/services/worker/v1;workerv1b\x06proto3"
+	"\amessage\x18\x88\x80\xac\xc7\x01 \x01(\tR\amessage\x12\x15\n" +
+	"\x04open\x18\xca\xcc\xd0\x01 \x01(\bR\x04openB\b\n" +
+	"\x06_agent\"L\n" +
+	"\x12WorkerSyncResponse\x126\n" +
+	"\x04data\x18\x01 \x01(\v2\".models.v1.WorkerSyncModelResponseR\x04data2l\n" +
+	"\rWorkerService\x12[\n" +
+	"\n" +
+	"WorkerSync\x12%.services.worker.v1.WorkerSyncRequest\x1a&.services.worker.v1.WorkerSyncResponseB#Z!proto/services/worker/v1;workerv1b\x06proto3"
 
 var (
 	file_services_worker_v1_worker_service_proto_rawDescOnce sync.Once
@@ -301,28 +517,34 @@ func file_services_worker_v1_worker_service_proto_rawDescGZIP() []byte {
 	return file_services_worker_v1_worker_service_proto_rawDescData
 }
 
-var file_services_worker_v1_worker_service_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_services_worker_v1_worker_service_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_services_worker_v1_worker_service_proto_goTypes = []any{
-	(*WorkerReportRequest)(nil),                     // 0: services.worker.v1.WorkerReportRequest
-	(*WorkerReportResponse)(nil),                    // 1: services.worker.v1.WorkerReportResponse
-	(*WorkerReportRequest_ReportModelSnapshot)(nil), // 2: services.worker.v1.WorkerReportRequest.ReportModelSnapshot
-	(*WorkerReportRequest_ReportModelAlert)(nil),    // 3: services.worker.v1.WorkerReportRequest.ReportModelAlert
-	(*timestamppb.Timestamp)(nil),                   // 4: google.protobuf.Timestamp
-	(v1.DbSchemaAlertKind)(0),                       // 5: models.v1.DbSchemaAlertKind
+	(*WorkerSyncRequest)(nil),                                 // 0: services.worker.v1.WorkerSyncRequest
+	(*WorkerSyncResponse)(nil),                                // 1: services.worker.v1.WorkerSyncResponse
+	(*WorkerSyncRequest_WorkerSyncModelProvisioned)(nil),      // 2: services.worker.v1.WorkerSyncRequest.WorkerSyncModelProvisioned
+	(*WorkerSyncRequest_WorkerSyncModelProvisionFailure)(nil), // 3: services.worker.v1.WorkerSyncRequest.WorkerSyncModelProvisionFailure
+	(*WorkerSyncRequest_WorkerSyncModelSnapshot)(nil),         // 4: services.worker.v1.WorkerSyncRequest.WorkerSyncModelSnapshot
+	(*WorkerSyncRequest_WorkerSyncModelAlert)(nil),            // 5: services.worker.v1.WorkerSyncRequest.WorkerSyncModelAlert
+	(*v1.WorkerSyncModelResponse)(nil),                        // 6: models.v1.WorkerSyncModelResponse
+	(*timestamppb.Timestamp)(nil),                             // 7: google.protobuf.Timestamp
+	(v1.DbSchemaAlertKind)(0),                                 // 8: models.v1.DbSchemaAlertKind
 }
 var file_services_worker_v1_worker_service_proto_depIdxs = []int32{
-	2, // 0: services.worker.v1.WorkerReportRequest.snapshots:type_name -> services.worker.v1.WorkerReportRequest.ReportModelSnapshot
-	3, // 1: services.worker.v1.WorkerReportRequest.alerts:type_name -> services.worker.v1.WorkerReportRequest.ReportModelAlert
-	4, // 2: services.worker.v1.WorkerReportRequest.ReportModelSnapshot.taken_at:type_name -> google.protobuf.Timestamp
-	4, // 3: services.worker.v1.WorkerReportRequest.ReportModelSnapshot.first_seen_at:type_name -> google.protobuf.Timestamp
-	5, // 4: services.worker.v1.WorkerReportRequest.ReportModelAlert.kind:type_name -> models.v1.DbSchemaAlertKind
-	0, // 5: services.worker.v1.WorkerService.WorkerReport:input_type -> services.worker.v1.WorkerReportRequest
-	1, // 6: services.worker.v1.WorkerService.WorkerReport:output_type -> services.worker.v1.WorkerReportResponse
-	6, // [6:7] is the sub-list for method output_type
-	5, // [5:6] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	2, // 0: services.worker.v1.WorkerSyncRequest.provisioned:type_name -> services.worker.v1.WorkerSyncRequest.WorkerSyncModelProvisioned
+	3, // 1: services.worker.v1.WorkerSyncRequest.provision_failed:type_name -> services.worker.v1.WorkerSyncRequest.WorkerSyncModelProvisionFailure
+	4, // 2: services.worker.v1.WorkerSyncRequest.snapshots:type_name -> services.worker.v1.WorkerSyncRequest.WorkerSyncModelSnapshot
+	5, // 3: services.worker.v1.WorkerSyncRequest.alerts:type_name -> services.worker.v1.WorkerSyncRequest.WorkerSyncModelAlert
+	6, // 4: services.worker.v1.WorkerSyncResponse.data:type_name -> models.v1.WorkerSyncModelResponse
+	7, // 5: services.worker.v1.WorkerSyncRequest.WorkerSyncModelSnapshot.taken_at:type_name -> google.protobuf.Timestamp
+	7, // 6: services.worker.v1.WorkerSyncRequest.WorkerSyncModelSnapshot.first_seen_at:type_name -> google.protobuf.Timestamp
+	8, // 7: services.worker.v1.WorkerSyncRequest.WorkerSyncModelAlert.kind:type_name -> models.v1.DbSchemaAlertKind
+	0, // 8: services.worker.v1.WorkerService.WorkerSync:input_type -> services.worker.v1.WorkerSyncRequest
+	1, // 9: services.worker.v1.WorkerService.WorkerSync:output_type -> services.worker.v1.WorkerSyncResponse
+	9, // [9:10] is the sub-list for method output_type
+	8, // [8:9] is the sub-list for method input_type
+	8, // [8:8] is the sub-list for extension type_name
+	8, // [8:8] is the sub-list for extension extendee
+	0, // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_services_worker_v1_worker_service_proto_init() }
@@ -330,14 +552,15 @@ func file_services_worker_v1_worker_service_proto_init() {
 	if File_services_worker_v1_worker_service_proto != nil {
 		return
 	}
-	file_services_worker_v1_worker_service_proto_msgTypes[3].OneofWrappers = []any{}
+	file_services_worker_v1_worker_service_proto_msgTypes[2].OneofWrappers = []any{}
+	file_services_worker_v1_worker_service_proto_msgTypes[5].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_services_worker_v1_worker_service_proto_rawDesc), len(file_services_worker_v1_worker_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

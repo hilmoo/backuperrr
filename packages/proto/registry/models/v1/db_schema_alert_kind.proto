@@ -1,7 +1,7 @@
 /*
   Controller Service
 
-  Web UI and backupctl API: apps, policies, run history and alerts.
+  Web UI and backupctl API: agents, policies, runs, snapshots, alerts and system status.
 
   The version of the OpenAPI document: 1.0.0
 
@@ -24,6 +24,10 @@ enum DbSchemaAlertKind {
   DB_SCHEMA_ALERT_KIND_PRUNE_FAILED = 6;
   DB_SCHEMA_ALERT_KIND_CHECK_FAILED = 7;
   DB_SCHEMA_ALERT_KIND_COPY_FAILED = 8;
-  DB_SCHEMA_ALERT_KIND_WAL_CHAIN_BROKEN = 9;
+  DB_SCHEMA_ALERT_KIND_ENROLLMENT_PENDING = 9;
+  DB_SCHEMA_ALERT_KIND_PROVISIONING_FAILED = 10;
+  DB_SCHEMA_ALERT_KIND_WORKER_MISSING = 11;
+  DB_SCHEMA_ALERT_KIND_BACKUP_ANOMALY = 12;
+  DB_SCHEMA_ALERT_KIND_RESTORE_FAILED = 13;
 }
 

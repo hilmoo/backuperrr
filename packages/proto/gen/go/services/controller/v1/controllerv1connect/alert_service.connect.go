@@ -1,7 +1,7 @@
 //
 //Controller Service
 //
-//Web UI and backupctl API: apps, policies, run history and alerts.
+//Web UI and backupctl API: agents, policies, runs, snapshots, alerts and system status.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -35,6 +35,8 @@ const (
 const (
 	// AlertServiceAlertListProcedure is the procedure name of the AlertService's AlertList RPC.
 	AlertServiceAlertListProcedure = "/services.controller.v1.AlertService/AlertList"
+	// AlertServiceAlertResolveProcedure is the procedure name of the AlertService's AlertResolve RPC.
+	AlertServiceAlertResolveProcedure = "/services.controller.v1.AlertService/AlertResolve"
 )
 
 var (
@@ -45,11 +47,19 @@ var (
 			Procedure:  AlertServiceAlertListProcedure,
 		}
 	})
+	alertServiceAlertResolveSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_services_controller_v1_alert_service_proto.Services().ByName("AlertService").Methods().ByName("AlertResolve"),
+			Procedure:  AlertServiceAlertResolveProcedure,
+		}
+	})
 )
 
 // AlertServiceClient is a client for the services.controller.v1.AlertService service.
 type AlertServiceClient interface {
 	AlertList(context.Context, *v1.AlertListRequest) (*v1.AlertListResponse, error)
+	AlertResolve(context.Context, *v1.AlertResolveRequest) (*v1.AlertResolveResponse, error)
 }
 
 // NewAlertServiceClient constructs a client for the services.controller.v1.AlertService service.
@@ -61,6 +71,7 @@ func NewAlertServiceClient(client *connect.Client) AlertServiceClient {
 // AlertServiceHandler is an implementation of the services.controller.v1.AlertService service.
 type AlertServiceHandler interface {
 	AlertList(context.Context, *v1.AlertListRequest) (*v1.AlertListResponse, error)
+	AlertResolve(context.Context, *v1.AlertResolveRequest) (*v1.AlertResolveResponse, error)
 }
 
 // RegisterAlertServiceHandler registers svc as the services.controller.v1.AlertService
@@ -69,6 +80,7 @@ func RegisterAlertServiceHandler(server *connect.Server, svc AlertServiceHandler
 	adapter := alertServiceHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: alertServiceAlertListSpec(), Handler: adapter.alertList},
+		connect.Method{Spec: alertServiceAlertResolveSpec(), Handler: adapter.alertResolve},
 	)
 }
 
@@ -77,6 +89,10 @@ type UnimplementedAlertServiceHandler struct{}
 
 func (UnimplementedAlertServiceHandler) AlertList(context.Context, *v1.AlertListRequest) (*v1.AlertListResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "services.controller.v1.AlertService.AlertList is not implemented")
+}
+
+func (UnimplementedAlertServiceHandler) AlertResolve(context.Context, *v1.AlertResolveRequest) (*v1.AlertResolveResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "services.controller.v1.AlertService.AlertResolve is not implemented")
 }
 
 type alertServiceClient struct {
@@ -91,6 +107,14 @@ func (c *alertServiceClient) AlertList(ctx context.Context, req *v1.AlertListReq
 	return &res, nil
 }
 
+func (c *alertServiceClient) AlertResolve(ctx context.Context, req *v1.AlertResolveRequest) (*v1.AlertResolveResponse, error) {
+	var res v1.AlertResolveResponse
+	if err := c.client.CallUnary(ctx, alertServiceAlertResolveSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 type alertServiceHandler struct{ svc AlertServiceHandler }
 
 func (h alertServiceHandler) alertList(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
@@ -99,6 +123,18 @@ func (h alertServiceHandler) alertList(ctx context.Context, _ connect.Spec, stre
 		return err
 	}
 	res, err := h.svc.AlertList(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h alertServiceHandler) alertResolve(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AlertResolveRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AlertResolve(ctx, &req)
 	if err != nil {
 		return err
 	}

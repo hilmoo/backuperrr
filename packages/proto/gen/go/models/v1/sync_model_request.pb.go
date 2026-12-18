@@ -1,7 +1,7 @@
 //
 //Agent Service
 //
-//Called by each app's backup agent. Authenticated with the agent's own bearer token.
+//Called by each backup agent. Authenticated with the agent's own bearer token.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -32,20 +32,32 @@ const (
 
 type SyncModelRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// App name the agent backs up. Must match the app its token belongs to.
-	// @gotags: validate:"required"
-	App string `protobuf:"bytes,96801,opt,name=app,proto3" json:"app,omitempty" validate:"required"`
 	// Agent build version.
 	// @gotags: validate:"required"
 	AgentVersion string `protobuf:"bytes,26267234,opt,name=agent_version,json=agentVersion,proto3" json:"agent_version,omitempty" validate:"required"`
+	// Host name of the machine the agent runs on.
+	// @gotags: validate:"required"
+	Hostname string `protobuf:"bytes,299803597,opt,name=hostname,proto3" json:"hostname,omitempty" validate:"required"`
 	// Version of the policy the agent has cached; 0 when it has none.
 	// @gotags: validate:"required,int64"
 	PolicyVersion *int64 `protobuf:"varint,86305079,opt,name=policy_version,json=policyVersion,proto3,oneof" json:"policy_version,omitempty" validate:"required,int64"`
+	// Version of the credentials the agent holds; 0 when it has none.
+	// @gotags: validate:"required,int64"
+	CredentialsVersion *int64 `protobuf:"varint,332999320,opt,name=credentials_version,json=credentialsVersion,proto3,oneof" json:"credentials_version,omitempty" validate:"required,int64"`
+	// SHA-256 of the agent's local config, as reported.
+	// @gotags: validate:"required"
+	ConfigHash string `protobuf:"bytes,17149931,opt,name=config_hash,json=configHash,proto3" json:"config_hash,omitempty" validate:"required"`
+	// The agent's sources and hooks as JSON. Sent only when the hash changed or the controller asked for it.
+	// @gotags: validate:"omitempty"
+	ConfigJson *string `protobuf:"bytes,17226693,opt,name=config_json,json=configJson,proto3,oneof" json:"config_json,omitempty" validate:"omitempty"`
 	// Queued run reports, oldest first.
 	// @gotags: validate:"omitempty"
-	Runs          []*SyncModelRun `protobuf:"bytes,3512136,rep,name=runs,proto3" json:"runs,omitempty" validate:"omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Runs []*SyncModelRun `protobuf:"bytes,3512136,rep,name=runs,proto3" json:"runs,omitempty" validate:"omitempty"`
+	// Results of commands received earlier.
+	// @gotags: validate:"omitempty"
+	CommandResults []*SyncModelCommandResult `protobuf:"bytes,27375873,rep,name=command_results,json=commandResults,proto3" json:"command_results,omitempty" validate:"omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *SyncModelRequest) Reset() {
@@ -78,16 +90,16 @@ func (*SyncModelRequest) Descriptor() ([]byte, []int) {
 	return file_models_v1_sync_model_request_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *SyncModelRequest) GetApp() string {
+func (x *SyncModelRequest) GetAgentVersion() string {
 	if x != nil {
-		return x.App
+		return x.AgentVersion
 	}
 	return ""
 }
 
-func (x *SyncModelRequest) GetAgentVersion() string {
+func (x *SyncModelRequest) GetHostname() string {
 	if x != nil {
-		return x.AgentVersion
+		return x.Hostname
 	}
 	return ""
 }
@@ -99,9 +111,37 @@ func (x *SyncModelRequest) GetPolicyVersion() int64 {
 	return 0
 }
 
+func (x *SyncModelRequest) GetCredentialsVersion() int64 {
+	if x != nil && x.CredentialsVersion != nil {
+		return *x.CredentialsVersion
+	}
+	return 0
+}
+
+func (x *SyncModelRequest) GetConfigHash() string {
+	if x != nil {
+		return x.ConfigHash
+	}
+	return ""
+}
+
+func (x *SyncModelRequest) GetConfigJson() string {
+	if x != nil && x.ConfigJson != nil {
+		return *x.ConfigJson
+	}
+	return ""
+}
+
 func (x *SyncModelRequest) GetRuns() []*SyncModelRun {
 	if x != nil {
 		return x.Runs
+	}
+	return nil
+}
+
+func (x *SyncModelRequest) GetCommandResults() []*SyncModelCommandResult {
+	if x != nil {
+		return x.CommandResults
 	}
 	return nil
 }
@@ -110,13 +150,21 @@ var File_models_v1_sync_model_request_proto protoreflect.FileDescriptor
 
 const file_models_v1_sync_model_request_proto_rawDesc = "" +
 	"\n" +
-	"\"models/v1/sync_model_request.proto\x12\tmodels.v1\x1a\x1emodels/v1/sync_model_run.proto\"\xc0\x01\n" +
-	"\x10SyncModelRequest\x12\x12\n" +
-	"\x03app\x18\xa1\xf4\x05 \x01(\tR\x03app\x12&\n" +
-	"\ragent_version\x18\xe2\x9c\xc3\f \x01(\tR\fagentVersion\x12-\n" +
-	"\x0epolicy_version\x18\xb7ғ) \x01(\x03H\x00R\rpolicyVersion\x88\x01\x01\x12.\n" +
-	"\x04runs\x18Ȯ\xd6\x01 \x03(\v2\x17.models.v1.SyncModelRunR\x04runsB\x11\n" +
-	"\x0f_policy_versionB\x1aZ\x18proto/models/v1;modelsv1b\x06proto3"
+	"\"models/v1/sync_model_request.proto\x12\tmodels.v1\x1a)models/v1/sync_model_command_result.proto\x1a\x1emodels/v1/sync_model_run.proto\"\xca\x03\n" +
+	"\x10SyncModelRequest\x12&\n" +
+	"\ragent_version\x18\xe2\x9c\xc3\f \x01(\tR\fagentVersion\x12\x1e\n" +
+	"\bhostname\x18\xcd\xc7\xfa\x8e\x01 \x01(\tR\bhostname\x12-\n" +
+	"\x0epolicy_version\x18\xb7ғ) \x01(\x03H\x00R\rpolicyVersion\x88\x01\x01\x128\n" +
+	"\x13credentials_version\x18\x98\xd5\xe4\x9e\x01 \x01(\x03H\x01R\x12credentialsVersion\x88\x01\x01\x12\"\n" +
+	"\vconfig_hash\x18\xebߖ\b \x01(\tR\n" +
+	"configHash\x12'\n" +
+	"\vconfig_json\x18ŷ\x9b\b \x01(\tH\x02R\n" +
+	"configJson\x88\x01\x01\x12.\n" +
+	"\x04runs\x18Ȯ\xd6\x01 \x03(\v2\x17.models.v1.SyncModelRunR\x04runs\x12M\n" +
+	"\x0fcommand_results\x18\x81\xf2\x86\r \x03(\v2!.models.v1.SyncModelCommandResultR\x0ecommandResultsB\x11\n" +
+	"\x0f_policy_versionB\x16\n" +
+	"\x14_credentials_versionB\x0e\n" +
+	"\f_config_jsonB\x1aZ\x18proto/models/v1;modelsv1b\x06proto3"
 
 var (
 	file_models_v1_sync_model_request_proto_rawDescOnce sync.Once
@@ -132,16 +180,18 @@ func file_models_v1_sync_model_request_proto_rawDescGZIP() []byte {
 
 var file_models_v1_sync_model_request_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
 var file_models_v1_sync_model_request_proto_goTypes = []any{
-	(*SyncModelRequest)(nil), // 0: models.v1.SyncModelRequest
-	(*SyncModelRun)(nil),     // 1: models.v1.SyncModelRun
+	(*SyncModelRequest)(nil),       // 0: models.v1.SyncModelRequest
+	(*SyncModelRun)(nil),           // 1: models.v1.SyncModelRun
+	(*SyncModelCommandResult)(nil), // 2: models.v1.SyncModelCommandResult
 }
 var file_models_v1_sync_model_request_proto_depIdxs = []int32{
 	1, // 0: models.v1.SyncModelRequest.runs:type_name -> models.v1.SyncModelRun
-	1, // [1:1] is the sub-list for method output_type
-	1, // [1:1] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	2, // 1: models.v1.SyncModelRequest.command_results:type_name -> models.v1.SyncModelCommandResult
+	2, // [2:2] is the sub-list for method output_type
+	2, // [2:2] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_models_v1_sync_model_request_proto_init() }
@@ -149,6 +199,7 @@ func file_models_v1_sync_model_request_proto_init() {
 	if File_models_v1_sync_model_request_proto != nil {
 		return
 	}
+	file_models_v1_sync_model_command_result_proto_init()
 	file_models_v1_sync_model_run_proto_init()
 	file_models_v1_sync_model_request_proto_msgTypes[0].OneofWrappers = []any{}
 	type x struct{}

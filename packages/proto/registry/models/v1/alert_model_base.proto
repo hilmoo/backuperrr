@@ -1,7 +1,7 @@
 /*
   Controller Service
 
-  Web UI and backupctl API: apps, policies, run history and alerts.
+  Web UI and backupctl API: agents, policies, runs, snapshots, alerts and system status.
 
   The version of the OpenAPI document: 1.0.0
 
@@ -23,9 +23,9 @@ message AlertModelBase {
   // @gotags: validate:"required,uuid"
   string id = 3355;
 
-  // App the alert is about. Null for system-wide alerts.
+  // Agent the alert is about. Null for system-wide alerts.
   // @gotags: validate:"omitempty,uuid"
-  optional string app_id = 337332233;
+  optional string agent_id = 395416727;
 
   // Part of the system that raised the alert.
   // @gotags: validate:"required"
@@ -35,9 +35,17 @@ message AlertModelBase {
   // @gotags: validate:"required"
   DbSchemaAlertKind kind = 3292052;
 
-  // Human-readable details.
+  // Human-readable details of the latest occurrence.
   // @gotags: validate:"required"
   string message = 418054152;
+
+  // How many times the condition was reported while open.
+  // @gotags: validate:"required"
+  optional int32 count = 94851343;
+
+  // When the condition was last reported.
+  // @gotags: validate:"required"
+  google.protobuf.Timestamp last_seen_at = 139325493;
 
   // When the alert was resolved. Null while open.
   // @gotags: validate:"omitempty"
@@ -46,6 +54,10 @@ message AlertModelBase {
   // When it was created.
   // @gotags: validate:"required"
   google.protobuf.Timestamp created_at = 295938284;
+
+  // Name of the agent the alert is about. Absent for system-wide alerts.
+  // @gotags: validate:"omitempty"
+  optional string agent_name = 108983421;
 
 }
 

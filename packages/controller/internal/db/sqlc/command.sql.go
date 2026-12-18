@@ -11,35 +11,94 @@ import (
 )
 
 const createCommand = `-- name: CreateCommand :exec
-INSERT INTO commands(id, app_id, type)
-    VALUES (?1, ?2, ?3)
+INSERT INTO commands(id, agent_id, type, snapshot_id, created_at)
+    VALUES (?1, ?2, ?3, ?4, ?5)
 `
 
 type CreateCommandParams struct {
-	ID    string `json:"id"`
-	AppID string `json:"app_id"`
-	Type  string `json:"type"`
+	ID         string  `json:"id"`
+	AgentID    string  `json:"agent_id"`
+	Type       string  `json:"type"`
+	SnapshotID *string `json:"snapshot_id"`
+	CreatedAt  int64   `json:"created_at"`
 }
 
 func (q *Queries) CreateCommand(ctx context.Context, arg CreateCommandParams) error {
-	_, err := q.db.ExecContext(ctx, createCommand, arg.ID, arg.AppID, arg.Type)
+	_, err := q.db.ExecContext(ctx, createCommand,
+		arg.ID,
+		arg.AgentID,
+		arg.Type,
+		arg.SnapshotID,
+		arg.CreatedAt,
+	)
 	return err
 }
 
-const listPendingCommands = `-- name: ListPendingCommands :many
-SELECT id,
-    app_id,
-    type,
-    delivered_at,
-    created_at
-FROM commands
-WHERE app_id = ?1
-    AND delivered_at IS NULL
-ORDER BY id
+const finishCommand = `-- name: FinishCommand :exec
+UPDATE
+    commands
+SET status = ?1,
+    result = ?2,
+    finished_at = ?3
+WHERE id = ?4
+    AND agent_id = ?5
+    AND status IN ('pending', 'delivered')
 `
 
-func (q *Queries) ListPendingCommands(ctx context.Context, appID string) ([]Command, error) {
-	rows, err := q.db.QueryContext(ctx, listPendingCommands, appID)
+type FinishCommandParams struct {
+	Status     string  `json:"status"`
+	Result     *string `json:"result"`
+	FinishedAt *int64  `json:"finished_at"`
+	ID         string  `json:"id"`
+	AgentID    string  `json:"agent_id"`
+}
+
+func (q *Queries) FinishCommand(ctx context.Context, arg FinishCommandParams) error {
+	_, err := q.db.ExecContext(ctx, finishCommand,
+		arg.Status,
+		arg.Result,
+		arg.FinishedAt,
+		arg.ID,
+		arg.AgentID,
+	)
+	return err
+}
+
+const getLastCommandCreatedAt = `-- name: GetLastCommandCreatedAt :one
+SELECT CAST(COALESCE(MAX(created_at), 0) AS INTEGER) AS created_at
+FROM commands
+WHERE agent_id = ?1
+    AND type = ?2
+`
+
+type GetLastCommandCreatedAtParams struct {
+	AgentID string `json:"agent_id"`
+	Type    string `json:"type"`
+}
+
+func (q *Queries) GetLastCommandCreatedAt(ctx context.Context, arg GetLastCommandCreatedAtParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, getLastCommandCreatedAt, arg.AgentID, arg.Type)
+	var created_at int64
+	err := row.Scan(&created_at)
+	return created_at, err
+}
+
+const listCommandsByAgent = `-- name: ListCommandsByAgent :many
+SELECT id, agent_id, type, snapshot_id, status, result, delivered_at, finished_at, created_at
+FROM commands
+WHERE agent_id = ?1
+ORDER BY created_at DESC,
+    id DESC
+LIMIT ?2
+`
+
+type ListCommandsByAgentParams struct {
+	AgentID  string `json:"agent_id"`
+	RowLimit int64  `json:"row_limit"`
+}
+
+func (q *Queries) ListCommandsByAgent(ctx context.Context, arg ListCommandsByAgentParams) ([]Command, error) {
+	rows, err := q.db.QueryContext(ctx, listCommandsByAgent, arg.AgentID, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -49,9 +108,54 @@ func (q *Queries) ListPendingCommands(ctx context.Context, appID string) ([]Comm
 		var i Command
 		if err := rows.Scan(
 			&i.ID,
-			&i.AppID,
+			&i.AgentID,
 			&i.Type,
+			&i.SnapshotID,
+			&i.Status,
+			&i.Result,
 			&i.DeliveredAt,
+			&i.FinishedAt,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPendingCommands = `-- name: ListPendingCommands :many
+SELECT id, agent_id, type, snapshot_id, status, result, delivered_at, finished_at, created_at
+FROM commands
+WHERE agent_id = ?1
+    AND status = 'pending'
+ORDER BY id
+`
+
+func (q *Queries) ListPendingCommands(ctx context.Context, agentID string) ([]Command, error) {
+	rows, err := q.db.QueryContext(ctx, listPendingCommands, agentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Command
+	for rows.Next() {
+		var i Command
+		if err := rows.Scan(
+			&i.ID,
+			&i.AgentID,
+			&i.Type,
+			&i.SnapshotID,
+			&i.Status,
+			&i.Result,
+			&i.DeliveredAt,
+			&i.FinishedAt,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -70,7 +174,8 @@ func (q *Queries) ListPendingCommands(ctx context.Context, appID string) ([]Comm
 const markCommandsDelivered = `-- name: MarkCommandsDelivered :exec
 UPDATE
     commands
-SET delivered_at = ?1
+SET status = 'delivered',
+    delivered_at = ?1
 WHERE id IN (/*SLICE:ids*/?)
 `
 

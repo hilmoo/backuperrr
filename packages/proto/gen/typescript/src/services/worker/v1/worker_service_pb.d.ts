@@ -15,6 +15,7 @@ import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegen
 import type { Message } from "@bufbuild/protobuf";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import type { DbSchemaAlertKind } from "../../../models/v1/db_schema_alert_kind_pb";
+import type { WorkerSyncModelResponse } from "../../../models/v1/worker_sync_model_response_pb";
 
 /**
  * Describes the file services/worker/v1/worker_service.proto.
@@ -22,43 +23,137 @@ import type { DbSchemaAlertKind } from "../../../models/v1/db_schema_alert_kind_
 export declare const file_services_worker_v1_worker_service: GenFile;
 
 /**
- * @generated from message services.worker.v1.WorkerReportRequest
+ * @generated from message services.worker.v1.WorkerSyncRequest
  */
-export declare type WorkerReportRequest = Message<"services.worker.v1.WorkerReportRequest"> & {
+export declare type WorkerSyncRequest = Message<"services.worker.v1.WorkerSyncRequest"> & {
+  /**
+   * Worker build version.
+   * @gotags: validate:"required"
+   *
+   * @generated from field: string version = 351608024;
+   */
+  version: string;
+
+  /**
+   * Agents provisioned since the last sync.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: repeated services.worker.v1.WorkerSyncRequest.WorkerSyncModelProvisioned provisioned = 186596303;
+   */
+  provisioned: WorkerSyncRequest_WorkerSyncModelProvisioned[];
+
+  /**
+   * Agents that could not be provisioned.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: repeated services.worker.v1.WorkerSyncRequest.WorkerSyncModelProvisionFailure provision_failed = 289558247;
+   */
+  provisionFailed: WorkerSyncRequest_WorkerSyncModelProvisionFailure[];
+
   /**
    * Snapshots seen for the first time.
    * @gotags: validate:"omitempty"
    *
-   * @generated from field: repeated services.worker.v1.WorkerReportRequest.ReportModelSnapshot snapshots = 241165103;
+   * @generated from field: repeated services.worker.v1.WorkerSyncRequest.WorkerSyncModelSnapshot snapshots = 241165103;
    */
-  snapshots: WorkerReportRequest_ReportModelSnapshot[];
+  snapshots: WorkerSyncRequest_WorkerSyncModelSnapshot[];
 
   /**
-   * New problems.
+   * Alert states.
    * @gotags: validate:"omitempty"
    *
-   * @generated from field: repeated services.worker.v1.WorkerReportRequest.ReportModelAlert alerts = 341335403;
+   * @generated from field: repeated services.worker.v1.WorkerSyncRequest.WorkerSyncModelAlert alerts = 341335403;
    */
-  alerts: WorkerReportRequest_ReportModelAlert[];
+  alerts: WorkerSyncRequest_WorkerSyncModelAlert[];
 };
 
 /**
- * Describes the message services.worker.v1.WorkerReportRequest.
- * Use `create(WorkerReportRequestSchema)` to create a new message.
+ * Describes the message services.worker.v1.WorkerSyncRequest.
+ * Use `create(WorkerSyncRequestSchema)` to create a new message.
  */
-export declare const WorkerReportRequestSchema: GenMessage<WorkerReportRequest>;
+export declare const WorkerSyncRequestSchema: GenMessage<WorkerSyncRequest>;
 
 /**
- * @generated from message services.worker.v1.WorkerReportRequest.ReportModelSnapshot
+ * @generated from message services.worker.v1.WorkerSyncRequest.WorkerSyncModelProvisioned
  */
-export declare type WorkerReportRequest_ReportModelSnapshot = Message<"services.worker.v1.WorkerReportRequest.ReportModelSnapshot"> & {
+export declare type WorkerSyncRequest_WorkerSyncModelProvisioned = Message<"services.worker.v1.WorkerSyncRequest.WorkerSyncModelProvisioned"> & {
   /**
-   * App name the repo belongs to.
+   * The ID of the agent.
    * @gotags: validate:"required"
    *
-   * @generated from field: string app = 96801;
+   * @generated from field: string agent_id = 395416727;
    */
-  app: string;
+  agentId: string;
+
+  /**
+   * Credentials version the worker sealed.
+   * @gotags: validate:"required,int64"
+   *
+   * @generated from field: optional int64 credentials_version = 332999320;
+   */
+  credentialsVersion?: bigint | undefined;
+
+  /**
+   * Repo URL, gateway login and agent password, sealed to the agent's key (age, ASCII armor).
+   * @gotags: validate:"required"
+   *
+   * @generated from field: string sealed_credentials = 180902249;
+   */
+  sealedCredentials: string;
+
+  /**
+   * Repo locations and the recovery password, sealed to the operator's keys (age, ASCII armor).
+   * @gotags: validate:"required"
+   *
+   * @generated from field: string sealed_recovery = 425126168;
+   */
+  sealedRecovery: string;
+};
+
+/**
+ * Describes the message services.worker.v1.WorkerSyncRequest.WorkerSyncModelProvisioned.
+ * Use `create(WorkerSyncRequest_WorkerSyncModelProvisionedSchema)` to create a new message.
+ */
+export declare const WorkerSyncRequest_WorkerSyncModelProvisionedSchema: GenMessage<WorkerSyncRequest_WorkerSyncModelProvisioned>;
+
+/**
+ * @generated from message services.worker.v1.WorkerSyncRequest.WorkerSyncModelProvisionFailure
+ */
+export declare type WorkerSyncRequest_WorkerSyncModelProvisionFailure = Message<"services.worker.v1.WorkerSyncRequest.WorkerSyncModelProvisionFailure"> & {
+  /**
+   * The ID of the agent.
+   * @gotags: validate:"required"
+   *
+   * @generated from field: string agent_id = 395416727;
+   */
+  agentId: string;
+
+  /**
+   * Why provisioning failed.
+   * @gotags: validate:"required"
+   *
+   * @generated from field: string message = 418054152;
+   */
+  message: string;
+};
+
+/**
+ * Describes the message services.worker.v1.WorkerSyncRequest.WorkerSyncModelProvisionFailure.
+ * Use `create(WorkerSyncRequest_WorkerSyncModelProvisionFailureSchema)` to create a new message.
+ */
+export declare const WorkerSyncRequest_WorkerSyncModelProvisionFailureSchema: GenMessage<WorkerSyncRequest_WorkerSyncModelProvisionFailure>;
+
+/**
+ * @generated from message services.worker.v1.WorkerSyncRequest.WorkerSyncModelSnapshot
+ */
+export declare type WorkerSyncRequest_WorkerSyncModelSnapshot = Message<"services.worker.v1.WorkerSyncRequest.WorkerSyncModelSnapshot"> & {
+  /**
+   * Agent name the repo belongs to.
+   * @gotags: validate:"required"
+   *
+   * @generated from field: string agent = 92750597;
+   */
+  agent: string;
 
   /**
    * Restic snapshot ID.
@@ -83,25 +178,41 @@ export declare type WorkerReportRequest_ReportModelSnapshot = Message<"services.
    * @generated from field: google.protobuf.Timestamp first_seen_at = 201430507;
    */
   firstSeenAt?: Timestamp | undefined;
+
+  /**
+   * Paths in the snapshot.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: repeated string paths = 106438894;
+   */
+  paths: string[];
+
+  /**
+   * Tags on the snapshot.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: repeated string tags = 3552281;
+   */
+  tags: string[];
 };
 
 /**
- * Describes the message services.worker.v1.WorkerReportRequest.ReportModelSnapshot.
- * Use `create(WorkerReportRequest_ReportModelSnapshotSchema)` to create a new message.
+ * Describes the message services.worker.v1.WorkerSyncRequest.WorkerSyncModelSnapshot.
+ * Use `create(WorkerSyncRequest_WorkerSyncModelSnapshotSchema)` to create a new message.
  */
-export declare const WorkerReportRequest_ReportModelSnapshotSchema: GenMessage<WorkerReportRequest_ReportModelSnapshot>;
+export declare const WorkerSyncRequest_WorkerSyncModelSnapshotSchema: GenMessage<WorkerSyncRequest_WorkerSyncModelSnapshot>;
 
 /**
- * @generated from message services.worker.v1.WorkerReportRequest.ReportModelAlert
+ * @generated from message services.worker.v1.WorkerSyncRequest.WorkerSyncModelAlert
  */
-export declare type WorkerReportRequest_ReportModelAlert = Message<"services.worker.v1.WorkerReportRequest.ReportModelAlert"> & {
+export declare type WorkerSyncRequest_WorkerSyncModelAlert = Message<"services.worker.v1.WorkerSyncRequest.WorkerSyncModelAlert"> & {
   /**
-   * App name the alert is about; empty for system-wide alerts.
+   * Agent name the alert is about; absent for system-wide alerts.
    * @gotags: validate:"omitempty"
    *
-   * @generated from field: optional string app = 96801;
+   * @generated from field: optional string agent = 92750597;
    */
-  app?: string | undefined;
+  agent?: string | undefined;
 
   /**
    * What went wrong.
@@ -112,43 +223,54 @@ export declare type WorkerReportRequest_ReportModelAlert = Message<"services.wor
   kind: DbSchemaAlertKind;
 
   /**
-   * Human-readable details.
+   * Human-readable details of the latest occurrence.
    * @gotags: validate:"required"
    *
    * @generated from field: string message = 418054152;
    */
   message: string;
+
+  /**
+   * True while the condition holds; false resolves the open alert.
+   *
+   * @generated from field: bool open = 3417674;
+   */
+  open: boolean;
 };
 
 /**
- * Describes the message services.worker.v1.WorkerReportRequest.ReportModelAlert.
- * Use `create(WorkerReportRequest_ReportModelAlertSchema)` to create a new message.
+ * Describes the message services.worker.v1.WorkerSyncRequest.WorkerSyncModelAlert.
+ * Use `create(WorkerSyncRequest_WorkerSyncModelAlertSchema)` to create a new message.
  */
-export declare const WorkerReportRequest_ReportModelAlertSchema: GenMessage<WorkerReportRequest_ReportModelAlert>;
+export declare const WorkerSyncRequest_WorkerSyncModelAlertSchema: GenMessage<WorkerSyncRequest_WorkerSyncModelAlert>;
 
 /**
- * @generated from message services.worker.v1.WorkerReportResponse
+ * @generated from message services.worker.v1.WorkerSyncResponse
  */
-export declare type WorkerReportResponse = Message<"services.worker.v1.WorkerReportResponse"> & {
+export declare type WorkerSyncResponse = Message<"services.worker.v1.WorkerSyncResponse"> & {
+  /**
+   * @generated from field: models.v1.WorkerSyncModelResponse data = 1;
+   */
+  data?: WorkerSyncModelResponse | undefined;
 };
 
 /**
- * Describes the message services.worker.v1.WorkerReportResponse.
- * Use `create(WorkerReportResponseSchema)` to create a new message.
+ * Describes the message services.worker.v1.WorkerSyncResponse.
+ * Use `create(WorkerSyncResponseSchema)` to create a new message.
  */
-export declare const WorkerReportResponseSchema: GenMessage<WorkerReportResponse>;
+export declare const WorkerSyncResponseSchema: GenMessage<WorkerSyncResponse>;
 
 /**
  * @generated from service services.worker.v1.WorkerService
  */
 export declare const WorkerService: GenService<{
   /**
-   * @generated from rpc services.worker.v1.WorkerService.WorkerReport
+   * @generated from rpc services.worker.v1.WorkerService.WorkerSync
    */
-  workerReport: {
+  workerSync: {
     methodKind: "unary";
-    input: typeof WorkerReportRequestSchema;
-    output: typeof WorkerReportResponseSchema;
+    input: typeof WorkerSyncRequestSchema;
+    output: typeof WorkerSyncResponseSchema;
   },
 }>;
 

@@ -14,12 +14,16 @@ import (
 	"connectrpc.com/connect/v2/connecthttp"
 	"connectrpc.com/grpcreflect/v2"
 
+	"backuperrr/controller/internal/buildinfo"
 	"backuperrr/controller/internal/features/agent"
+	"backuperrr/controller/internal/features/agentsync"
 	"backuperrr/controller/internal/features/alert"
-	appfeature "backuperrr/controller/internal/features/app"
 	"backuperrr/controller/internal/features/auth"
+	"backuperrr/controller/internal/features/command"
 	"backuperrr/controller/internal/features/health"
 	"backuperrr/controller/internal/features/run"
+	"backuperrr/controller/internal/features/snapshot"
+	"backuperrr/controller/internal/features/system"
 	"backuperrr/controller/internal/features/worker"
 	"backuperrr/controller/internal/helper"
 	"backuperrr/controller/internal/x/connectx"
@@ -51,11 +55,36 @@ func RegisterConnect(handleArg helper.HandlerParams, mux *http.ServeMux) []strin
 		AdminPassword: handleArg.Config.AdminPassword,
 		IsProd:        handleArg.Config.IsProd,
 	})
+	cfg := handleArg.Config
+	syncBundle := agentsync.Provide(agentsync.Deps{
+		DB:       handleArg.DB,
+		Validate: handleArg.Validate,
+		Anomaly: agentsync.AnomalyThresholds{
+			History:       cfg.Anomaly.History,
+			MinHistory:    cfg.Anomaly.MinHistory,
+			ChangedRatio:  cfg.Anomaly.ChangedRatio,
+			ChangedFactor: cfg.Anomaly.ChangedFactor,
+			AddedFactor:   cfg.Anomaly.AddedFactor,
+			AddedMinBytes: cfg.Anomaly.AddedMinBytes,
+		},
+	})
 	agentBundle := agent.Provide(agent.Deps{DB: handleArg.DB, Validate: handleArg.Validate})
-	appBundle := appfeature.Provide(appfeature.Deps{DB: handleArg.DB, Validate: handleArg.Validate})
 	runBundle := run.Provide(run.Deps{DB: handleArg.DB, Validate: handleArg.Validate})
-	alertBundle := alert.Provide(alert.Deps{DB: handleArg.DB})
-	workerBundle := worker.Provide(worker.Deps{DB: handleArg.DB, Validate: handleArg.Validate})
+	commandBundle := command.Provide(command.Deps{DB: handleArg.DB, Validate: handleArg.Validate})
+	snapshotBundle := snapshot.Provide(snapshot.Deps{DB: handleArg.DB, Validate: handleArg.Validate})
+	alertBundle := alert.Provide(alert.Deps{DB: handleArg.DB, Validate: handleArg.Validate})
+	systemBundle := system.Provide(system.Deps{
+		DB:       handleArg.DB,
+		Notifier: handleArg.Notifier,
+		Settings: system.Settings{
+			Version:            buildinfo.Version,
+			PublicURL:          cfg.PublicURL,
+			WorkerMissingAfter: cfg.Checker.WorkerMissingAfter,
+		},
+	})
+	workerBundle := worker.Provide(
+		worker.Deps{DB: handleArg.DB, Validate: handleArg.Validate, Logger: handleArg.Logger},
+	)
 
 	var interceptors []connect.ServerInterceptor
 	if handleArg.Config.IsProd {
@@ -67,19 +96,22 @@ func RegisterConnect(handleArg helper.HandlerParams, mux *http.ServeMux) []strin
 		helper.NewAuthInterceptor(
 			handleArg,
 			authBundle.Svc,
-			agentBundle.Svc,
+			syncBundle.Svc,
 			auth.Access,
-			agent.Access,
+			agentsync.Access,
 			worker.Access,
 		),
 	)
 
 	server := connect.NewServer(interceptors...)
 	controllerv1connect.RegisterAuthServiceHandler(server, authBundle.Handler)
-	controllerv1connect.RegisterAppServiceHandler(server, appBundle.Handler)
+	controllerv1connect.RegisterAgentServiceHandler(server, agentBundle.Handler)
 	controllerv1connect.RegisterRunServiceHandler(server, runBundle.Handler)
+	controllerv1connect.RegisterCommandServiceHandler(server, commandBundle.Handler)
+	controllerv1connect.RegisterSnapshotServiceHandler(server, snapshotBundle.Handler)
 	controllerv1connect.RegisterAlertServiceHandler(server, alertBundle.Handler)
-	agentv1connect.RegisterAgentServiceHandler(server, agentBundle.Handler)
+	controllerv1connect.RegisterSystemServiceHandler(server, systemBundle.Handler)
+	agentv1connect.RegisterAgentServiceHandler(server, syncBundle.Handler)
 	workerv1connect.RegisterWorkerServiceHandler(server, workerBundle.Handler)
 	grpcreflect.Register(server)
 	connecthttp.Mount(mux, server)

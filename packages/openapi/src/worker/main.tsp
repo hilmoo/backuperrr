@@ -3,7 +3,6 @@ import "@typespec/openapi";
 import "@typespec/openapi3";
 
 import "../common/error.tsp";
-import "../common/connect.tsp";
 import "./model.tsp";
 
 using TypeSpec.Http;
@@ -17,10 +16,10 @@ namespace WorkerServices;
 
 @tag("Worker")
 interface Worker {
-  @doc("Report first-seen snapshots and problems found by the worker's jobs.")
+  @doc("Report provisioning results, first-seen snapshots and alert states; fetch agents to provision.")
   @post
-  @route("/services.worker.v1.WorkerService/WorkerReport")
-  report(@body body: ReportModel.Request):
-    | CommonConnect.Empty
-    | CommonError.CreateCommonErrorAuth;
+  @route("/services.worker.v1.WorkerService/WorkerSync")
+  sync(@body body: WorkerSyncModel.Request):
+    | WorkerSyncModel.Response
+    | CommonError.UpdateCommonErrorAuth;
 }

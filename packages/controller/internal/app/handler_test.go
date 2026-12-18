@@ -8,6 +8,7 @@ import (
 	"backuperrr/controller/internal/app"
 	"backuperrr/controller/internal/config"
 	"backuperrr/controller/internal/helper"
+	"backuperrr/controller/internal/notify"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
@@ -21,6 +22,7 @@ func testParams(t *testing.T) helper.HandlerParams {
 		DB:       nil,
 		Queries:  nil,
 		Config:   config.Config{},
+		Notifier: notify.New(),
 	}
 }
 

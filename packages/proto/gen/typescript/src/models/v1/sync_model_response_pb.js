@@ -1,7 +1,7 @@
 //
 //Agent Service
 //
-//Called by each app's backup agent. Authenticated with the agent's own bearer token.
+//Called by each backup agent. Authenticated with the agent's own bearer token.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -13,13 +13,14 @@
 
 import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_models_v1_sync_model_command } from "./sync_model_command_pb";
+import { file_models_v1_sync_model_credentials } from "./sync_model_credentials_pb";
 import { file_models_v1_sync_model_policy } from "./sync_model_policy_pb";
 
 /**
  * Describes the file models/v1/sync_model_response.proto.
  */
 export const file_models_v1_sync_model_response = /*@__PURE__*/
-  fileDesc("CiNtb2RlbHMvdjEvc3luY19tb2RlbF9yZXNwb25zZS5wcm90bxIJbW9kZWxzLnYxIoUBChFTeW5jTW9kZWxSZXNwb25zZRIzCgZwb2xpY3kYz7XJ1AEgASgLMhoubW9kZWxzLnYxLlN5bmNNb2RlbFBvbGljeUgAiAEBEjAKCGNvbW1hbmRzGPnqpx8gAygLMhsubW9kZWxzLnYxLlN5bmNNb2RlbENvbW1hbmRCCQoHX3BvbGljeUIaWhhwcm90by9tb2RlbHMvdjE7bW9kZWxzdjFiBnByb3RvMw", [file_models_v1_sync_model_command, file_models_v1_sync_model_policy]);
+  fileDesc("CiNtb2RlbHMvdjEvc3luY19tb2RlbF9yZXNwb25zZS5wcm90bxIJbW9kZWxzLnYxIoYCChFTeW5jTW9kZWxSZXNwb25zZRIVCgphZ2VudF9uYW1lGP3o+zMgASgJEjMKBnBvbGljeRjPtcnUASABKAsyGi5tb2RlbHMudjEuU3luY01vZGVsUG9saWN5SACIAQESPQoLY3JlZGVudGlhbHMY/MXkiQEgASgLMh8ubW9kZWxzLnYxLlN5bmNNb2RlbENyZWRlbnRpYWxzSAGIAQESGQoNY29uZmlnX3dhbnRlZBi087+AASABKAgSMAoIY29tbWFuZHMY+eqnHyADKAsyGy5tb2RlbHMudjEuU3luY01vZGVsQ29tbWFuZEIJCgdfcG9saWN5Qg4KDF9jcmVkZW50aWFsc0IaWhhwcm90by9tb2RlbHMvdjE7bW9kZWxzdjFiBnByb3RvMw", [file_models_v1_sync_model_command, file_models_v1_sync_model_credentials, file_models_v1_sync_model_policy]);
 
 /**
  * Describes the message models.v1.SyncModelResponse.

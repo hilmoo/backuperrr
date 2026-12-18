@@ -1,7 +1,7 @@
 //
 //Agent Service
 //
-//Called by each app's backup agent. Authenticated with the agent's own bearer token.
+//Called by each backup agent. Authenticated with the agent's own bearer token.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -13,8 +13,13 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import type { Message } from "@bufbuild/protobuf";
+import type { EnrollModelResponse } from "../../../models/v1/enroll_model_response_pb";
+import type { DbSchemaRunKind } from "../../../models/v1/db_schema_run_kind_pb";
+import type { DbSchemaRunTrigger } from "../../../models/v1/db_schema_run_trigger_pb";
 import type { DbSchemaRunStatus } from "../../../models/v1/db_schema_run_status_pb";
+import type { DbSchemaRunFailedStep } from "../../../models/v1/db_schema_run_failed_step_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import type { DbSchemaCommandStatus } from "../../../models/v1/db_schema_command_status_pb";
 import type { SyncModelResponse } from "../../../models/v1/sync_model_response_pb";
 
 /**
@@ -23,16 +28,24 @@ import type { SyncModelResponse } from "../../../models/v1/sync_model_response_p
 export declare const file_services_agent_v1_agent_service: GenFile;
 
 /**
- * @generated from message services.agent.v1.AgentSyncRequest
+ * @generated from message services.agent.v1.AgentEnrollRequest
  */
-export declare type AgentSyncRequest = Message<"services.agent.v1.AgentSyncRequest"> & {
+export declare type AgentEnrollRequest = Message<"services.agent.v1.AgentEnrollRequest"> & {
   /**
-   * App name the agent backs up. Must match the app its token belongs to.
+   * age X25519 recipient of the agent's identity.
    * @gotags: validate:"required"
    *
-   * @generated from field: string app = 96801;
+   * @generated from field: string public_key = 294200204;
    */
-  app: string;
+  publicKey: string;
+
+  /**
+   * Host name of the machine the agent runs on.
+   * @gotags: validate:"required"
+   *
+   * @generated from field: string hostname = 299803597;
+   */
+  hostname: string;
 
   /**
    * Agent build version.
@@ -41,6 +54,49 @@ export declare type AgentSyncRequest = Message<"services.agent.v1.AgentSyncReque
    * @generated from field: string agent_version = 26267234;
    */
   agentVersion: string;
+};
+
+/**
+ * Describes the message services.agent.v1.AgentEnrollRequest.
+ * Use `create(AgentEnrollRequestSchema)` to create a new message.
+ */
+export declare const AgentEnrollRequestSchema: GenMessage<AgentEnrollRequest>;
+
+/**
+ * @generated from message services.agent.v1.AgentEnrollResponse
+ */
+export declare type AgentEnrollResponse = Message<"services.agent.v1.AgentEnrollResponse"> & {
+  /**
+   * @generated from field: models.v1.EnrollModelResponse data = 1;
+   */
+  data?: EnrollModelResponse | undefined;
+};
+
+/**
+ * Describes the message services.agent.v1.AgentEnrollResponse.
+ * Use `create(AgentEnrollResponseSchema)` to create a new message.
+ */
+export declare const AgentEnrollResponseSchema: GenMessage<AgentEnrollResponse>;
+
+/**
+ * @generated from message services.agent.v1.AgentSyncRequest
+ */
+export declare type AgentSyncRequest = Message<"services.agent.v1.AgentSyncRequest"> & {
+  /**
+   * Agent build version.
+   * @gotags: validate:"required"
+   *
+   * @generated from field: string agent_version = 26267234;
+   */
+  agentVersion: string;
+
+  /**
+   * Host name of the machine the agent runs on.
+   * @gotags: validate:"required"
+   *
+   * @generated from field: string hostname = 299803597;
+   */
+  hostname: string;
 
   /**
    * Version of the policy the agent has cached; 0 when it has none.
@@ -51,12 +107,44 @@ export declare type AgentSyncRequest = Message<"services.agent.v1.AgentSyncReque
   policyVersion?: bigint | undefined;
 
   /**
+   * Version of the credentials the agent holds; 0 when it has none.
+   * @gotags: validate:"required,int64"
+   *
+   * @generated from field: optional int64 credentials_version = 332999320;
+   */
+  credentialsVersion?: bigint | undefined;
+
+  /**
+   * SHA-256 of the agent's local config, as reported.
+   * @gotags: validate:"required"
+   *
+   * @generated from field: string config_hash = 17149931;
+   */
+  configHash: string;
+
+  /**
+   * The agent's sources and hooks as JSON. Sent only when the hash changed or the controller asked for it.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: optional string config_json = 17226693;
+   */
+  configJson?: string | undefined;
+
+  /**
    * Queued run reports, oldest first.
    * @gotags: validate:"omitempty"
    *
    * @generated from field: repeated services.agent.v1.AgentSyncRequest.SyncModelRun runs = 3512136;
    */
   runs: AgentSyncRequest_SyncModelRun[];
+
+  /**
+   * Results of commands received earlier.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: repeated services.agent.v1.AgentSyncRequest.SyncModelCommandResult command_results = 27375873;
+   */
+  commandResults: AgentSyncRequest_SyncModelCommandResult[];
 };
 
 /**
@@ -86,6 +174,46 @@ export declare type AgentSyncRequest_SyncModelRun = Message<"services.agent.v1.A
   bytesAdded?: bigint | undefined;
 
   /**
+   * Bytes in the snapshot.
+   * @gotags: validate:"omitempty,int64"
+   *
+   * @generated from field: optional int64 total_bytes = 408388688;
+   */
+  totalBytes?: bigint | undefined;
+
+  /**
+   * How long the run took.
+   * @gotags: validate:"omitempty,int64"
+   *
+   * @generated from field: optional int64 duration_ms = 478065615;
+   */
+  durationMs?: bigint | undefined;
+
+  /**
+   * Backup or restore.
+   * @gotags: validate:"required"
+   *
+   * @generated from field: models.v1.DbSchemaRunKind kind = 3292052;
+   */
+  kind: DbSchemaRunKind;
+
+  /**
+   * What started the run.
+   * @gotags: validate:"required"
+   *
+   * @generated from field: models.v1.DbSchemaRunTrigger trigger = 523020873;
+   */
+  trigger: DbSchemaRunTrigger;
+
+  /**
+   * Command that started the run. Null for scheduled runs.
+   * @gotags: validate:"omitempty,uuid"
+   *
+   * @generated from field: optional string command_id = 247286416;
+   */
+  commandId?: string | undefined;
+
+  /**
    * Outcome of the run.
    * @gotags: validate:"required"
    *
@@ -94,7 +222,15 @@ export declare type AgentSyncRequest_SyncModelRun = Message<"services.agent.v1.A
   status: DbSchemaRunStatus;
 
   /**
-   * Restic snapshot the run created. Null when it failed.
+   * Lifecycle step that failed. Null when the run succeeded.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: optional models.v1.DbSchemaRunFailedStep failed_step = 351160718;
+   */
+  failedStep?: DbSchemaRunFailedStep | undefined;
+
+  /**
+   * Restic snapshot the run created or restored.
    * @gotags: validate:"omitempty"
    *
    * @generated from field: optional string snapshot_id = 168585866;
@@ -102,12 +238,52 @@ export declare type AgentSyncRequest_SyncModelRun = Message<"services.agent.v1.A
   snapshotId?: string | undefined;
 
   /**
-   * Why the run failed. Null when it succeeded.
+   * Files restic saw for the first time.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: optional int32 files_new = 224690218;
+   */
+  filesNew?: number | undefined;
+
+  /**
+   * Files that changed since the parent snapshot.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: optional int32 files_changed = 186688278;
+   */
+  filesChanged?: number | undefined;
+
+  /**
+   * Files in the snapshot.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: optional int32 total_files = 405178948;
+   */
+  totalFiles?: number | undefined;
+
+  /**
+   * Where a restore run wrote its files on the agent host.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: optional string restore_path = 38253369;
+   */
+  restorePath?: string | undefined;
+
+  /**
+   * Why the run failed, with the tail of hook output. Null when it succeeded.
    * @gotags: validate:"omitempty"
    *
    * @generated from field: optional string error = 96784904;
    */
   error?: string | undefined;
+
+  /**
+   * Non-fatal problems, such as a failed post-backup hook after a good backup.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: optional string warnings = 498091095;
+   */
+  warnings?: string | undefined;
 
   /**
    * When the agent started the run.
@@ -133,6 +309,41 @@ export declare type AgentSyncRequest_SyncModelRun = Message<"services.agent.v1.A
 export declare const AgentSyncRequest_SyncModelRunSchema: GenMessage<AgentSyncRequest_SyncModelRun>;
 
 /**
+ * @generated from message services.agent.v1.AgentSyncRequest.SyncModelCommandResult
+ */
+export declare type AgentSyncRequest_SyncModelCommandResult = Message<"services.agent.v1.AgentSyncRequest.SyncModelCommandResult"> & {
+  /**
+   * The ID of the command.
+   * @gotags: validate:"required"
+   *
+   * @generated from field: string id = 3355;
+   */
+  id: string;
+
+  /**
+   * done or failed.
+   * @gotags: validate:"required"
+   *
+   * @generated from field: models.v1.DbSchemaCommandStatus status = 355610639;
+   */
+  status: DbSchemaCommandStatus;
+
+  /**
+   * Run ID, or why the agent refused.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: optional string result = 397555684;
+   */
+  result?: string | undefined;
+};
+
+/**
+ * Describes the message services.agent.v1.AgentSyncRequest.SyncModelCommandResult.
+ * Use `create(AgentSyncRequest_SyncModelCommandResultSchema)` to create a new message.
+ */
+export declare const AgentSyncRequest_SyncModelCommandResultSchema: GenMessage<AgentSyncRequest_SyncModelCommandResult>;
+
+/**
  * @generated from message services.agent.v1.AgentSyncResponse
  */
 export declare type AgentSyncResponse = Message<"services.agent.v1.AgentSyncResponse"> & {
@@ -152,6 +363,14 @@ export declare const AgentSyncResponseSchema: GenMessage<AgentSyncResponse>;
  * @generated from service services.agent.v1.AgentService
  */
 export declare const AgentService: GenService<{
+  /**
+   * @generated from rpc services.agent.v1.AgentService.AgentEnroll
+   */
+  agentEnroll: {
+    methodKind: "unary";
+    input: typeof AgentEnrollRequestSchema;
+    output: typeof AgentEnrollResponseSchema;
+  },
   /**
    * @generated from rpc services.agent.v1.AgentService.AgentSync
    */

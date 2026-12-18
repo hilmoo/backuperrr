@@ -1,7 +1,7 @@
 //
 //Agent Service
 //
-//Called by each app's backup agent. Authenticated with the agent's own bearer token.
+//Called by each backup agent. Authenticated with the agent's own bearer token.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -13,35 +13,61 @@
 
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import { file_models_v1_db_schema_command_status } from "../../../models/v1/db_schema_command_status_pb";
+import { file_models_v1_db_schema_run_failed_step } from "../../../models/v1/db_schema_run_failed_step_pb";
+import { file_models_v1_db_schema_run_kind } from "../../../models/v1/db_schema_run_kind_pb";
 import { file_models_v1_db_schema_run_status } from "../../../models/v1/db_schema_run_status_pb";
+import { file_models_v1_db_schema_run_trigger } from "../../../models/v1/db_schema_run_trigger_pb";
+import { file_models_v1_enroll_model_response } from "../../../models/v1/enroll_model_response_pb";
 import { file_models_v1_sync_model_response } from "../../../models/v1/sync_model_response_pb";
 
 /**
  * Describes the file services/agent/v1/agent_service.proto.
  */
 export const file_services_agent_v1_agent_service = /*@__PURE__*/
-  fileDesc("CiVzZXJ2aWNlcy9hZ2VudC92MS9hZ2VudF9zZXJ2aWNlLnByb3RvEhFzZXJ2aWNlcy5hZ2VudC52MSLlAwoQQWdlbnRTeW5jUmVxdWVzdBINCgNhcHAYofQFIAEoCRIYCg1hZ2VudF92ZXJzaW9uGOKcwwwgASgJEh4KDnBvbGljeV92ZXJzaW9uGLfSkykgASgDSACIAQESQQoEcnVucxjIrtYBIAMoCzIwLnNlcnZpY2VzLmFnZW50LnYxLkFnZW50U3luY1JlcXVlc3QuU3luY01vZGVsUnVuGrECCgxTeW5jTW9kZWxSdW4SCwoCaWQYmxogASgJEhsKC2J5dGVzX2FkZGVkGKyQq2EgASgDSACIAQESMAoGc3RhdHVzGI/gyKkBIAEoDjIcLm1vZGVscy52MS5EYlNjaGVtYVJ1blN0YXR1cxIbCgtzbmFwc2hvdF9pZBiK1bFQIAEoCUgBiAEBEhUKBWVycm9yGIikky4gASgJSAKIAQESMgoKc3RhcnRlZF9hdBjR1tzrASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjMKC2ZpbmlzaGVkX2F0GKKGkoUBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCDgoMX2J5dGVzX2FkZGVkQg4KDF9zbmFwc2hvdF9pZEIICgZfZXJyb3JCEQoPX3BvbGljeV92ZXJzaW9uIj8KEUFnZW50U3luY1Jlc3BvbnNlEioKBGRhdGEYASABKAsyHC5tb2RlbHMudjEuU3luY01vZGVsUmVzcG9uc2UyZgoMQWdlbnRTZXJ2aWNlElYKCUFnZW50U3luYxIjLnNlcnZpY2VzLmFnZW50LnYxLkFnZW50U3luY1JlcXVlc3QaJC5zZXJ2aWNlcy5hZ2VudC52MS5BZ2VudFN5bmNSZXNwb25zZUIhWh9wcm90by9zZXJ2aWNlcy9hZ2VudC92MTthZ2VudHYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_models_v1_db_schema_run_status, file_models_v1_sync_model_response]);
+  fileDesc("CiVzZXJ2aWNlcy9hZ2VudC92MS9hZ2VudF9zZXJ2aWNlLnByb3RvEhFzZXJ2aWNlcy5hZ2VudC52MSJcChJBZ2VudEVucm9sbFJlcXVlc3QSFgoKcHVibGljX2tleRiMx6SMASABKAkSFAoIaG9zdG5hbWUYzcf6jgEgASgJEhgKDWFnZW50X3ZlcnNpb24Y4pzDDCABKAkiQwoTQWdlbnRFbnJvbGxSZXNwb25zZRIsCgRkYXRhGAEgASgLMh4ubW9kZWxzLnYxLkVucm9sbE1vZGVsUmVzcG9uc2Ui3woKEEFnZW50U3luY1JlcXVlc3QSGAoNYWdlbnRfdmVyc2lvbhjinMMMIAEoCRIUCghob3N0bmFtZRjNx/qOASABKAkSHgoOcG9saWN5X3ZlcnNpb24Yt9KTKSABKANIAIgBARIkChNjcmVkZW50aWFsc192ZXJzaW9uGJjV5J4BIAEoA0gBiAEBEhYKC2NvbmZpZ19oYXNoGOvflgggASgJEhsKC2NvbmZpZ19qc29uGMW3mwggASgJSAKIAQESQQoEcnVucxjIrtYBIAMoCzIwLnNlcnZpY2VzLmFnZW50LnYxLkFnZW50U3luY1JlcXVlc3QuU3luY01vZGVsUnVuElYKD2NvbW1hbmRfcmVzdWx0cxiB8oYNIAMoCzI6LnNlcnZpY2VzLmFnZW50LnYxLkFnZW50U3luY1JlcXVlc3QuU3luY01vZGVsQ29tbWFuZFJlc3VsdBrIBgoMU3luY01vZGVsUnVuEgsKAmlkGJsaIAEoCRIbCgtieXRlc19hZGRlZBiskKthIAEoA0gAiAEBEhwKC3RvdGFsX2J5dGVzGNCI3sIBIAEoA0gBiAEBEhwKC2R1cmF0aW9uX21zGM/n+uMBIAEoA0gCiAEBEisKBGtpbmQYlPfIASABKA4yGi5tb2RlbHMudjEuRGJTY2hlbWFSdW5LaW5kEjIKB3RyaWdnZXIYydSy+QEgASgOMh0ubW9kZWxzLnYxLkRiU2NoZW1hUnVuVHJpZ2dlchIaCgpjb21tYW5kX2lkGJCV9XUgASgJSAOIAQESMAoGc3RhdHVzGI/gyKkBIAEoDjIcLm1vZGVscy52MS5EYlNjaGVtYVJ1blN0YXR1cxI+CgtmYWlsZWRfc3RlcBiOk7mnASABKA4yIC5tb2RlbHMudjEuRGJTY2hlbWFSdW5GYWlsZWRTdGVwSASIAQESGwoLc25hcHNob3RfaWQYitWxUCABKAlIBYgBARIZCglmaWxlc19uZXcYqoCSayABKAVIBogBARIdCg1maWxlc19jaGFuZ2VkGJbGglkgASgFSAeIAQESHAoLdG90YWxfZmlsZXMYxJSawQEgASgFSAiIAQESHAoMcmVzdG9yZV9wYXRoGLnmnhIgASgJSAmIAQESFQoFZXJyb3IYiKSTLiABKAlICogBARIZCgh3YXJuaW5ncxjXiMHtASABKAlIC4gBARIyCgpzdGFydGVkX2F0GNHW3OsBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMwoLZmluaXNoZWRfYXQYooaShQEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIOCgxfYnl0ZXNfYWRkZWRCDgoMX3RvdGFsX2J5dGVzQg4KDF9kdXJhdGlvbl9tc0INCgtfY29tbWFuZF9pZEIOCgxfZmFpbGVkX3N0ZXBCDgoMX3NuYXBzaG90X2lkQgwKCl9maWxlc19uZXdCEAoOX2ZpbGVzX2NoYW5nZWRCDgoMX3RvdGFsX2ZpbGVzQg8KDV9yZXN0b3JlX3BhdGhCCAoGX2Vycm9yQgsKCV93YXJuaW5ncxp/ChZTeW5jTW9kZWxDb21tYW5kUmVzdWx0EgsKAmlkGJsaIAEoCRI0CgZzdGF0dXMYj+DIqQEgASgOMiAubW9kZWxzLnYxLkRiU2NoZW1hQ29tbWFuZFN0YXR1cxIXCgZyZXN1bHQY5O/IvQEgASgJSACIAQFCCQoHX3Jlc3VsdEIRCg9fcG9saWN5X3ZlcnNpb25CFgoUX2NyZWRlbnRpYWxzX3ZlcnNpb25CDgoMX2NvbmZpZ19qc29uIj8KEUFnZW50U3luY1Jlc3BvbnNlEioKBGRhdGEYASABKAsyHC5tb2RlbHMudjEuU3luY01vZGVsUmVzcG9uc2UyxAEKDEFnZW50U2VydmljZRJcCgtBZ2VudEVucm9sbBIlLnNlcnZpY2VzLmFnZW50LnYxLkFnZW50RW5yb2xsUmVxdWVzdBomLnNlcnZpY2VzLmFnZW50LnYxLkFnZW50RW5yb2xsUmVzcG9uc2USVgoJQWdlbnRTeW5jEiMuc2VydmljZXMuYWdlbnQudjEuQWdlbnRTeW5jUmVxdWVzdBokLnNlcnZpY2VzLmFnZW50LnYxLkFnZW50U3luY1Jlc3BvbnNlQiFaH3Byb3RvL3NlcnZpY2VzL2FnZW50L3YxO2FnZW50djFiBnByb3RvMw", [file_google_protobuf_timestamp, file_models_v1_db_schema_command_status, file_models_v1_db_schema_run_failed_step, file_models_v1_db_schema_run_kind, file_models_v1_db_schema_run_status, file_models_v1_db_schema_run_trigger, file_models_v1_enroll_model_response, file_models_v1_sync_model_response]);
+
+/**
+ * Describes the message services.agent.v1.AgentEnrollRequest.
+ * Use `create(AgentEnrollRequestSchema)` to create a new message.
+ */
+export const AgentEnrollRequestSchema = /*@__PURE__*/
+  messageDesc(file_services_agent_v1_agent_service, 0);
+
+/**
+ * Describes the message services.agent.v1.AgentEnrollResponse.
+ * Use `create(AgentEnrollResponseSchema)` to create a new message.
+ */
+export const AgentEnrollResponseSchema = /*@__PURE__*/
+  messageDesc(file_services_agent_v1_agent_service, 1);
 
 /**
  * Describes the message services.agent.v1.AgentSyncRequest.
  * Use `create(AgentSyncRequestSchema)` to create a new message.
  */
 export const AgentSyncRequestSchema = /*@__PURE__*/
-  messageDesc(file_services_agent_v1_agent_service, 0);
+  messageDesc(file_services_agent_v1_agent_service, 2);
 
 /**
  * Describes the message services.agent.v1.AgentSyncRequest.SyncModelRun.
  * Use `create(AgentSyncRequest_SyncModelRunSchema)` to create a new message.
  */
 export const AgentSyncRequest_SyncModelRunSchema = /*@__PURE__*/
-  messageDesc(file_services_agent_v1_agent_service, 0, 0);
+  messageDesc(file_services_agent_v1_agent_service, 2, 0);
+
+/**
+ * Describes the message services.agent.v1.AgentSyncRequest.SyncModelCommandResult.
+ * Use `create(AgentSyncRequest_SyncModelCommandResultSchema)` to create a new message.
+ */
+export const AgentSyncRequest_SyncModelCommandResultSchema = /*@__PURE__*/
+  messageDesc(file_services_agent_v1_agent_service, 2, 1);
 
 /**
  * Describes the message services.agent.v1.AgentSyncResponse.
  * Use `create(AgentSyncResponseSchema)` to create a new message.
  */
 export const AgentSyncResponseSchema = /*@__PURE__*/
-  messageDesc(file_services_agent_v1_agent_service, 1);
+  messageDesc(file_services_agent_v1_agent_service, 3);
 
 /**
  * @generated from service services.agent.v1.AgentService

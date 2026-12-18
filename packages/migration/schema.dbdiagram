@@ -1,0 +1,164 @@
+{
+  "version": "4.0.0",
+  "darkMode": true,
+  "gridEnabling": false,
+  "currentViewName": null,
+  "defaultView": {
+    "detailLevel": "All",
+    "relationshipMode": "All",
+    "tablePositions": [
+      {
+        "name": "agents",
+        "schemaName": "public",
+        "x": 646.46845703125,
+        "y": 12
+      },
+      {
+        "name": "alerts",
+        "schemaName": "public",
+        "x": 1176.425,
+        "y": 12
+      },
+      {
+        "name": "commands",
+        "schemaName": "public",
+        "x": 1176.425,
+        "y": 442
+      },
+      {
+        "name": "policies",
+        "schemaName": "public",
+        "x": 1176.425,
+        "y": 808
+      },
+      {
+        "name": "recovery_kits",
+        "schemaName": "public",
+        "x": 1176.425,
+        "y": 1238
+      },
+      {
+        "name": "runs",
+        "schemaName": "public",
+        "x": 1176.425,
+        "y": 1508
+      },
+      {
+        "name": "sessions",
+        "schemaName": "public",
+        "x": 333.19384765625,
+        "y": 12
+      },
+      {
+        "name": "snapshots",
+        "schemaName": "public",
+        "x": 1176.425,
+        "y": 2226
+      },
+      {
+        "name": "worker_state",
+        "schemaName": "public",
+        "x": 12,
+        "y": 12
+      }
+    ],
+    "tableGroupCollapseStates": [],
+    "stickyNoteLayouts": [],
+    "referencePaths": [
+      {
+        "firstFieldNames": [
+          "agent_id"
+        ],
+        "firstTableName": "alerts",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "id"
+        ],
+        "secondTableName": "agents",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "agent_id"
+        ],
+        "firstTableName": "commands",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "id"
+        ],
+        "secondTableName": "agents",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "agent_id"
+        ],
+        "firstTableName": "policies",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "id"
+        ],
+        "secondTableName": "agents",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "agent_id"
+        ],
+        "firstTableName": "recovery_kits",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "id"
+        ],
+        "secondTableName": "agents",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "agent_id"
+        ],
+        "firstTableName": "runs",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "id"
+        ],
+        "secondTableName": "agents",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "agent_id"
+        ],
+        "firstTableName": "snapshots",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "id"
+        ],
+        "secondTableName": "agents",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      }
+    ],
+    "elementPositions": [],
+    "groupCollapseStates": [],
+    "linkPaths": []
+  },
+  "views": {}
+}

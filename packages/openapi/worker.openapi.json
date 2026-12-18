@@ -13,24 +13,31 @@
     }
   ],
   "paths": {
-    "/services.worker.v1.WorkerService/WorkerReport": {
+    "/services.worker.v1.WorkerService/WorkerSync": {
       "post": {
-        "operationId": "workerReport",
-        "description": "Report first-seen snapshots and problems found by the worker's jobs.",
+        "operationId": "workerSync",
+        "description": "Report provisioning results, first-seen snapshots and alert states; fetch agents to provision.",
         "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReportModelRequest"
+                "$ref": "#/components/schemas/WorkerSyncModelRequest"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "The request has succeeded."
+            "description": "The request has succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkerSyncModelResponse"
+                }
+              }
+            }
           },
           "400": {
             "description": "The server could not understand the request due to invalid syntax.",
@@ -48,6 +55,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CommonErrorError401"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The server cannot find the requested resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommonErrorError404"
                 }
               }
             }
@@ -169,6 +186,18 @@
           }
         ]
       },
+      "DbSchemaAgentStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "enrolled",
+          "ready",
+          "disabled"
+        ],
+        "x-protoforge-extra-tags": {
+          "validate": "omitempty"
+        }
+      },
       "DbSchemaAlertKind": {
         "type": "string",
         "enum": [
@@ -180,18 +209,71 @@
           "prune_failed",
           "check_failed",
           "copy_failed",
-          "wal_chain_broken"
+          "enrollment_pending",
+          "provisioning_failed",
+          "worker_missing",
+          "backup_anomaly",
+          "restore_failed"
         ],
         "x-protoforge-extra-tags": {
           "validate": "omitempty"
         }
       },
-      "ReportModelAlert": {
-        "description": "A problem the worker found.",
+      "WorkerSyncModelAgentRef": {
+        "description": "An agent the controller knows. The worker only adds repos from this list, never removes.",
         "type": "object",
         "properties": {
-          "app": {
-            "description": "App name the alert is about; empty for system-wide alerts.",
+          "agentId": {
+            "description": "The ID of the agent.",
+            "type": "string",
+            "example": "01937b4e-6f1a-7c3e-9d2b-4a5f6e7d8c9b",
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          },
+          "name": {
+            "description": "Agent name. Also the restic repo folder and the gateway login.",
+            "type": "string",
+            "example": "vaultwarden",
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          },
+          "status": {
+            "description": "pending: created, never seen. enrolled: sent its public key, waiting for the worker. ready: credentials delivered. disabled: syncs are rejected.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DbSchemaAgentStatus"
+              }
+            ],
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          },
+          "maxAgeSeconds": {
+            "description": "A run older than this means the repo is stale.",
+            "type": "integer",
+            "format": "int32",
+            "example": 10800,
+            "x-protoforge-extra-tags": {
+              "validate": "required,int32"
+            },
+            "x-protoforge-presence": true
+          }
+        },
+        "required": [
+          "agentId",
+          "name",
+          "status",
+          "maxAgeSeconds"
+        ]
+      },
+      "WorkerSyncModelAlert": {
+        "description": "The current state of a condition the worker watches.",
+        "type": "object",
+        "properties": {
+          "agent": {
+            "description": "Agent name the alert is about; absent for system-wide alerts.",
             "type": "string",
             "example": "vaultwarden",
             "x-protoforge-extra-tags": {
@@ -210,51 +292,293 @@
             }
           },
           "message": {
-            "description": "Human-readable details.",
+            "description": "Human-readable details of the latest occurrence.",
             "type": "string",
             "example": "no successful run in the last 3h",
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          },
+          "open": {
+            "description": "True while the condition holds; false resolves the open alert.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "message",
+          "open"
+        ]
+      },
+      "WorkerSyncModelProvisionFailure": {
+        "description": "An agent the worker could not provision.",
+        "type": "object",
+        "properties": {
+          "agentId": {
+            "description": "The ID of the agent.",
+            "type": "string",
+            "example": "01937b4e-6f1a-7c3e-9d2b-4a5f6e7d8c9b",
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          },
+          "message": {
+            "description": "Why provisioning failed.",
+            "type": "string",
+            "example": "repo exists; adopt it with backup-worker adopt",
             "x-protoforge-extra-tags": {
               "validate": "required"
             }
           }
         },
         "required": [
-          "kind",
+          "agentId",
           "message"
         ]
       },
-      "ReportModelRequest": {
-        "description": "What the worker found since its last report.",
+      "WorkerSyncModelProvisionRequest": {
+        "description": "An enrolled agent waiting for its repo and credentials.",
         "type": "object",
         "properties": {
+          "agentId": {
+            "description": "The ID of the agent.",
+            "type": "string",
+            "example": "01937b4e-6f1a-7c3e-9d2b-4a5f6e7d8c9b",
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          },
+          "name": {
+            "description": "Agent name. Also the restic repo folder and the gateway login.",
+            "type": "string",
+            "example": "vaultwarden",
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          },
+          "publicKey": {
+            "description": "The agent's age public key.",
+            "type": "string",
+            "example": "age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p",
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          },
+          "credentialsVersion": {
+            "description": "Credentials version to seal.",
+            "type": "integer",
+            "format": "int64",
+            "example": 1,
+            "x-protoforge-extra-tags": {
+              "validate": "required,int64"
+            },
+            "x-protoforge-presence": true
+          }
+        },
+        "required": [
+          "agentId",
+          "name",
+          "publicKey",
+          "credentialsVersion"
+        ]
+      },
+      "WorkerSyncModelProvisioned": {
+        "description": "Credentials the worker made for an enrolled agent, sealed so the controller cannot read them.",
+        "type": "object",
+        "properties": {
+          "agentId": {
+            "description": "The ID of the agent.",
+            "type": "string",
+            "example": "01937b4e-6f1a-7c3e-9d2b-4a5f6e7d8c9b",
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          },
+          "credentialsVersion": {
+            "description": "Credentials version the worker sealed.",
+            "type": "integer",
+            "format": "int64",
+            "example": 1,
+            "x-protoforge-extra-tags": {
+              "validate": "required,int64"
+            },
+            "x-protoforge-presence": true
+          },
+          "sealedCredentials": {
+            "description": "Repo URL, gateway login and agent password, sealed to the agent's key (age, ASCII armor).",
+            "type": "string",
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          },
+          "sealedRecovery": {
+            "description": "Repo locations and the recovery password, sealed to the operator's keys (age, ASCII armor).",
+            "type": "string",
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          }
+        },
+        "required": [
+          "agentId",
+          "credentialsVersion",
+          "sealedCredentials",
+          "sealedRecovery"
+        ]
+      },
+      "WorkerSyncModelRequest": {
+        "description": "What the worker did and found since its last sync.",
+        "type": "object",
+        "properties": {
+          "version": {
+            "description": "Worker build version.",
+            "type": "string",
+            "example": "0.1.0",
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          },
+          "provisioned": {
+            "description": "Agents provisioned since the last sync.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkerSyncModelProvisioned"
+            },
+            "x-protoforge-extra-tags": {
+              "validate": "omitempty"
+            }
+          },
+          "provisionFailed": {
+            "description": "Agents that could not be provisioned.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkerSyncModelProvisionFailure"
+            },
+            "x-protoforge-extra-tags": {
+              "validate": "omitempty"
+            }
+          },
           "snapshots": {
             "description": "Snapshots seen for the first time.",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ReportModelSnapshot"
+              "$ref": "#/components/schemas/WorkerSyncModelSnapshot"
             },
             "x-protoforge-extra-tags": {
               "validate": "omitempty"
             }
           },
           "alerts": {
-            "description": "New problems.",
+            "description": "Alert states.",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ReportModelAlert"
+              "$ref": "#/components/schemas/WorkerSyncModelAlert"
             },
             "x-protoforge-extra-tags": {
               "validate": "omitempty"
             }
           }
-        }
+        },
+        "required": [
+          "version"
+        ]
       },
-      "ReportModelSnapshot": {
+      "WorkerSyncModelResponse": {
+        "description": "Work for the worker and the list of agents.",
+        "type": "object",
+        "properties": {
+          "provision": {
+            "description": "Enrolled agents waiting for provisioning.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkerSyncModelProvisionRequest"
+            },
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          },
+          "agents": {
+            "description": "Every agent the controller knows.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkerSyncModelAgentRef"
+            },
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          },
+          "retention": {
+            "description": "Retention requests per agent.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkerSyncModelRetentionRequest"
+            },
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          }
+        },
+        "required": [
+          "provision",
+          "agents",
+          "retention"
+        ]
+      },
+      "WorkerSyncModelRetentionRequest": {
+        "description": "Retention an agent's policy asks for. The worker keeps at least its own minimum.",
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "Agent name.",
+            "type": "string",
+            "example": "vaultwarden",
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
+          },
+          "keepWithinSeconds": {
+            "description": "Retention request: keep every snapshot first seen within this many seconds. The worker never keeps less than its own minimum.",
+            "type": "integer",
+            "example": 1209600,
+            "x-protoforge-extra-tags": {
+              "validate": "omitempty"
+            }
+          },
+          "keepDaily": {
+            "description": "Retention request: daily snapshots to keep.",
+            "type": "integer",
+            "example": 7,
+            "x-protoforge-extra-tags": {
+              "validate": "omitempty"
+            }
+          },
+          "keepWeekly": {
+            "description": "Retention request: weekly snapshots to keep.",
+            "type": "integer",
+            "example": 4,
+            "x-protoforge-extra-tags": {
+              "validate": "omitempty"
+            }
+          },
+          "keepMonthly": {
+            "description": "Retention request: monthly snapshots to keep.",
+            "type": "integer",
+            "example": 12,
+            "x-protoforge-extra-tags": {
+              "validate": "omitempty"
+            }
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "WorkerSyncModelSnapshot": {
         "description": "A snapshot the worker has listed, with the time it first saw it.",
         "type": "object",
         "properties": {
-          "app": {
-            "description": "App name the repo belongs to.",
+          "agent": {
+            "description": "Agent name the repo belongs to.",
             "type": "string",
             "example": "vaultwarden",
             "x-protoforge-extra-tags": {
@@ -284,10 +608,36 @@
             "x-protoforge-extra-tags": {
               "validate": "required"
             }
+          },
+          "paths": {
+            "description": "Paths in the snapshot.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "/data"
+            ],
+            "x-protoforge-extra-tags": {
+              "validate": "omitempty"
+            }
+          },
+          "tags": {
+            "description": "Tags on the snapshot.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "agent:vaultwarden"
+            ],
+            "x-protoforge-extra-tags": {
+              "validate": "omitempty"
+            }
           }
         },
         "required": [
-          "app",
+          "agent",
           "snapshotId",
           "takenAt",
           "firstSeenAt"

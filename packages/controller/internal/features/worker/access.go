@@ -8,5 +8,5 @@ import (
 
 //nolint:gochecknoglobals // static policy table
 var Access = helper.AccessPolicy{
-	workerv1connect.WorkerServiceWorkerReportProcedure: helper.AccessWorker,
+	workerv1connect.WorkerServiceWorkerSyncProcedure: helper.AccessWorker,
 }

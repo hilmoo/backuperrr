@@ -8,6 +8,7 @@ import (
 	"proto/services/controller/v1/controllerv1connect"
 
 	"backuperrr/controller/internal/x/connectx"
+	"backuperrr/controller/internal/x/enumx"
 	"backuperrr/controller/internal/x/validx"
 )
 
@@ -31,7 +32,11 @@ func (h *connectHandler) RunList(
 	if errH := h.validate.ValidatePayload(req); errH != nil {
 		return nil, connectx.ConnectError(ctx, errH)
 	}
-	runs, err := h.svc.List(ctx, req.GetAppId(), int(req.GetLimit()))
+	var kind *string
+	if req.Kind != nil {
+		kind = new(enumx.ToDB(req.GetKind().String(), kindPrefix))
+	}
+	runs, err := h.svc.List(ctx, ListInput{AgentID: req.GetAgentId(), Kind: kind, Limit: int(req.GetLimit())})
 	if err != nil {
 		return nil, toConnectError(ctx, err)
 	}
@@ -40,4 +45,18 @@ func (h *connectHandler) RunList(
 		data = append(data, toProtoRun(r))
 	}
 	return &controllerv1.RunListResponse{Data: data}, nil
+}
+
+func (h *connectHandler) RunGet(
+	ctx context.Context,
+	req *controllerv1.RunGetRequest,
+) (*controllerv1.RunGetResponse, error) {
+	if errH := h.validate.ValidatePayload(req); errH != nil {
+		return nil, connectx.ConnectError(ctx, errH)
+	}
+	r, err := h.svc.Get(ctx, req.GetRunId())
+	if err != nil {
+		return nil, toConnectError(ctx, err)
+	}
+	return &controllerv1.RunGetResponse{Data: toProtoRun(r)}, nil
 }

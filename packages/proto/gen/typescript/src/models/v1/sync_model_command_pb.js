@@ -1,7 +1,7 @@
 //
 //Agent Service
 //
-//Called by each app's backup agent. Authenticated with the agent's own bearer token.
+//Called by each backup agent. Authenticated with the agent's own bearer token.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -18,7 +18,7 @@ import { file_models_v1_db_schema_command_type } from "./db_schema_command_type_
  * Describes the file models/v1/sync_model_command.proto.
  */
 export const file_models_v1_sync_model_command = /*@__PURE__*/
-  fileDesc("CiJtb2RlbHMvdjEvc3luY19tb2RlbF9jb21tYW5kLnByb3RvEgltb2RlbHMudjEiUAoQU3luY01vZGVsQ29tbWFuZBILCgJpZBibGiABKAkSLwoEdHlwZRi6ntoBIAEoDjIeLm1vZGVscy52MS5EYlNjaGVtYUNvbW1hbmRUeXBlQhpaGHByb3RvL21vZGVscy92MTttb2RlbHN2MWIGcHJvdG8z", [file_models_v1_db_schema_command_type]);
+  fileDesc("CiJtb2RlbHMvdjEvc3luY19tb2RlbF9jb21tYW5kLnByb3RvEgltb2RlbHMudjEifQoQU3luY01vZGVsQ29tbWFuZBILCgJpZBibGiABKAkSLwoEdHlwZRi6ntoBIAEoDjIeLm1vZGVscy52MS5EYlNjaGVtYUNvbW1hbmRUeXBlEhsKC3NuYXBzaG90X2lkGIrVsVAgASgJSACIAQFCDgoMX3NuYXBzaG90X2lkQhpaGHByb3RvL21vZGVscy92MTttb2RlbHN2MWIGcHJvdG8z", [file_models_v1_db_schema_command_type]);
 
 /**
  * Describes the message models.v1.SyncModelCommand.

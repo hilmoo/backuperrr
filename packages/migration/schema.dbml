@@ -1,65 +1,118 @@
+Table "agents" {
+  "id" text [primary key, not null]
+  "name" text [not null, unique, note: 'Agent name. Also the restic repo folder and the gateway login.']
+  "token_hash" text [not null, unique, note: 'Hash of the token the agent presents on enroll and sync.']
+  "status" text [not null, default: 'pending', note: 'pending: created, never seen. enrolled: sent its public key, waiting for the worker. ready: credentials delivered. disabled: syncs are rejected.']
+  "public_key" text [note: 'age X25519 recipient the agent sent on enroll.']
+  "key_fingerprint" text [note: 'Short hash of the public key, printed by the agent at start so the operator can compare.']
+  "enrolled_at" integer [note: 'When the agent last enrolled with a new key. Null before the first enrollment.']
+  "ready_at" integer [note: 'When the agent last received credentials. Null until provisioned.']
+  "enrollment_reset_at" integer [note: 'When the operator allowed the agent to enroll once more with a new key. Null when not allowed.']
+  "sealed_credentials" text [note: 'Credentials sealed by the worker to the agent\'s key (age, ASCII armor). Cleared once the agent acknowledges them.']
+  "credentials_version" integer [not null, default: 0, note: 'Bumped on every provisioning, so the agent knows whether it holds the latest credentials.']
+  "hostname" text [note: 'Host name the agent reported.']
+  "agent_version" text [note: 'Version the agent reported on its last sync.']
+  "config_json" text [note: 'Sources and hooks as reported by the agent, JSON. Read-only for the controller.']
+  "config_hash" text [note: 'SHA-256 of the reported config; the agent resends the config only when it changes.']
+  "config_changed_at" integer [note: 'When the reported config last changed.']
+  "last_sync_at" integer [note: 'When the agent last synced.']
+  "disabled_at" integer [note: 'When the agent was disabled. Null while enabled.']
+  "created_at" integer [not null, default: `(unixepoch())`]
+}
+
 Table "alerts" {
   "id" text [primary key, not null]
-  "app_id" text [note: 'App the alert is about. Null for system-wide alerts.']
+  "agent_id" text [note: 'Agent the alert is about. Null for system-wide alerts.']
   "source" text [not null, note: 'Part of the system that raised the alert.']
   "kind" text [not null, note: 'What went wrong.']
-  "message" text [not null, note: 'Human-readable details.']
+  "message" text [not null, note: 'Human-readable details of the latest occurrence.']
+  "count" integer [not null, default: 1, note: 'How many times the condition was reported while open.']
+  "last_seen_at" integer [not null, default: `(unixepoch())`, note: 'When the condition was last reported.']
+  "notified_at" integer [note: 'When a notification about the open alert was last sent. Null until the first one.']
   "resolved_at" integer [note: 'When the alert was resolved. Null while open.']
+  "resolve_notified_at" integer [note: 'When the resolve notification was sent. Null until then.']
   "created_at" integer [not null, default: `(unixepoch())`]
 
   indexes {
     ("resolved_at") [name: 'idx_alerts_resolved_at']
+    ("agent_id", "kind") [unique, name: 'uq_alerts_open_agent_id_kind']
   }
-}
-
-Table "apps" {
-  "id" text [primary key, not null]
-  "name" text [not null, unique, note: 'App name. Also the restic repo folder and the gateway login.']
-  "token_hash" text [not null, unique, note: 'Hash of the token the app\'s agent presents on sync.']
-  "agent_version" text [note: 'Version the agent reported on its last sync.']
-  "last_sync_at" integer [note: 'When the agent last synced.']
-  "created_at" integer [not null, default: `(unixepoch())`]
 }
 
 Table "commands" {
   "id" text [primary key, not null]
-  "app_id" text [not null, note: 'App whose agent receives the command.']
+  "agent_id" text [not null, note: 'Agent that receives the command.']
   "type" text [not null, note: 'What the agent should do. The list is fixed so the controller can never run arbitrary code.']
+  "snapshot_id" text [note: 'Snapshot to restore. Set only for restore.']
+  "status" text [not null, default: 'pending', note: 'pending: not yet handed out. delivered: in a sync reply. done or failed: reported back by the agent.']
+  "result" text [note: 'What the agent reported, e.g. the run ID or why it refused.']
   "delivered_at" integer [note: 'When the command was handed to the agent in a sync reply. Null while pending.']
+  "finished_at" integer [note: 'When the agent reported the result. Null until then.']
   "created_at" integer [not null, default: `(unixepoch())`]
 
   indexes {
-    ("app_id", "delivered_at") [name: 'idx_commands_app_id_delivered_at']
+    ("agent_id", "status") [name: 'idx_commands_agent_id_status']
+    ("agent_id", "created_at") [name: 'idx_commands_agent_id_created_at']
   }
 }
 
 Table "policies" {
   "id" text [primary key, not null]
-  "app_id" text [not null, note: 'App this policy belongs to.']
+  "agent_id" text [not null, note: 'Agent this policy belongs to.']
   "version" integer [not null, note: 'Increases by one on every change. The newest version is the active policy.']
   "schedule" text [not null, note: 'Cron expression the agent runs backups on.']
   "max_age_seconds" integer [not null, note: 'A run older than this raises a missing-backup alert.']
+  "enabled" integer [not null, default: true, note: 'Scheduled backups run only while enabled; run-now still works.']
+  "keep_within_seconds" integer [note: 'Retention request: keep every snapshot first seen within this many seconds. The worker never keeps less than its own minimum.']
+  "keep_daily" integer [note: 'Retention request: daily snapshots to keep.']
+  "keep_weekly" integer [note: 'Retention request: weekly snapshots to keep.']
+  "keep_monthly" integer [note: 'Retention request: monthly snapshots to keep.']
   "created_at" integer [not null, default: `(unixepoch())`]
 
   indexes {
-    ("app_id", "version") [unique]
-    ("app_id") [name: 'idx_policies_app_id']
+    ("agent_id", "version") [unique]
+    ("agent_id") [name: 'idx_policies_agent_id']
+  }
+}
+
+Table "recovery_kits" {
+  "id" text [primary key, not null]
+  "agent_id" text [not null, note: 'Agent whose repo the kit opens.']
+  "ciphertext" text [not null, note: 'Repo locations and the recovery password, sealed by the worker to the operator\'s age keys (ASCII armor).']
+  "credentials_version" integer [not null, note: 'Credentials version the kit was made with.']
+  "downloaded_at" integer [note: 'When the operator last downloaded the kit. Null until saved.']
+  "created_at" integer [not null, default: `(unixepoch())`]
+
+  indexes {
+    ("agent_id") [name: 'idx_recovery_kits_agent_id']
   }
 }
 
 Table "runs" {
   "id" text [primary key, not null, note: 'Run identifier chosen by the agent, so a resent report is a duplicate.']
-  "app_id" text [not null, note: 'App the run backed up.']
+  "agent_id" text [not null, note: 'Agent that ran it.']
+  "kind" text [not null, note: 'Backup or restore.']
+  "trigger" text [not null, note: 'What started the run.']
+  "command_id" text [note: 'Command that started the run. Null for scheduled runs.']
   "status" text [not null, note: 'Outcome of the run.']
-  "snapshot_id" text [note: 'Restic snapshot the run created. Null when it failed.']
+  "failed_step" text [note: 'Lifecycle step that failed. Null when the run succeeded.']
+  "snapshot_id" text [note: 'Restic snapshot the run created or restored.']
   "bytes_added" integer [note: 'New data restic added to the repo.']
-  "error" text [note: 'Why the run failed. Null when it succeeded.']
+  "files_new" integer [note: 'Files restic saw for the first time.']
+  "files_changed" integer [note: 'Files that changed since the parent snapshot.']
+  "total_files" integer [note: 'Files in the snapshot.']
+  "total_bytes" integer [note: 'Bytes in the snapshot.']
+  "duration_ms" integer [note: 'How long the run took.']
+  "restore_path" text [note: 'Where a restore run wrote its files on the agent host.']
+  "error" text [note: 'Why the run failed, with the tail of hook output. Null when it succeeded.']
+  "warnings" text [note: 'Non-fatal problems, such as a failed post-backup hook after a good backup.']
   "started_at" integer [not null, note: 'When the agent started the run.']
   "finished_at" integer [not null, note: 'When the agent finished the run.']
   "received_at" integer [not null, default: `(unixepoch())`, note: 'When the controller received the report.']
 
   indexes {
-    ("app_id", "finished_at") [name: 'idx_runs_app_id_finished_at']
+    ("agent_id", "finished_at") [name: 'idx_runs_agent_id_finished_at']
+    ("agent_id", "kind", "status") [name: 'idx_runs_agent_id_kind_status']
   }
 }
 
@@ -78,20 +131,29 @@ Table "sessions" {
 
 Table "snapshots" {
   "id" text [primary key, not null]
-  "app_id" text [not null, note: 'App whose repo holds the snapshot.']
+  "agent_id" text [not null, note: 'Agent whose repo holds the snapshot.']
   "snapshot_id" text [not null, note: 'Restic snapshot ID.']
   "taken_at" integer [not null, note: 'Snapshot date as written by the client. Untrusted: an agent can backdate it.']
   "first_seen_at" integer [not null, note: 'When the worker first listed the snapshot. Retention uses this, not taken_at.']
+  "paths_json" text [not null, default: '[]', note: 'Paths in the snapshot, JSON array.']
+  "tags_json" text [not null, default: '[]', note: 'Tags on the snapshot, JSON array.']
   "created_at" integer [not null, default: `(unixepoch())`]
 
   indexes {
-    ("app_id", "snapshot_id") [unique]
-    ("app_id", "first_seen_at") [name: 'idx_snapshots_app_id_first_seen_at']
+    ("agent_id", "snapshot_id") [unique]
+    ("agent_id", "first_seen_at") [name: 'idx_snapshots_agent_id_first_seen_at']
   }
 }
 
-Ref: "alerts"."app_id" > "apps"."id" [delete: cascade]
-Ref: "commands"."app_id" > "apps"."id" [delete: cascade]
-Ref: "policies"."app_id" > "apps"."id" [delete: cascade]
-Ref: "runs"."app_id" > "apps"."id" [delete: cascade]
-Ref: "snapshots"."app_id" > "apps"."id" [delete: cascade]
+Table "worker_state" {
+  "id" integer [primary key, not null, increment, note: 'Always 1: the table holds a single row.']
+  "last_sync_at" integer [not null, note: 'When the worker last synced.']
+  "version" text [not null, note: 'Version the worker reported.']
+}
+
+Ref: "alerts"."agent_id" > "agents"."id" [delete: cascade]
+Ref: "commands"."agent_id" > "agents"."id" [delete: cascade]
+Ref: "policies"."agent_id" > "agents"."id" [delete: cascade]
+Ref: "recovery_kits"."agent_id" > "agents"."id" [delete: cascade]
+Ref: "runs"."agent_id" > "agents"."id" [delete: cascade]
+Ref: "snapshots"."agent_id" > "agents"."id" [delete: cascade]

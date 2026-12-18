@@ -8,9 +8,11 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
+	"backuperrr/controller/internal/checker"
 	"backuperrr/controller/internal/config"
 	"backuperrr/controller/internal/helper"
 )
@@ -34,6 +36,19 @@ func Main(cfg config.Config, logger *slog.Logger) error {
 	errCh := make(chan error, errChBufferSize)
 
 	srv := startServer(deps, errCh)
+
+	chk := checker.New(deps.DB, deps.Notifier, checker.Config{
+		Interval:               cfg.Checker.Interval,
+		SyncMissingAfter:       cfg.Checker.SyncMissingAfter,
+		EnrollmentPendingAfter: cfg.Checker.EnrollmentPendingAfter,
+		WorkerMissingAfter:     cfg.Checker.WorkerMissingAfter,
+		ReminderInterval:       cfg.Checker.ReminderInterval,
+		DrillInterval:          cfg.Checker.DrillInterval,
+		PublicURL:              cfg.PublicURL,
+	}, deps.Logger)
+	var background sync.WaitGroup
+	background.Go(func() { chk.Run(ctx) })
+	defer background.Wait()
 
 	return awaitShutdown(ctx, deps.Logger, errCh, srv)
 }

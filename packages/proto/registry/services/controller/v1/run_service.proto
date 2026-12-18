@@ -1,7 +1,7 @@
 /*
   Controller Service
 
-  Web UI and backupctl API: apps, policies, run history and alerts.
+  Web UI and backupctl API: agents, policies, runs, snapshots, alerts and system status.
 
   The version of the OpenAPI document: 1.0.0
 
@@ -13,17 +13,34 @@ syntax = "proto3";
 package services.controller.v1;
 option go_package = "proto/services/controller/v1;controllerv1";
 
+import "models/v1/db_schema_run_kind.proto";
 import "models/v1/run_model_base.proto";
 
 service RunService {
+  rpc RunGet (RunGetRequest) returns (RunGetResponse);
+
   rpc RunList (RunListRequest) returns (RunListResponse);
 
 }
 
-message RunListRequest {
-  // The ID of the app.
+message RunGetRequest {
+  // The ID of the run.
   // @gotags: validate:"required"
-  string app_id = 337332233;
+  string run_id = 382949554;
+}
+
+message RunGetResponse {
+  models.v1.RunModelBase data = 1;
+}
+
+message RunListRequest {
+  // The ID of the agent.
+  // @gotags: validate:"required"
+  string agent_id = 395416727;
+
+  // Only runs of this kind. All kinds when absent.
+  // @gotags: validate:"omitempty"
+  optional models.v1.DbSchemaRunKind kind = 3292052;
 
   // Maximum number of runs to return.
   // @gotags: validate:"required,gte=1,lte=500,int32"

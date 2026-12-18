@@ -1,7 +1,7 @@
 //
 //Agent Service
 //
-//Called by each app's backup agent. Authenticated with the agent's own bearer token.
+//Called by each backup agent. Authenticated with the agent's own bearer token.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -38,9 +38,9 @@ export enum DbSchemaCommandType {
   CANCEL = 2,
 
   /**
-   * @generated from enum value: DB_SCHEMA_COMMAND_TYPE_SEND_INVENTORY = 3;
+   * @generated from enum value: DB_SCHEMA_COMMAND_TYPE_RESTORE = 3;
    */
-  SEND_INVENTORY = 3,
+  RESTORE = 3,
 }
 
 /**

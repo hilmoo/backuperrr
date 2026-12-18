@@ -1,7 +1,7 @@
 //
 //Controller Service
 //
-//Web UI and backupctl API: apps, policies, run history and alerts.
+//Web UI and backupctl API: agents, policies, runs, snapshots, alerts and system status.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -13,6 +13,7 @@
 
 import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import type { Message } from "@bufbuild/protobuf";
+import type { DbSchemaRunKind } from "./db_schema_run_kind_pb";
 
 /**
  * Describes the file models/v1/run_model_list_request.proto.
@@ -24,12 +25,20 @@ export declare const file_models_v1_run_model_list_request: GenFile;
  */
 export declare type RunModelListRequest = Message<"models.v1.RunModelListRequest"> & {
   /**
-   * The ID of the app.
+   * The ID of the agent.
    * @gotags: validate:"required"
    *
-   * @generated from field: string app_id = 337332233;
+   * @generated from field: string agent_id = 395416727;
    */
-  appId: string;
+  agentId: string;
+
+  /**
+   * Only runs of this kind. All kinds when absent.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: optional models.v1.DbSchemaRunKind kind = 3292052;
+   */
+  kind?: DbSchemaRunKind | undefined;
 
   /**
    * Maximum number of runs to return.

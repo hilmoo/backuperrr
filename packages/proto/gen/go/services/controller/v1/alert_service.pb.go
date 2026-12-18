@@ -1,7 +1,7 @@
 //
 //Controller Service
 //
-//Web UI and backupctl API: apps, policies, run history and alerts.
+//Web UI and backupctl API: agents, policies, runs, snapshots, alerts and system status.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -32,7 +32,12 @@ const (
 )
 
 type AlertListRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Only open alerts when true; open and resolved when false.
+	OpenOnly bool `protobuf:"varint,472453251,opt,name=open_only,json=openOnly,proto3" json:"open_only,omitempty"`
+	// Only alerts about this agent. All agents when absent.
+	// @gotags: validate:"omitempty"
+	AgentId       *string `protobuf:"bytes,395416727,opt,name=agent_id,json=agentId,proto3,oneof" json:"agent_id,omitempty" validate:"omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -65,6 +70,20 @@ func (x *AlertListRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use AlertListRequest.ProtoReflect.Descriptor instead.
 func (*AlertListRequest) Descriptor() ([]byte, []int) {
 	return file_services_controller_v1_alert_service_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *AlertListRequest) GetOpenOnly() bool {
+	if x != nil {
+		return x.OpenOnly
+	}
+	return false
+}
+
+func (x *AlertListRequest) GetAgentId() string {
+	if x != nil && x.AgentId != nil {
+		return *x.AgentId
+	}
+	return ""
 }
 
 type AlertListResponse struct {
@@ -111,16 +130,105 @@ func (x *AlertListResponse) GetData() []*v1.AlertModelBase {
 	return nil
 }
 
+type AlertResolveRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The ID of the alert.
+	// @gotags: validate:"required"
+	AlertId       string `protobuf:"bytes,4791009,opt,name=alert_id,json=alertId,proto3" json:"alert_id,omitempty" validate:"required"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AlertResolveRequest) Reset() {
+	*x = AlertResolveRequest{}
+	mi := &file_services_controller_v1_alert_service_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AlertResolveRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AlertResolveRequest) ProtoMessage() {}
+
+func (x *AlertResolveRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_services_controller_v1_alert_service_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AlertResolveRequest.ProtoReflect.Descriptor instead.
+func (*AlertResolveRequest) Descriptor() ([]byte, []int) {
+	return file_services_controller_v1_alert_service_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *AlertResolveRequest) GetAlertId() string {
+	if x != nil {
+		return x.AlertId
+	}
+	return ""
+}
+
+type AlertResolveResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AlertResolveResponse) Reset() {
+	*x = AlertResolveResponse{}
+	mi := &file_services_controller_v1_alert_service_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AlertResolveResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AlertResolveResponse) ProtoMessage() {}
+
+func (x *AlertResolveResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_services_controller_v1_alert_service_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AlertResolveResponse.ProtoReflect.Descriptor instead.
+func (*AlertResolveResponse) Descriptor() ([]byte, []int) {
+	return file_services_controller_v1_alert_service_proto_rawDescGZIP(), []int{3}
+}
+
 var File_services_controller_v1_alert_service_proto protoreflect.FileDescriptor
 
 const file_services_controller_v1_alert_service_proto_rawDesc = "" +
 	"\n" +
-	"*services/controller/v1/alert_service.proto\x12\x16services.controller.v1\x1a models/v1/alert_model_base.proto\"\x12\n" +
-	"\x10AlertListRequest\"B\n" +
+	"*services/controller/v1/alert_service.proto\x12\x16services.controller.v1\x1a models/v1/alert_model_base.proto\"d\n" +
+	"\x10AlertListRequest\x12\x1f\n" +
+	"\topen_only\x18\x83\xa1\xa4\xe1\x01 \x01(\bR\bopenOnly\x12\"\n" +
+	"\bagent_id\x18\x97\xa9Ƽ\x01 \x01(\tH\x00R\aagentId\x88\x01\x01B\v\n" +
+	"\t_agent_id\"B\n" +
 	"\x11AlertListResponse\x12-\n" +
-	"\x04data\x18\x01 \x03(\v2\x19.models.v1.AlertModelBaseR\x04data2p\n" +
+	"\x04data\x18\x01 \x03(\v2\x19.models.v1.AlertModelBaseR\x04data\"3\n" +
+	"\x13AlertResolveRequest\x12\x1c\n" +
+	"\balert_id\x18ᵤ\x02 \x01(\tR\aalertId\"\x16\n" +
+	"\x14AlertResolveResponse2\xdb\x01\n" +
 	"\fAlertService\x12`\n" +
-	"\tAlertList\x12(.services.controller.v1.AlertListRequest\x1a).services.controller.v1.AlertListResponseB+Z)proto/services/controller/v1;controllerv1b\x06proto3"
+	"\tAlertList\x12(.services.controller.v1.AlertListRequest\x1a).services.controller.v1.AlertListResponse\x12i\n" +
+	"\fAlertResolve\x12+.services.controller.v1.AlertResolveRequest\x1a,.services.controller.v1.AlertResolveResponseB+Z)proto/services/controller/v1;controllerv1b\x06proto3"
 
 var (
 	file_services_controller_v1_alert_service_proto_rawDescOnce sync.Once
@@ -134,18 +242,22 @@ func file_services_controller_v1_alert_service_proto_rawDescGZIP() []byte {
 	return file_services_controller_v1_alert_service_proto_rawDescData
 }
 
-var file_services_controller_v1_alert_service_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_services_controller_v1_alert_service_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_services_controller_v1_alert_service_proto_goTypes = []any{
-	(*AlertListRequest)(nil),  // 0: services.controller.v1.AlertListRequest
-	(*AlertListResponse)(nil), // 1: services.controller.v1.AlertListResponse
-	(*v1.AlertModelBase)(nil), // 2: models.v1.AlertModelBase
+	(*AlertListRequest)(nil),     // 0: services.controller.v1.AlertListRequest
+	(*AlertListResponse)(nil),    // 1: services.controller.v1.AlertListResponse
+	(*AlertResolveRequest)(nil),  // 2: services.controller.v1.AlertResolveRequest
+	(*AlertResolveResponse)(nil), // 3: services.controller.v1.AlertResolveResponse
+	(*v1.AlertModelBase)(nil),    // 4: models.v1.AlertModelBase
 }
 var file_services_controller_v1_alert_service_proto_depIdxs = []int32{
-	2, // 0: services.controller.v1.AlertListResponse.data:type_name -> models.v1.AlertModelBase
+	4, // 0: services.controller.v1.AlertListResponse.data:type_name -> models.v1.AlertModelBase
 	0, // 1: services.controller.v1.AlertService.AlertList:input_type -> services.controller.v1.AlertListRequest
-	1, // 2: services.controller.v1.AlertService.AlertList:output_type -> services.controller.v1.AlertListResponse
-	2, // [2:3] is the sub-list for method output_type
-	1, // [1:2] is the sub-list for method input_type
+	2, // 2: services.controller.v1.AlertService.AlertResolve:input_type -> services.controller.v1.AlertResolveRequest
+	1, // 3: services.controller.v1.AlertService.AlertList:output_type -> services.controller.v1.AlertListResponse
+	3, // 4: services.controller.v1.AlertService.AlertResolve:output_type -> services.controller.v1.AlertResolveResponse
+	3, // [3:5] is the sub-list for method output_type
+	1, // [1:3] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name
 	1, // [1:1] is the sub-list for extension extendee
 	0, // [0:1] is the sub-list for field type_name
@@ -156,13 +268,14 @@ func file_services_controller_v1_alert_service_proto_init() {
 	if File_services_controller_v1_alert_service_proto != nil {
 		return
 	}
+	file_services_controller_v1_alert_service_proto_msgTypes[0].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_services_controller_v1_alert_service_proto_rawDesc), len(file_services_controller_v1_alert_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

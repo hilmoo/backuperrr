@@ -1,7 +1,7 @@
 //
 //Controller Service
 //
-//Web UI and backupctl API: apps, policies, run history and alerts.
+//Web UI and backupctl API: agents, policies, runs, snapshots, alerts and system status.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -36,21 +36,54 @@ type RunModelBase struct {
 	// New data restic added to the repo.
 	// @gotags: validate:"omitempty,int64"
 	BytesAdded *int64 `protobuf:"varint,204130348,opt,name=bytes_added,json=bytesAdded,proto3,oneof" json:"bytes_added,omitempty" validate:"omitempty,int64"`
+	// Bytes in the snapshot.
+	// @gotags: validate:"omitempty,int64"
+	TotalBytes *int64 `protobuf:"varint,408388688,opt,name=total_bytes,json=totalBytes,proto3,oneof" json:"total_bytes,omitempty" validate:"omitempty,int64"`
+	// How long the run took.
+	// @gotags: validate:"omitempty,int64"
+	DurationMs *int64 `protobuf:"varint,478065615,opt,name=duration_ms,json=durationMs,proto3,oneof" json:"duration_ms,omitempty" validate:"omitempty,int64"`
 	// Run identifier chosen by the agent, so a resent report is a duplicate.
 	// @gotags: validate:"required,uuid"
 	Id string `protobuf:"bytes,3355,opt,name=id,proto3" json:"id,omitempty" validate:"required,uuid"`
-	// App the run backed up.
+	// Agent that ran it.
 	// @gotags: validate:"required,uuid"
-	AppId string `protobuf:"bytes,337332233,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty" validate:"required,uuid"`
+	AgentId string `protobuf:"bytes,395416727,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty" validate:"required,uuid"`
+	// Backup or restore.
+	// @gotags: validate:"required"
+	Kind DbSchemaRunKind `protobuf:"varint,3292052,opt,name=kind,proto3,enum=models.v1.DbSchemaRunKind" json:"kind,omitempty" validate:"required"`
+	// What started the run.
+	// @gotags: validate:"required"
+	Trigger DbSchemaRunTrigger `protobuf:"varint,523020873,opt,name=trigger,proto3,enum=models.v1.DbSchemaRunTrigger" json:"trigger,omitempty" validate:"required"`
+	// Command that started the run. Null for scheduled runs.
+	// @gotags: validate:"omitempty,uuid"
+	CommandId *string `protobuf:"bytes,247286416,opt,name=command_id,json=commandId,proto3,oneof" json:"command_id,omitempty" validate:"omitempty,uuid"`
 	// Outcome of the run.
 	// @gotags: validate:"required"
 	Status DbSchemaRunStatus `protobuf:"varint,355610639,opt,name=status,proto3,enum=models.v1.DbSchemaRunStatus" json:"status,omitempty" validate:"required"`
-	// Restic snapshot the run created. Null when it failed.
+	// Lifecycle step that failed. Null when the run succeeded.
+	// @gotags: validate:"omitempty"
+	FailedStep *DbSchemaRunFailedStep `protobuf:"varint,351160718,opt,name=failed_step,json=failedStep,proto3,enum=models.v1.DbSchemaRunFailedStep,oneof" json:"failed_step,omitempty" validate:"omitempty"`
+	// Restic snapshot the run created or restored.
 	// @gotags: validate:"omitempty"
 	SnapshotId *string `protobuf:"bytes,168585866,opt,name=snapshot_id,json=snapshotId,proto3,oneof" json:"snapshot_id,omitempty" validate:"omitempty"`
-	// Why the run failed. Null when it succeeded.
+	// Files restic saw for the first time.
+	// @gotags: validate:"omitempty"
+	FilesNew *int32 `protobuf:"varint,224690218,opt,name=files_new,json=filesNew,proto3,oneof" json:"files_new,omitempty" validate:"omitempty"`
+	// Files that changed since the parent snapshot.
+	// @gotags: validate:"omitempty"
+	FilesChanged *int32 `protobuf:"varint,186688278,opt,name=files_changed,json=filesChanged,proto3,oneof" json:"files_changed,omitempty" validate:"omitempty"`
+	// Files in the snapshot.
+	// @gotags: validate:"omitempty"
+	TotalFiles *int32 `protobuf:"varint,405178948,opt,name=total_files,json=totalFiles,proto3,oneof" json:"total_files,omitempty" validate:"omitempty"`
+	// Where a restore run wrote its files on the agent host.
+	// @gotags: validate:"omitempty"
+	RestorePath *string `protobuf:"bytes,38253369,opt,name=restore_path,json=restorePath,proto3,oneof" json:"restore_path,omitempty" validate:"omitempty"`
+	// Why the run failed, with the tail of hook output. Null when it succeeded.
 	// @gotags: validate:"omitempty"
 	Error *string `protobuf:"bytes,96784904,opt,name=error,proto3,oneof" json:"error,omitempty" validate:"omitempty"`
+	// Non-fatal problems, such as a failed post-backup hook after a good backup.
+	// @gotags: validate:"omitempty"
+	Warnings *string `protobuf:"bytes,498091095,opt,name=warnings,proto3,oneof" json:"warnings,omitempty" validate:"omitempty"`
 	// When the agent started the run.
 	// @gotags: validate:"required"
 	StartedAt *timestamppb.Timestamp `protobuf:"bytes,494349137,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty" validate:"required"`
@@ -101,6 +134,20 @@ func (x *RunModelBase) GetBytesAdded() int64 {
 	return 0
 }
 
+func (x *RunModelBase) GetTotalBytes() int64 {
+	if x != nil && x.TotalBytes != nil {
+		return *x.TotalBytes
+	}
+	return 0
+}
+
+func (x *RunModelBase) GetDurationMs() int64 {
+	if x != nil && x.DurationMs != nil {
+		return *x.DurationMs
+	}
+	return 0
+}
+
 func (x *RunModelBase) GetId() string {
 	if x != nil {
 		return x.Id
@@ -108,9 +155,30 @@ func (x *RunModelBase) GetId() string {
 	return ""
 }
 
-func (x *RunModelBase) GetAppId() string {
+func (x *RunModelBase) GetAgentId() string {
 	if x != nil {
-		return x.AppId
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *RunModelBase) GetKind() DbSchemaRunKind {
+	if x != nil {
+		return x.Kind
+	}
+	return DbSchemaRunKind_DB_SCHEMA_RUN_KIND_UNSPECIFIED
+}
+
+func (x *RunModelBase) GetTrigger() DbSchemaRunTrigger {
+	if x != nil {
+		return x.Trigger
+	}
+	return DbSchemaRunTrigger_DB_SCHEMA_RUN_TRIGGER_UNSPECIFIED
+}
+
+func (x *RunModelBase) GetCommandId() string {
+	if x != nil && x.CommandId != nil {
+		return *x.CommandId
 	}
 	return ""
 }
@@ -122,6 +190,13 @@ func (x *RunModelBase) GetStatus() DbSchemaRunStatus {
 	return DbSchemaRunStatus_DB_SCHEMA_RUN_STATUS_UNSPECIFIED
 }
 
+func (x *RunModelBase) GetFailedStep() DbSchemaRunFailedStep {
+	if x != nil && x.FailedStep != nil {
+		return *x.FailedStep
+	}
+	return DbSchemaRunFailedStep_DB_SCHEMA_RUN_FAILED_STEP_UNSPECIFIED
+}
+
 func (x *RunModelBase) GetSnapshotId() string {
 	if x != nil && x.SnapshotId != nil {
 		return *x.SnapshotId
@@ -129,9 +204,44 @@ func (x *RunModelBase) GetSnapshotId() string {
 	return ""
 }
 
+func (x *RunModelBase) GetFilesNew() int32 {
+	if x != nil && x.FilesNew != nil {
+		return *x.FilesNew
+	}
+	return 0
+}
+
+func (x *RunModelBase) GetFilesChanged() int32 {
+	if x != nil && x.FilesChanged != nil {
+		return *x.FilesChanged
+	}
+	return 0
+}
+
+func (x *RunModelBase) GetTotalFiles() int32 {
+	if x != nil && x.TotalFiles != nil {
+		return *x.TotalFiles
+	}
+	return 0
+}
+
+func (x *RunModelBase) GetRestorePath() string {
+	if x != nil && x.RestorePath != nil {
+		return *x.RestorePath
+	}
+	return ""
+}
+
 func (x *RunModelBase) GetError() string {
 	if x != nil && x.Error != nil {
 		return *x.Error
+	}
+	return ""
+}
+
+func (x *RunModelBase) GetWarnings() string {
+	if x != nil && x.Warnings != nil {
+		return *x.Warnings
 	}
 	return ""
 }
@@ -161,16 +271,33 @@ var File_models_v1_run_model_base_proto protoreflect.FileDescriptor
 
 const file_models_v1_run_model_base_proto_rawDesc = "" +
 	"\n" +
-	"\x1emodels/v1/run_model_base.proto\x12\tmodels.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$models/v1/db_schema_run_status.proto\"\xcf\x03\n" +
+	"\x1emodels/v1/run_model_base.proto\x12\tmodels.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a)models/v1/db_schema_run_failed_step.proto\x1a\"models/v1/db_schema_run_kind.proto\x1a$models/v1/db_schema_run_status.proto\x1a%models/v1/db_schema_run_trigger.proto\"\xe3\b\n" +
 	"\fRunModelBase\x12'\n" +
 	"\vbytes_added\x18\xac\x90\xaba \x01(\x03H\x00R\n" +
-	"bytesAdded\x88\x01\x01\x12\x0f\n" +
-	"\x02id\x18\x9b\x1a \x01(\tR\x02id\x12\x19\n" +
-	"\x06app_id\x18\x89\x90\xed\xa0\x01 \x01(\tR\x05appId\x128\n" +
-	"\x06status\x18\x8f\xe0ȩ\x01 \x01(\x0e2\x1c.models.v1.DbSchemaRunStatusR\x06status\x12'\n" +
-	"\vsnapshot_id\x18\x8aձP \x01(\tH\x01R\n" +
-	"snapshotId\x88\x01\x01\x12\x1c\n" +
-	"\x05error\x18\x88\xa4\x93. \x01(\tH\x02R\x05error\x88\x01\x01\x12=\n" +
+	"bytesAdded\x88\x01\x01\x12(\n" +
+	"\vtotal_bytes\x18Ј\xde\xc2\x01 \x01(\x03H\x01R\n" +
+	"totalBytes\x88\x01\x01\x12(\n" +
+	"\vduration_ms\x18\xcf\xe7\xfa\xe3\x01 \x01(\x03H\x02R\n" +
+	"durationMs\x88\x01\x01\x12\x0f\n" +
+	"\x02id\x18\x9b\x1a \x01(\tR\x02id\x12\x1d\n" +
+	"\bagent_id\x18\x97\xa9Ƽ\x01 \x01(\tR\aagentId\x121\n" +
+	"\x04kind\x18\x94\xf7\xc8\x01 \x01(\x0e2\x1a.models.v1.DbSchemaRunKindR\x04kind\x12;\n" +
+	"\atrigger\x18\xc9Բ\xf9\x01 \x01(\x0e2\x1d.models.v1.DbSchemaRunTriggerR\atrigger\x12%\n" +
+	"\n" +
+	"command_id\x18\x90\x95\xf5u \x01(\tH\x03R\tcommandId\x88\x01\x01\x128\n" +
+	"\x06status\x18\x8f\xe0ȩ\x01 \x01(\x0e2\x1c.models.v1.DbSchemaRunStatusR\x06status\x12J\n" +
+	"\vfailed_step\x18\x8e\x93\xb9\xa7\x01 \x01(\x0e2 .models.v1.DbSchemaRunFailedStepH\x04R\n" +
+	"failedStep\x88\x01\x01\x12'\n" +
+	"\vsnapshot_id\x18\x8aձP \x01(\tH\x05R\n" +
+	"snapshotId\x88\x01\x01\x12#\n" +
+	"\tfiles_new\x18\xaa\x80\x92k \x01(\x05H\x06R\bfilesNew\x88\x01\x01\x12+\n" +
+	"\rfiles_changed\x18\x96ƂY \x01(\x05H\aR\ffilesChanged\x88\x01\x01\x12(\n" +
+	"\vtotal_files\x18Ĕ\x9a\xc1\x01 \x01(\x05H\bR\n" +
+	"totalFiles\x88\x01\x01\x12)\n" +
+	"\frestore_path\x18\xb9\xe6\x9e\x12 \x01(\tH\tR\vrestorePath\x88\x01\x01\x12\x1c\n" +
+	"\x05error\x18\x88\xa4\x93. \x01(\tH\n" +
+	"R\x05error\x88\x01\x01\x12#\n" +
+	"\bwarnings\x18\u05c8\xc1\xed\x01 \x01(\tH\vR\bwarnings\x88\x01\x01\x12=\n" +
 	"\n" +
 	"started_at\x18\xd1\xd6\xdc\xeb\x01 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12?\n" +
 	"\vfinished_at\x18\xa2\x86\x92\x85\x01 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
@@ -178,8 +305,18 @@ const file_models_v1_run_model_base_proto_rawDesc = "" +
 	"\vreceived_at\x18\xb2\xa1\xe3\xea\x01 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"receivedAtB\x0e\n" +
 	"\f_bytes_addedB\x0e\n" +
-	"\f_snapshot_idB\b\n" +
-	"\x06_errorB\x1aZ\x18proto/models/v1;modelsv1b\x06proto3"
+	"\f_total_bytesB\x0e\n" +
+	"\f_duration_msB\r\n" +
+	"\v_command_idB\x0e\n" +
+	"\f_failed_stepB\x0e\n" +
+	"\f_snapshot_idB\f\n" +
+	"\n" +
+	"_files_newB\x10\n" +
+	"\x0e_files_changedB\x0e\n" +
+	"\f_total_filesB\x0f\n" +
+	"\r_restore_pathB\b\n" +
+	"\x06_errorB\v\n" +
+	"\t_warningsB\x1aZ\x18proto/models/v1;modelsv1b\x06proto3"
 
 var (
 	file_models_v1_run_model_base_proto_rawDescOnce sync.Once
@@ -196,19 +333,25 @@ func file_models_v1_run_model_base_proto_rawDescGZIP() []byte {
 var file_models_v1_run_model_base_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
 var file_models_v1_run_model_base_proto_goTypes = []any{
 	(*RunModelBase)(nil),          // 0: models.v1.RunModelBase
-	(DbSchemaRunStatus)(0),        // 1: models.v1.DbSchemaRunStatus
-	(*timestamppb.Timestamp)(nil), // 2: google.protobuf.Timestamp
+	(DbSchemaRunKind)(0),          // 1: models.v1.DbSchemaRunKind
+	(DbSchemaRunTrigger)(0),       // 2: models.v1.DbSchemaRunTrigger
+	(DbSchemaRunStatus)(0),        // 3: models.v1.DbSchemaRunStatus
+	(DbSchemaRunFailedStep)(0),    // 4: models.v1.DbSchemaRunFailedStep
+	(*timestamppb.Timestamp)(nil), // 5: google.protobuf.Timestamp
 }
 var file_models_v1_run_model_base_proto_depIdxs = []int32{
-	1, // 0: models.v1.RunModelBase.status:type_name -> models.v1.DbSchemaRunStatus
-	2, // 1: models.v1.RunModelBase.started_at:type_name -> google.protobuf.Timestamp
-	2, // 2: models.v1.RunModelBase.finished_at:type_name -> google.protobuf.Timestamp
-	2, // 3: models.v1.RunModelBase.received_at:type_name -> google.protobuf.Timestamp
-	4, // [4:4] is the sub-list for method output_type
-	4, // [4:4] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	1, // 0: models.v1.RunModelBase.kind:type_name -> models.v1.DbSchemaRunKind
+	2, // 1: models.v1.RunModelBase.trigger:type_name -> models.v1.DbSchemaRunTrigger
+	3, // 2: models.v1.RunModelBase.status:type_name -> models.v1.DbSchemaRunStatus
+	4, // 3: models.v1.RunModelBase.failed_step:type_name -> models.v1.DbSchemaRunFailedStep
+	5, // 4: models.v1.RunModelBase.started_at:type_name -> google.protobuf.Timestamp
+	5, // 5: models.v1.RunModelBase.finished_at:type_name -> google.protobuf.Timestamp
+	5, // 6: models.v1.RunModelBase.received_at:type_name -> google.protobuf.Timestamp
+	7, // [7:7] is the sub-list for method output_type
+	7, // [7:7] is the sub-list for method input_type
+	7, // [7:7] is the sub-list for extension type_name
+	7, // [7:7] is the sub-list for extension extendee
+	0, // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_models_v1_run_model_base_proto_init() }
@@ -216,7 +359,10 @@ func file_models_v1_run_model_base_proto_init() {
 	if File_models_v1_run_model_base_proto != nil {
 		return
 	}
+	file_models_v1_db_schema_run_failed_step_proto_init()
+	file_models_v1_db_schema_run_kind_proto_init()
 	file_models_v1_db_schema_run_status_proto_init()
+	file_models_v1_db_schema_run_trigger_proto_init()
 	file_models_v1_run_model_base_proto_msgTypes[0].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

@@ -9,61 +9,165 @@ import (
 	"context"
 )
 
+const bumpAlert = `-- name: BumpAlert :exec
+UPDATE
+    alerts
+SET count = count + 1,
+    last_seen_at = ?1,
+    message = ?2
+WHERE id = ?3
+`
+
+type BumpAlertParams struct {
+	Now     int64  `json:"now"`
+	Message string `json:"message"`
+	ID      string `json:"id"`
+}
+
+func (q *Queries) BumpAlert(ctx context.Context, arg BumpAlertParams) error {
+	_, err := q.db.ExecContext(ctx, bumpAlert, arg.Now, arg.Message, arg.ID)
+	return err
+}
+
 const createAlert = `-- name: CreateAlert :exec
-INSERT INTO alerts(id, app_id, source, kind, message)
-    VALUES (?1, ?2, ?3, ?4, ?5)
+INSERT INTO alerts(id, agent_id, source, kind, message, last_seen_at)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6)
 `
 
 type CreateAlertParams struct {
 	ID      string  `json:"id"`
-	AppID   *string `json:"app_id"`
+	AgentID *string `json:"agent_id"`
 	Source  string  `json:"source"`
 	Kind    string  `json:"kind"`
 	Message string  `json:"message"`
+	Now     int64   `json:"now"`
 }
 
 func (q *Queries) CreateAlert(ctx context.Context, arg CreateAlertParams) error {
 	_, err := q.db.ExecContext(ctx, createAlert,
 		arg.ID,
-		arg.AppID,
+		arg.AgentID,
 		arg.Source,
 		arg.Kind,
 		arg.Message,
+		arg.Now,
 	)
 	return err
 }
 
-const listOpenAlerts = `-- name: ListOpenAlerts :many
-SELECT id,
-    app_id,
-    source,
-    kind,
-    message,
-    resolved_at,
-    created_at
+const getAlert = `-- name: GetAlert :one
+SELECT id, agent_id, source, kind, message, count, last_seen_at, notified_at, resolved_at, resolve_notified_at, created_at
 FROM alerts
-WHERE resolved_at IS NULL
-ORDER BY created_at DESC,
-    id DESC
+WHERE id = ?1
 `
 
-func (q *Queries) ListOpenAlerts(ctx context.Context) ([]Alert, error) {
-	rows, err := q.db.QueryContext(ctx, listOpenAlerts)
+func (q *Queries) GetAlert(ctx context.Context, id string) (Alert, error) {
+	row := q.db.QueryRowContext(ctx, getAlert, id)
+	var i Alert
+	err := row.Scan(
+		&i.ID,
+		&i.AgentID,
+		&i.Source,
+		&i.Kind,
+		&i.Message,
+		&i.Count,
+		&i.LastSeenAt,
+		&i.NotifiedAt,
+		&i.ResolvedAt,
+		&i.ResolveNotifiedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getOpenAlert = `-- name: GetOpenAlert :one
+SELECT id, agent_id, source, kind, message, count, last_seen_at, notified_at, resolved_at, resolve_notified_at, created_at
+FROM alerts
+WHERE agent_id IS ?1
+    AND kind = ?2
+    AND resolved_at IS NULL
+`
+
+type GetOpenAlertParams struct {
+	AgentID *string `json:"agent_id"`
+	Kind    string  `json:"kind"`
+}
+
+func (q *Queries) GetOpenAlert(ctx context.Context, arg GetOpenAlertParams) (Alert, error) {
+	row := q.db.QueryRowContext(ctx, getOpenAlert, arg.AgentID, arg.Kind)
+	var i Alert
+	err := row.Scan(
+		&i.ID,
+		&i.AgentID,
+		&i.Source,
+		&i.Kind,
+		&i.Message,
+		&i.Count,
+		&i.LastSeenAt,
+		&i.NotifiedAt,
+		&i.ResolvedAt,
+		&i.ResolveNotifiedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const listAlerts = `-- name: ListAlerts :many
+SELECT al.id, al.agent_id, al.source, al.kind, al.message, al.count, al.last_seen_at, al.notified_at, al.resolved_at, al.resolve_notified_at, al.created_at,
+    a.name AS agent_name
+FROM alerts al
+    LEFT JOIN agents a ON a.id = al.agent_id
+WHERE (CAST(?1 AS boolean) = 0
+    OR al.resolved_at IS NULL)
+AND (CAST(?2 AS text) IS NULL
+    OR al.agent_id = ?2)
+ORDER BY al.last_seen_at DESC,
+    al.id DESC
+LIMIT 500
+`
+
+type ListAlertsParams struct {
+	OpenOnly bool    `json:"open_only"`
+	AgentID  *string `json:"agent_id"`
+}
+
+type ListAlertsRow struct {
+	ID                string  `json:"id"`
+	AgentID           *string `json:"agent_id"`
+	Source            string  `json:"source"`
+	Kind              string  `json:"kind"`
+	Message           string  `json:"message"`
+	Count             int64   `json:"count"`
+	LastSeenAt        int64   `json:"last_seen_at"`
+	NotifiedAt        *int64  `json:"notified_at"`
+	ResolvedAt        *int64  `json:"resolved_at"`
+	ResolveNotifiedAt *int64  `json:"resolve_notified_at"`
+	CreatedAt         int64   `json:"created_at"`
+	AgentName         *string `json:"agent_name"`
+}
+
+func (q *Queries) ListAlerts(ctx context.Context, arg ListAlertsParams) ([]ListAlertsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAlerts, arg.OpenOnly, arg.AgentID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Alert
+	var items []ListAlertsRow
 	for rows.Next() {
-		var i Alert
+		var i ListAlertsRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.AppID,
+			&i.AgentID,
 			&i.Source,
 			&i.Kind,
 			&i.Message,
+			&i.Count,
+			&i.LastSeenAt,
+			&i.NotifiedAt,
 			&i.ResolvedAt,
+			&i.ResolveNotifiedAt,
 			&i.CreatedAt,
+			&i.AgentName,
 		); err != nil {
 			return nil, err
 		}
@@ -76,4 +180,144 @@ func (q *Queries) ListOpenAlerts(ctx context.Context) ([]Alert, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const listAlertsToNotify = `-- name: ListAlertsToNotify :many
+SELECT al.id, al.agent_id, al.source, al.kind, al.message, al.count, al.last_seen_at, al.notified_at, al.resolved_at, al.resolve_notified_at, al.created_at,
+    a.name AS agent_name
+FROM alerts al
+    LEFT JOIN agents a ON a.id = al.agent_id
+WHERE (al.resolved_at IS NULL
+    AND (al.notified_at IS NULL
+        OR al.notified_at <= CAST(?1 AS integer)))
+    OR (al.resolved_at IS NOT NULL
+        AND al.notified_at IS NOT NULL
+        AND al.resolve_notified_at IS NULL)
+ORDER BY al.created_at
+`
+
+type ListAlertsToNotifyRow struct {
+	ID                string  `json:"id"`
+	AgentID           *string `json:"agent_id"`
+	Source            string  `json:"source"`
+	Kind              string  `json:"kind"`
+	Message           string  `json:"message"`
+	Count             int64   `json:"count"`
+	LastSeenAt        int64   `json:"last_seen_at"`
+	NotifiedAt        *int64  `json:"notified_at"`
+	ResolvedAt        *int64  `json:"resolved_at"`
+	ResolveNotifiedAt *int64  `json:"resolve_notified_at"`
+	CreatedAt         int64   `json:"created_at"`
+	AgentName         *string `json:"agent_name"`
+}
+
+func (q *Queries) ListAlertsToNotify(ctx context.Context, remindBefore int64) ([]ListAlertsToNotifyRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAlertsToNotify, remindBefore)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAlertsToNotifyRow
+	for rows.Next() {
+		var i ListAlertsToNotifyRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AgentID,
+			&i.Source,
+			&i.Kind,
+			&i.Message,
+			&i.Count,
+			&i.LastSeenAt,
+			&i.NotifiedAt,
+			&i.ResolvedAt,
+			&i.ResolveNotifiedAt,
+			&i.CreatedAt,
+			&i.AgentName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const markAlertNotified = `-- name: MarkAlertNotified :exec
+UPDATE
+    alerts
+SET notified_at = ?1
+WHERE id = ?2
+`
+
+type MarkAlertNotifiedParams struct {
+	Now *int64 `json:"now"`
+	ID  string `json:"id"`
+}
+
+func (q *Queries) MarkAlertNotified(ctx context.Context, arg MarkAlertNotifiedParams) error {
+	_, err := q.db.ExecContext(ctx, markAlertNotified, arg.Now, arg.ID)
+	return err
+}
+
+const markAlertResolveNotified = `-- name: MarkAlertResolveNotified :exec
+UPDATE
+    alerts
+SET resolve_notified_at = ?1
+WHERE id = ?2
+`
+
+type MarkAlertResolveNotifiedParams struct {
+	Now *int64 `json:"now"`
+	ID  string `json:"id"`
+}
+
+func (q *Queries) MarkAlertResolveNotified(ctx context.Context, arg MarkAlertResolveNotifiedParams) error {
+	_, err := q.db.ExecContext(ctx, markAlertResolveNotified, arg.Now, arg.ID)
+	return err
+}
+
+const resolveAlertByID = `-- name: ResolveAlertByID :execrows
+UPDATE
+    alerts
+SET resolved_at = ?1
+WHERE id = ?2
+    AND resolved_at IS NULL
+`
+
+type ResolveAlertByIDParams struct {
+	Now *int64 `json:"now"`
+	ID  string `json:"id"`
+}
+
+func (q *Queries) ResolveAlertByID(ctx context.Context, arg ResolveAlertByIDParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, resolveAlertByID, arg.Now, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const resolveOpenAlert = `-- name: ResolveOpenAlert :exec
+UPDATE
+    alerts
+SET resolved_at = ?1
+WHERE agent_id IS ?2
+    AND kind = ?3
+    AND resolved_at IS NULL
+`
+
+type ResolveOpenAlertParams struct {
+	Now     *int64  `json:"now"`
+	AgentID *string `json:"agent_id"`
+	Kind    string  `json:"kind"`
+}
+
+func (q *Queries) ResolveOpenAlert(ctx context.Context, arg ResolveOpenAlertParams) error {
+	_, err := q.db.ExecContext(ctx, resolveOpenAlert, arg.Now, arg.AgentID, arg.Kind)
+	return err
 }

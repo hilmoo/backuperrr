@@ -1,7 +1,7 @@
 //
 //Agent Service
 //
-//Called by each app's backup agent. Authenticated with the agent's own bearer token.
+//Called by each backup agent. Authenticated with the agent's own bearer token.
 //
 //The version of the OpenAPI document: 1.0.0
 //
@@ -39,6 +39,14 @@ export declare type SyncModelCommand = Message<"models.v1.SyncModelCommand"> & {
    * @generated from field: models.v1.DbSchemaCommandType type = 3575610;
    */
   type: DbSchemaCommandType;
+
+  /**
+   * Snapshot to restore. Set only for restore.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: optional string snapshot_id = 168585866;
+   */
+  snapshotId?: string | undefined;
 };
 
 /**
