@@ -6,6 +6,6 @@ use (
 	./packages/controller
 	./packages/pkg
 	./packages/proto/gen/go
-	./packages/tools
+	./tools
 	./packages/worker
 )

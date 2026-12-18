@@ -41,36 +41,36 @@ scripts/     protoforge shim, kill-orphans.sh
 
 All Go modules are in `go.work` and share the root `.golangci.yml`.
 
-| Path | Purpose |
-|---|---|
-| `packages/migration/src/schema/<table>.ts` | One `sqliteTable` per file; `_columns.ts` holds the shared `id` / `createdAt` columns |
-| `packages/openapi/src/controller/<feature>/` | Controller feature `interface` (main.tsp) + models (model.tsp) |
-| `packages/openapi/src/agent/`, `packages/openapi/src/worker/` | Single-interface specs for the agent and worker |
-| `packages/controller/internal/db/queries/<entity>.sql` | Hand-written sqlc queries (SQLite syntax, `sqlc.arg(name)`) |
-| `packages/controller/internal/features/<feature>/` | Handler, service, repository, errors, access policy |
-| `packages/controller/internal/app/handler.go` | `RegisterConnect`: Provide each feature, register its handler, merge access policies |
-| `packages/controller/internal/helper/auth.go` | Access levels: admin (default), public, agent, worker |
-| `packages/agent/internal/driver/` | `Driver` interface; one package per app type |
-| `packages/worker/internal/retention/` | First-seen retention and skew detection (pure, unit-tested) |
-| `packages/pkg/restic/` | `restic ... --json` runner used by agent, worker and backupctl |
+| Path                                                          | Purpose                                                                               |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `packages/migration/src/schema/<table>.ts`                    | One `sqliteTable` per file; `_columns.ts` holds the shared `id` / `createdAt` columns |
+| `packages/openapi/src/controller/<feature>/`                  | Controller feature `interface` (main.tsp) + models (model.tsp)                        |
+| `packages/openapi/src/agent/`, `packages/openapi/src/worker/` | Single-interface specs for the agent and worker                                       |
+| `packages/controller/internal/db/queries/<entity>.sql`        | Hand-written sqlc queries (SQLite syntax, `sqlc.arg(name)`)                           |
+| `packages/controller/internal/features/<feature>/`            | Handler, service, repository, errors, access policy                                   |
+| `packages/controller/internal/app/handler.go`                 | `RegisterConnect`: Provide each feature, register its handler, merge access policies  |
+| `packages/controller/internal/helper/auth.go`                 | Access levels: admin (default), public, agent, worker                                 |
+| `packages/agent/internal/driver/`                             | `Driver` interface; one package per app type                                          |
+| `packages/worker/internal/retention/`                         | First-seen retention and skew detection (pure, unit-tested)                           |
+| `packages/pkg/restic/`                                        | `restic ... --json` runner used by agent, worker and backupctl                        |
 
 ### Naming
 
 Pick one singular feature name and use it in every layer:
 
-| Layer | Convention | Example |
-|---|---|---|
-| Table / Drizzle file | plural snake_case | `runs`, `schema/runs.ts` |
-| Query file | singular entity | `queries/run.sql` |
-| TypeSpec folder, Go package, frontend folder | feature name | `packages/openapi/src/controller/run`, `features/run` |
-| Connect service | `<Feature>Service` | `RunService` |
-| RPC / route | `<Feature><Op>` (feature first) | `RunList`, `AppPolicyUpdate` |
+| Layer                                        | Convention                      | Example                                               |
+| -------------------------------------------- | ------------------------------- | ----------------------------------------------------- |
+| Table / Drizzle file                         | plural snake_case               | `runs`, `schema/runs.ts`                              |
+| Query file                                   | singular entity                 | `queries/run.sql`                                     |
+| TypeSpec folder, Go package, frontend folder | feature name                    | `packages/openapi/src/controller/run`, `features/run` |
+| Connect service                              | `<Feature>Service`              | `RunService`                                          |
+| RPC / route                                  | `<Feature><Op>` (feature first) | `RunList`, `AppPolicyUpdate`                          |
 
 Query names in `.sql` are verb-first (`ListRunsByApp`, `InsertRunIgnoringDuplicate`).
 
 Root tooling: `Taskfile.yml` (+ one per package, Go modules share `.task/go-common.yml`),
 `protoforge.yaml` (generation pipeline), `.task/protoforge.yml` (vendored protoforge tasks),
-`devbox.jsonc` (runtimes, restic, rclone and CLIs), `packages/tools/go.mod` (Go codegen tools, run with
+`devbox.jsonc` (runtimes, restic, rclone and CLIs), `tools/go.mod` (Go codegen tools, run with
 `go tool`), `.lefthook.yml`, `.github/workflows/ci.yml`, `Dockerfile` (targets `controller`,
 `worker`, `agent`), `compose.yaml` (the backup box), `zellij-dev.kdl`.
 
@@ -82,18 +82,19 @@ Drizzle schema ─► SQL migrations ─► sqlc Go (controller)
                                          └── controller only ──► zod schemas (orval)
 ```
 
-| Source (edit this) | Generated (do not edit) |
-|---|---|
-| `packages/migration/src/schema/` | `packages/migration/drizzle/`, `packages/migration/schema.dbml`, `packages/controller/internal/db/migration/migrations/`, `packages/openapi/src/_generated/db.tsp` |
-| `packages/openapi/src/` | `packages/openapi/*.openapi.json`, `packages/proto/registry/`, `packages/proto/gen/` |
-| `packages/controller/internal/db/queries/` + migrations | `packages/controller/internal/db/sqlc/` |
-| `packages/openapi/controller.openapi.json` | `packages/frontend/src/api/schemas/` |
-| `packages/frontend/src/routes/` | `packages/frontend/src/routeTree.gen.ts` |
+| Source (edit this)                                      | Generated (do not edit)                                                                                                                                            |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/migration/src/schema/`                        | `packages/migration/drizzle/`, `packages/migration/schema.dbml`, `packages/controller/internal/db/migration/migrations/`, `packages/openapi/src/_generated/db.tsp` |
+| `packages/openapi/src/`                                 | `packages/openapi/*.openapi.json`, `packages/proto/registry/`, `packages/proto/gen/`                                                                               |
+| `packages/controller/internal/db/queries/` + migrations | `packages/controller/internal/db/sqlc/`                                                                                                                            |
+| `packages/openapi/controller.openapi.json`              | `packages/frontend/src/api/schemas/`                                                                                                                               |
+| `packages/frontend/src/routes/`                         | `packages/frontend/src/routeTree.gen.ts`                                                                                                                           |
 
 Generated files are committed. Fix the source or generator config and regenerate; a hand
 edit is overwritten next run and fails CI drift checks. Never hand-write a migration.
 
 Known generator quirks (handle them in the source):
+
 - SQLite `integer` becomes `int32` in TypeSpec. Redeclare a field as `int64` in the model
   when it can exceed 2^31 (bytes, sizes).
 - protoforge's `go_tags` emit `validate:"int32"` / `"int64"`; `validx` registers both as no-ops.
@@ -106,14 +107,14 @@ Run `task --list` for the full set. Namespaces: `gen:`, `controller:`, `agent:`,
 
 **Codegen** (`gen:*` from `.task/protoforge.yml`):
 
-| Command | Does | Needs DB? |
-|---|---|---|
-| `task gen:all` | `gen:sql` then `gen:api` | yes (SQLite file) |
-| `task gen:sql` | Drizzle generate + **push to the dev SQLite DB**, sync migrations into the controller, then `task controller:gen-sql` | yes |
-| `task gen:api` | TypeSpec → 3 OpenAPI docs → .proto → buf (Go + TS) → orval | no |
-| `task gen:preview` | Drizzle → DBML + OpenAPI only | no |
-| `task gen:verify` | CI-style drift check | no |
-| `task controller:gen-sql` | format queries, then sqlc only | no |
+| Command                   | Does                                                                                                                  | Needs DB?         |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| `task gen:all`            | `gen:sql` then `gen:api`                                                                                              | yes (SQLite file) |
+| `task gen:sql`            | Drizzle generate + **push to the dev SQLite DB**, sync migrations into the controller, then `task controller:gen-sql` | yes               |
+| `task gen:api`            | TypeSpec → 3 OpenAPI docs → .proto → buf (Go + TS) → orval                                                            | no                |
+| `task gen:preview`        | Drizzle → DBML + OpenAPI only                                                                                         | no                |
+| `task gen:verify`         | CI-style drift check                                                                                                  | no                |
+| `task controller:gen-sql` | format queries, then sqlc only                                                                                        | no                |
 
 The dev database is `data/controller.db` (`DATABASE_URL=file:../data/controller.db`, relative
 to `migration/` and `controller/`). `push` keeps it in sync. `task controller:migrate-*` is
@@ -121,6 +122,7 @@ for production databases only; the controller image runs `migrate up` on start
 (`MIGRATE_ON_START=true`).
 
 **Dev:**
+
 - `task controller` (`:8080`, serves `/api` and proxies Vite), `task frontend` (`:3000`),
   `task agent`, `task worker`. `task dev` runs all four in zellij.
 - The devcontainer runs an append-only rclone gateway on `:8321` (login `dev`/`dev`, repo
