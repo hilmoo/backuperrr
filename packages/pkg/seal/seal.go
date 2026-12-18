@@ -29,8 +29,11 @@ type AgentCredentials struct {
 }
 
 type RecoveryKit struct {
-	Agent              string `json:"agent"`
-	Repository         string `json:"repository"`
+	Agent      string `json:"agent"`
+	Repository string `json:"repository"`
+	// GatewayRepository holds the agent's append-only gateway login. Kits sealed before it
+	// existed leave it empty.
+	GatewayRepository  string `json:"gateway_repository,omitempty"`
 	CopyRepository     string `json:"copy_repository,omitempty"`
 	RecoveryPassword   string `json:"recovery_password"`
 	CredentialsVersion int64  `json:"credentials_version"`

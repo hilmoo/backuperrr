@@ -111,31 +111,43 @@ func Parse(b []byte, drivers driver.Registry) (Config, error) {
 		Schedule:     f.Schedule,
 		RestoreDir:   filepath.Clean(f.RestoreDir),
 		KeepRestores: f.KeepRestores,
-		Sources:      make([]lifecycle.NamedSource, 0, len(f.Sources)),
-		Hooks:        toLifecycleHooks(f.Hooks),
+		Sources:      nil,
+		Hooks:        ToLifecycleHooks(f.Hooks),
 		Reported: Reported{
 			Schedule:     f.Schedule,
 			RestoreDir:   f.RestoreDir,
 			KeepRestores: f.KeepRestores,
-			Sources:      make([]ReportedSource, 0, len(f.Sources)),
+			Sources:      nil,
 			Hooks:        f.Hooks,
 		},
 	}
-	for i := range f.Sources {
-		src, reported, err := parseSource(&f.Sources[i], drivers)
-		if err != nil {
-			return Config{}, fmt.Errorf("agent.yaml: sources[%d]: %w", i, err)
-		}
-		if slices.ContainsFunc(cfg.Sources, func(s lifecycle.NamedSource) bool { return s.Name == reported.Name }) {
-			return Config{}, fmt.Errorf("agent.yaml: source name %q is used twice", reported.Name)
-		}
-		cfg.Sources = append(cfg.Sources, src)
-		cfg.Reported.Sources = append(cfg.Reported.Sources, reported)
+	var err error
+	if cfg.Sources, cfg.Reported.Sources, err = ParseSources(f.Sources, drivers); err != nil {
+		return Config{}, fmt.Errorf("agent.yaml: %w", err)
 	}
-	if err := checkRestoreDir(cfg); err != nil {
+	if err = checkRestoreDir(cfg); err != nil {
 		return Config{}, err
 	}
 	return cfg, nil
+}
+
+// ParseSources builds each `{name, driver, <driver>: settings}` mapping strictly and rejects
+// duplicate names.
+func ParseSources(nodes []yaml.Node, drivers driver.Registry) ([]lifecycle.NamedSource, []ReportedSource, error) {
+	sources := make([]lifecycle.NamedSource, 0, len(nodes))
+	reported := make([]ReportedSource, 0, len(nodes))
+	for i := range nodes {
+		src, rep, err := parseSource(&nodes[i], drivers)
+		if err != nil {
+			return nil, nil, fmt.Errorf("sources[%d]: %w", i, err)
+		}
+		if slices.ContainsFunc(sources, func(s lifecycle.NamedSource) bool { return s.Name == rep.Name }) {
+			return nil, nil, fmt.Errorf("source name %q is used twice", rep.Name)
+		}
+		sources = append(sources, src)
+		reported = append(reported, rep)
+	}
+	return sources, reported, nil
 }
 
 func parseSource(node *yaml.Node, drivers driver.Registry) (lifecycle.NamedSource, ReportedSource, error) {
@@ -188,7 +200,7 @@ func checkRestoreDir(cfg Config) error {
 	return nil
 }
 
-func toLifecycleHooks(h Hooks) lifecycle.Hooks {
+func ToLifecycleHooks(h Hooks) lifecycle.Hooks {
 	conv := func(in []Hook) []lifecycle.Hook {
 		out := make([]lifecycle.Hook, 0, len(in))
 		for _, x := range in {

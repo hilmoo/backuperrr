@@ -70,6 +70,14 @@ export declare type SystemModelStatus = Message<"models.v1.SystemModelStatus"> &
    * @generated from field: string public_url = 294210204;
    */
   publicUrl: string;
+
+  /**
+   * Agent image reference for the docker commands the UI shows.
+   * @gotags: validate:"required"
+   *
+   * @generated from field: string agent_image = 375338916;
+   */
+  agentImage: string;
 };
 
 /**

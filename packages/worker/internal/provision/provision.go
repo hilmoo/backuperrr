@@ -187,7 +187,7 @@ func (p *Provisioner) seal(r *store.Repo) error {
 		}
 	}
 	r.SealedRecovery, err = seal.Seal(seal.RecoveryKit{
-		Agent: r.Name, Repository: r.Repository, CopyRepository: r.CopyRepository,
+		Agent: r.Name, Repository: r.Repository, GatewayRepository: gatewayRepo, CopyRepository: r.CopyRepository,
 		RecoveryPassword: recoveryPw, CredentialsVersion: r.CredentialsVersion,
 	}, p.Config.RecoveryRecipients...)
 	return err

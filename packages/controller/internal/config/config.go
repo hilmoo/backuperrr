@@ -28,6 +28,8 @@ type Config struct {
 	MigrateOnStart bool   `env:"MIGRATE_ON_START"`
 
 	PublicURL string `env:"PUBLIC_URL" envDefault:"http://localhost:8080"`
+	// AgentImage is the agent image reference the UI puts in its docker commands.
+	AgentImage string `env:"AGENT_IMAGE" envDefault:"backuperrr-agent:latest"`
 
 	Notify  Notify  `envPrefix:"NOTIFY_"`
 	Checker Checker `envPrefix:"CHECK_"`

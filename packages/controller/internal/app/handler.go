@@ -79,6 +79,7 @@ func RegisterConnect(handleArg helper.HandlerParams, mux *http.ServeMux) []strin
 		Settings: system.Settings{
 			Version:            buildinfo.Version,
 			PublicURL:          cfg.PublicURL,
+			AgentImage:         cfg.AgentImage,
 			WorkerMissingAfter: cfg.Checker.WorkerMissingAfter,
 		},
 	})

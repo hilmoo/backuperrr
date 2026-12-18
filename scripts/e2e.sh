@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Needs go, restic, rclone, curl and jq. Uses its own temp dir and ports, not data/.
+# Needs go, restic, rclone, curl, jq and sqlite3. Uses its own temp dir and ports, not data/.
 set -euo pipefail
 unset RESTIC_REPOSITORY RESTIC_PASSWORD RESTIC_PASSWORD_FILE AGENT_MANIFEST WORKER_SCRATCH_DIR
 
@@ -23,7 +23,7 @@ trap cleanup EXIT
 on_fail() { for f in "$WORK"/*.log; do echo "--- $f"; tail -n 30 "$f"; done; }
 
 log "build"
-mkdir -p "$WORK"/{bin,storage,auth,data,restore,agent,worker}
+mkdir -p "$WORK"/{bin,storage,auth,data,app,restore,agent,worker}
 (cd "$ROOT" && go build -o "$WORK/bin/controller" ./packages/controller/cmd \
   && go build -o "$WORK/bin/worker" ./packages/worker/cmd \
   && go build -o "$WORK/bin/agent" ./packages/agent/cmd \
@@ -32,6 +32,7 @@ touch "$WORK/auth/htpasswd"
 "$WORK/bin/backupctl" keygen --out "$WORK/operator.key" --pub "$WORK/operator.pub" >/dev/null
 "$WORK/bin/backupctl" keygen --out "$WORK/worker/identity.age" >/dev/null
 echo "hello" > "$WORK/data/hello.txt"
+sqlite3 "$WORK/app/app.sqlite3" "CREATE TABLE t (v TEXT); INSERT INTO t VALUES ('kept');"
 
 log "start controller and gateway"
 DATABASE_URL="file:$WORK/controller.db" MIGRATE_ON_START=true SECRET=e2e-secret ADMIN_PASSWORD=e2e-admin \
@@ -74,6 +75,7 @@ schedule: "0 3 * * *"
 restore_dir: $WORK/restore
 sources:
   - { name: data, driver: files, files: { paths: [$WORK/data] } }
+  - { name: app, driver: sqlite, sqlite: { path: $WORK/app/app.sqlite3 } }
 YAML
 AGENT_CONTROLLER_URL="$API" AGENT_TOKEN="$TOKEN" AGENT_CONFIG="$WORK/agent.yaml" \
   AGENT_STATE_DIR="$WORK/agent/state" AGENT_STAGING_DIR="$WORK/agent/staging" AGENT_SYNC_INTERVAL=2s \
@@ -104,6 +106,17 @@ RESTORED=$(find "$WORK/restore" -path "*$WORK/data/hello.txt" | head -1)
 [ -n "$RESTORED" ] && grep -q "change 3" "$RESTORED" || fail "restored file missing or old"
 grep -q hello "$WORK/data/hello.txt" || fail "live data changed"
 
+log "recover on a clean machine: only the kit, the operator key and an empty state dir"
+mkdir -p "$WORK/clean-state"
+env -u AGENT_CONTROLLER_URL -u AGENT_TOKEN AGENT_STATE_DIR="$WORK/clean-state" AGENT_CONFIG="$WORK/none.yaml" \
+  "$WORK/bin/agent" recover --kit "$WORK/kit.age" --identity "$WORK/operator.key" --snapshot "$SNAP" \
+  --root "$WORK/clean" --work-dir "$WORK/recover-work" --yes >"$WORK/recover.log" 2>&1 \
+  || fail "recover failed"
+grep -q "change 3" "$WORK/clean$WORK/data/hello.txt" || fail "recover did not restore the files source"
+[ "$(sqlite3 "$WORK/clean$WORK/app/app.sqlite3" "SELECT v FROM t")" = kept ] \
+  || fail "recover did not restore the sqlite source"
+[ -z "$(ls -A "$WORK/clean-state")" ] || fail "recover wrote agent state"
+
 log "ransomware: most files change at once"
 for i in $(seq 1 40); do echo "file $i" > "$WORK/data/f$i.txt"; done
 run_now_and_wait
@@ -118,7 +131,7 @@ if agent_can_forget "$CREDS" "$SNAP"; then
 fi
 wait_for 30 "snapshot_date_mismatch alert" has_open_alert SNAPSHOT_DATE_MISMATCH
 sleep 8
-real=$(restic_as_agent "$CREDS" snapshots --json | jq '[.[] | select(.paths[0] | endswith("/data"))] | length')
+real=$(restic_as_agent "$CREDS" snapshots --json | jq '[.[] | select(any(.paths[]; endswith("/data")))] | length')
 [ "$real" -ge 4 ] || fail "a real snapshot is gone ($real left)"
 grep -q "skipping prune: repo is on hold" "$WORK/worker.log" || fail "prune did not skip the held repo"
 

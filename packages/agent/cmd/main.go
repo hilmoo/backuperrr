@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -22,6 +21,7 @@ import (
 	"backuperrr/agent/internal/driver/sqlite"
 	"backuperrr/agent/internal/lifecycle"
 	"backuperrr/agent/internal/localconfig"
+	"backuperrr/agent/internal/recovery"
 	"backuperrr/agent/internal/state"
 	"backuperrr/agent/internal/syncer"
 	"backuperrr/pkg/seal"
@@ -58,6 +58,7 @@ func run() int {
 				Action: runRestore,
 			},
 			{Name: "snapshots", Usage: "List the repo's snapshots", Action: runSnapshots},
+			recoverCommand(),
 			{Name: "fingerprint", Usage: "Print this agent's key fingerprint", Action: runFingerprint},
 			{
 				Name:   "check-config",
@@ -103,7 +104,7 @@ func newRuntime() (*agent.Runtime, error) {
 	if err = os.MkdirAll(env.StagingDir, 0o700); err != nil {
 		return nil, fmt.Errorf("staging: %w", err)
 	}
-	return &agent.Runtime{Env: env, Local: local, State: st, Logger: newLogger(env.LogLevel)}, nil
+	return &agent.Runtime{Env: env, Local: local, State: st, Logger: newLogger(env.LogLevel), Version: version}, nil
 }
 
 func runDaemon(ctx context.Context, _ *cli.Command) error {
@@ -268,7 +269,5 @@ func runtimeWithRepo() (*agent.Runtime, agent.Repo, error) {
 }
 
 func confirm(cmd *cli.Command, prompt string) bool {
-	fmt.Fprint(cmd.Root().Writer, prompt)
-	line, _ := bufio.NewReader(cmd.Root().Reader).ReadString('\n')
-	return strings.TrimSpace(line) == "yes"
+	return recovery.Confirm(cmd.Root().Reader, cmd.Root().Writer, prompt)
 }

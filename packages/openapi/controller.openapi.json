@@ -3046,13 +3046,22 @@
             "x-protoforge-extra-tags": {
               "validate": "required"
             }
+          },
+          "agentImage": {
+            "description": "Agent image reference for the docker commands the UI shows.",
+            "type": "string",
+            "example": "backuperrr-agent:latest",
+            "x-protoforge-extra-tags": {
+              "validate": "required"
+            }
           }
         },
         "required": [
           "workerMissing",
           "controllerVersion",
           "notifierChannels",
-          "publicUrl"
+          "publicUrl",
+          "agentImage"
         ]
       }
     }

@@ -235,6 +235,11 @@ func (r Runner) Restore(ctx context.Context, snapshot, target string, includes .
 	return err
 }
 
+// Dump returns the content of one file in the snapshot.
+func (r Runner) Dump(ctx context.Context, snapshot, path string) ([]byte, error) {
+	return r.run(ctx, "dump", "--", snapshot, path)
+}
+
 func (r Runner) Unlock(ctx context.Context) error {
 	_, err := r.run(ctx, "unlock")
 	return err

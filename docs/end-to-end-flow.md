@@ -200,6 +200,30 @@ swap it in with renames, remove a replaced database's WAL files) and `post_resto
 asks for confirmation unless `--yes`, runs as whoever starts it (so the daemon can keep
 read-only access to the data), and its report goes out with the daemon's next sync.
 
+**On a clean machine** (agent page → Restore… → *On a new machine*): when the agent host is gone
+or untrusted. The dialog builds a `docker run … recover` command pinned to a snapshot ID the
+worker saw first. The operator runs it where the kit and `operator.key` are:
+
+```mermaid
+sequenceDiagram
+  participant O as Operator (new machine)
+  participant R as backup-agent recover
+  participant G as Gateway (or storage / copy)
+  O->>R: kit + operator.key + snapshot ID
+  R->>R: open the kit (repo URLs, recovery password)
+  R->>G: restic snapshots, dump the manifest
+  R->>O: plan: paths to replace, commands to run, unset variables
+  O->>R: yes
+  R->>G: restic restore (only the chosen sources)
+  R->>R: VerifyRestore every source, then pre_restore, PostRestore, post_restore
+```
+
+`recover` reads the gateway by default. The kit carries the agent's append-only login, and a
+restore only reads. If the backup box is down, `--repo storage` or `--repo copy` reads storage
+through an rclone remote, and copy-repo IDs are matched through their original ID. `--root
+<dir>` prefixes every live path (`/host` when the host's `/` is mounted), so live data is
+restored in place on the host. Nothing is reported to the controller.
+
 ## 10. When something attacks the backups
 
 - **Ransomware encrypts the source.** The agent backs up the encrypted files faithfully, but the

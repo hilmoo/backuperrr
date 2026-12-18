@@ -169,6 +169,13 @@ decodes the source's `<name>:` section of agent.yaml strictly. Register it in
 `packages/agent/cmd/main.go` `drivers()`, implement `lifecycle.LivePaths` if it reads live data,
 and prefer the generic `command` driver when a tool (e.g. `pg_dump`) does the work.
 
+`backup-agent recover` runs drivers on a clean machine, maybe under `--root`. So `PostRestore`
+must write to `r.LivePath(p)` (never the configured path itself) and create missing parent
+directories. Every driver also implements `lifecycle.RestoreDescriber`, whose lines (what the
+in-place restore replaces or runs) appear in the plan the operator confirms. Restores fetch only
+`LivePaths()` plus the source's staging folder, so a driver that backs up anything else must
+list it in `LivePaths`.
+
 ## Before finishing
 
 - `task lint` and `task test` (or per module), `task gen:verify` after contract changes

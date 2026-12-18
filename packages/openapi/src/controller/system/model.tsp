@@ -27,4 +27,8 @@ model Status {
   @doc("Controller URL as agents and people reach it, used in snippets and notifications.")
   @example("https://backup.example.com")
   publicUrl: string;
+
+  @doc("Agent image reference for the docker commands the UI shows.")
+  @example("backuperrr-agent:latest")
+  agentImage: string;
 }

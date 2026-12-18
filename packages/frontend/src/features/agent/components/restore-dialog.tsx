@@ -1,37 +1,70 @@
-import { useState } from "react";
-import { Alert, Button, Code, Group, Loader, Modal, Select, Stack, Text } from "@mantine/core";
-import { DbSchemaCommandStatus, DbSchemaRunKind, DbSchemaRunStatus } from "proto/modelsV1";
+import { useState, type ReactNode } from "react";
+import {
+  Alert,
+  Button,
+  Code,
+  Group,
+  List,
+  Loader,
+  Modal,
+  MultiSelect,
+  SegmentedControl,
+  Select,
+  Stack,
+  Tabs,
+  Text,
+} from "@mantine/core";
+import {
+  DbSchemaCommandStatus,
+  DbSchemaRunKind,
+  DbSchemaRunStatus,
+  type AgentModelBase,
+} from "proto/modelsV1";
 import { CommandStatusBadge, useCommandList } from "#/features/command";
 import { useRunList } from "#/features/run";
 import { useSnapshotList } from "#/features/snapshot";
+import { useSystemStatus } from "#/features/system";
+import { Snippet } from "#/shared/components/snippet";
 import { getErrorMessage } from "#/shared/lib/errors";
 import { formatDate, shortId } from "#/shared/lib/format";
 import { useAgentRestore } from "../api/use-agent-restore";
+import {
+  FALLBACK_AGENT_IMAGE,
+  recoverCommand,
+  reportedSourceNames,
+  type RecoverRepo,
+  type RecoverTarget,
+} from "../recover-command";
+import { RecoveryKitDownloadButton } from "./recovery-kit-panel";
 
 export function RestoreDialog({
-  agentId,
+  agent,
   opened,
   initialSnapshot,
   onClose,
 }: {
-  agentId: string;
+  agent: AgentModelBase;
   opened: boolean;
   initialSnapshot?: string;
   onClose: () => void;
 }) {
   return (
-    <Modal opened={opened} onClose={onClose} title="Restore a snapshot" size="lg">
-      {opened && <RestoreForm agentId={agentId} initialSnapshot={initialSnapshot} />}
+    <Modal opened={opened} onClose={onClose} title="Restore a snapshot" size="xl">
+      {opened && <RestoreBody agent={agent} initialSnapshot={initialSnapshot} />}
     </Modal>
   );
 }
 
-function RestoreForm({ agentId, initialSnapshot }: { agentId: string; initialSnapshot?: string }) {
-  const snaps = useSnapshotList(agentId);
-  const backups = useRunList(agentId, DbSchemaRunKind.BACKUP);
-  const restore = useAgentRestore();
+function RestoreBody({
+  agent,
+  initialSnapshot,
+}: {
+  agent: AgentModelBase;
+  initialSnapshot?: string;
+}) {
+  const snaps = useSnapshotList(agent.id);
+  const backups = useRunList(agent.id, DbSchemaRunKind.BACKUP);
   const [snapshot, setSnapshot] = useState<string | null>(initialSnapshot ?? null);
-  const [commandId, setCommandId] = useState<string>();
 
   if (snaps.isPending) {
     return <Loader />;
@@ -45,9 +78,53 @@ function RestoreForm({ agentId, initialSnapshot }: { agentId: string; initialSna
   const awaitingWorker = (backups.data ?? []).filter(
     (r) => r.status === DbSchemaRunStatus.OK && r.snapshotId && !known.has(r.snapshotId),
   );
+  const picker = (
+    <Select label="Snapshot" data={options} value={chosen} onChange={setSnapshot} searchable />
+  );
+
+  return (
+    <Stack>
+      {awaitingWorker.length > 0 && (
+        <Alert color="blue" variant="light">
+          {awaitingWorker.length === 1
+            ? "The latest backup is not restorable yet."
+            : `${awaitingWorker.length} recent backups are not restorable yet.`}{" "}
+          The worker lists the repository itself before a snapshot can be restored, which can take a
+          few minutes.
+        </Alert>
+      )}
+      <Tabs defaultValue="agent">
+        <Tabs.List>
+          <Tabs.Tab value="agent">On this agent</Tabs.Tab>
+          <Tabs.Tab value="new-machine">On a new machine</Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="agent" pt="md">
+          <RestoreForm agentId={agent.id} snapshotId={chosen} picker={picker} />
+        </Tabs.Panel>
+        <Tabs.Panel value="new-machine" pt="md">
+          <NewMachineForm agent={agent} snapshotId={chosen} picker={picker} />
+        </Tabs.Panel>
+      </Tabs>
+    </Stack>
+  );
+}
+
+function RestoreForm({
+  agentId,
+  snapshotId,
+  picker,
+}: {
+  agentId: string;
+  snapshotId: string | null;
+  picker: ReactNode;
+}) {
+  const restore = useAgentRestore();
+  const [commandId, setCommandId] = useState<string>();
 
   if (commandId) {
-    return <RestoreProgress agentId={agentId} commandId={commandId} snapshotId={chosen ?? ""} />;
+    return (
+      <RestoreProgress agentId={agentId} commandId={commandId} snapshotId={snapshotId ?? ""} />
+    );
   }
   return (
     <Stack>
@@ -60,30 +137,107 @@ function RestoreForm({ agentId, initialSnapshot }: { agentId: string; initialSna
           {getErrorMessage(restore.error)}
         </Alert>
       )}
-      {awaitingWorker.length > 0 && (
-        <Alert color="blue" variant="light">
-          {awaitingWorker.length === 1
-            ? "The latest backup is not restorable yet."
-            : `${awaitingWorker.length} recent backups are not restorable yet.`}{" "}
-          The worker lists the repository itself before a snapshot can be restored, which can take a
-          few minutes.
-        </Alert>
-      )}
-      <Select label="Snapshot" data={options} value={chosen} onChange={setSnapshot} searchable />
+      {picker}
       <Button
         w="fit-content"
-        disabled={!chosen}
+        disabled={!snapshotId}
         loading={restore.isPending}
         onClick={() =>
-          chosen &&
+          snapshotId &&
           restore.mutate(
-            { agentId, snapshotId: chosen },
+            { agentId, snapshotId },
             { onSuccess: (res) => res.data && setCommandId(res.data.commandId) },
           )
         }
       >
         Restore
       </Button>
+    </Stack>
+  );
+}
+
+function NewMachineForm({
+  agent,
+  snapshotId,
+  picker,
+}: {
+  agent: AgentModelBase;
+  snapshotId: string | null;
+  picker: ReactNode;
+}) {
+  const { data: system } = useSystemStatus();
+  const [target, setTarget] = useState<RecoverTarget>("in-place");
+  const [repo, setRepo] = useState<RecoverRepo>("gateway");
+  const [sources, setSources] = useState<string[]>([]);
+  const sourceNames = reportedSourceNames(agent.configJson);
+
+  return (
+    <Stack>
+      <Text size="sm">
+        Restores through the agent&apos;s drivers on a machine with only Docker, without the old
+        host or this controller. Each source is verified before live data is replaced.
+      </Text>
+      {picker}
+      <SegmentedControl
+        value={target}
+        onChange={(v) => setTarget(v as RecoverTarget)}
+        data={[
+          { value: "in-place", label: "In place on this host" },
+          { value: "folder", label: "Into a folder" },
+        ]}
+      />
+      <Select
+        label="Repository"
+        value={repo}
+        onChange={(v) => v && setRepo(v as RecoverRepo)}
+        allowDeselect={false}
+        data={[
+          { value: "gateway", label: "Gateway (backup box)" },
+          { value: "storage", label: "Storage, directly (needs an rclone remote)" },
+          { value: "copy", label: "Off-site copy (needs an rclone remote)" },
+        ]}
+      />
+      {sourceNames.length > 0 && (
+        <MultiSelect
+          label="Sources"
+          placeholder="All sources"
+          data={sourceNames}
+          value={sources}
+          onChange={setSources}
+          clearable
+        />
+      )}
+      <List type="ordered" size="sm" spacing="xs">
+        <List.Item>
+          Download the recovery kit into the folder you run the command from.
+          <RecoveryKitDownloadButton agent={agent} />
+        </List.Item>
+        <List.Item>
+          Put the operator key there as <Code>operator.key</Code>.
+        </List.Item>
+        <List.Item>Run the command below.</List.Item>
+        <List.Item>
+          Check the plan it prints (every path it replaces, every command it runs), then type{" "}
+          <Code>yes</Code>.
+        </List.Item>
+      </List>
+      {snapshotId ? (
+        <Snippet
+          code={recoverCommand({
+            name: agent.name,
+            image: system?.agentImage ?? FALLBACK_AGENT_IMAGE,
+            snapshotId,
+            target,
+            repo,
+            sources,
+          })}
+        />
+      ) : (
+        <Text c="dimmed">No restorable snapshot yet.</Text>
+      )}
+      <Text size="xs" c="dimmed">
+        Command sources need their tools (pg_restore, …) inside the image; see the reference docs.
+      </Text>
     </Stack>
   );
 }

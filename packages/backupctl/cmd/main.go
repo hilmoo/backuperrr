@@ -128,6 +128,12 @@ func recoveryOpen(_ context.Context, cmd *cli.Command) error {
 	fmt.Fprintln(w, "The password opens the repos directly; keep it as safe as the kit.")
 	fmt.Fprintln(w)
 	fmt.Fprintf(w, "  export RESTIC_PASSWORD=%s\n", shellQuote(kit.RecoveryPassword))
+	if kit.GatewayRepository != "" {
+		fmt.Fprintln(w, "\n  # Gateway: the URL holds the agent's append-only login; restoring only needs to read.")
+		fmt.Fprintf(w, "  export RESTIC_REPOSITORY=%s\n", shellQuote(kit.GatewayRepository))
+		fmt.Fprintln(w, "  restic snapshots")
+		fmt.Fprintln(w, "  restic restore latest --target ./restore")
+	}
 	for _, repo := range []string{kit.Repository, kit.CopyRepository} {
 		if repo == "" {
 			continue

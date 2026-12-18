@@ -23,6 +23,11 @@ type LivePaths interface {
 	LivePaths() []string
 }
 
+// RestoreDescriber says, one line per action, what an in-place restore will change. Nothing runs.
+type RestoreDescriber interface {
+	DescribeRestore(r Restore) []string
+}
+
 type Base struct{}
 
 func (Base) Validate(context.Context) error { return nil }
@@ -54,12 +59,21 @@ type Outcome struct {
 type Restore struct {
 	RunID      string
 	SnapshotID string
-	Restored string
+	Restored   string
 	// Staging is the source's staging path at backup time; its restored copy is PathFor(Staging).
 	Staging string
 	InPlace bool
+	// Root prefixes every live path an in-place restore writes to; empty means the paths as configured.
+	Root string
 }
 
 func (r Restore) PathFor(original string) string {
 	return filepath.Join(r.Restored, original)
+}
+
+func (r Restore) LivePath(p string) string {
+	if r.Root == "" {
+		return p
+	}
+	return filepath.Join(r.Root, p)
 }

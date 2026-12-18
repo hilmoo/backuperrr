@@ -1,21 +1,8 @@
 import { useState } from "react";
-import { Alert, Button, Checkbox, Code, CopyButton, Group, Stack, Tabs, Text } from "@mantine/core";
+import { Alert, Button, Checkbox, Group, Stack, Tabs, Text } from "@mantine/core";
 import { useSystemStatus } from "#/features/system";
-
-function Snippet({ code }: { code: string }) {
-  return (
-    <Stack gap={4}>
-      <Code block>{code}</Code>
-      <CopyButton value={code}>
-        {({ copied, copy }) => (
-          <Button size="xs" variant="light" w="fit-content" onClick={copy}>
-            {copied ? "Copied" : "Copy"}
-          </Button>
-        )}
-      </CopyButton>
-    </Stack>
-  );
-}
+import { Snippet } from "#/shared/components/snippet";
+import { FALLBACK_AGENT_IMAGE } from "../recover-command";
 
 export function agentYamlExample(): string {
   return `schedule: "15 * * * *"        # used until the controller sends a policy
@@ -53,7 +40,7 @@ export function StartAgentStep({
   -v /srv/restore/${name}:/restore \\
   -v ./agent.yaml:/etc/backup-agent/agent.yaml:ro \\
   -v /path/to/data:/data:ro \\
-  backuperrr-agent:latest run`;
+  ${system?.agentImage ?? FALLBACK_AGENT_IMAGE} run`;
 
   return (
     <Stack>

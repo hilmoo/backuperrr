@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -52,7 +53,14 @@ type Engine struct {
 	StagingDir   string
 	RestoreDir   string
 	KeepRestores int
+	// Manifest is written into every snapshot as ManifestFile under StagingDir; nil writes none.
+	Manifest []byte
+	// Root prefixes the live paths of in-place restores, see Restore.Root.
+	Root string
 }
+
+// ManifestFile cannot collide with a source staging folder: source names start with [a-z0-9].
+const ManifestFile = ".backuperrr-manifest.json"
 
 type Result struct {
 	OK          bool
@@ -100,6 +108,9 @@ func (e *Engine) Backup(ctx context.Context, runID string) Result {
 		if err := resetDir(e.stagingFor(s.Name)); err != nil {
 			res.Warnings = append(res.Warnings, fmt.Sprintf("empty staging %s: %v", s.Name, err))
 		}
+	}
+	if err := os.Remove(e.manifestPath()); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		res.Warnings = append(res.Warnings, fmt.Sprintf("remove manifest: %v", err))
 	}
 	return res
 }
@@ -161,12 +172,23 @@ func (e *Engine) prepare(ctx context.Context, runID string) (Plan, []int, Step, 
 	if len(plan.Paths) == 0 {
 		return plan, started, StepPrepare, errors.New("no source returned anything to back up")
 	}
+	if e.Manifest != nil {
+		if err := os.WriteFile(e.manifestPath(), e.Manifest, 0o600); err != nil {
+			return plan, started, StepPrepare, fmt.Errorf("manifest: %w", err)
+		}
+		plan.Paths = append(plan.Paths, e.manifestPath())
+	}
 	return plan, started, "", nil
 }
 
 func (e *Engine) Restore(ctx context.Context, req RestoreRequest) Result {
 	target := filepath.Join(e.RestoreDir, req.RunID)
-	vars := Vars{"BACKUP_RUN_ID": req.RunID, "BACKUP_SNAPSHOT_ID": req.SnapshotID, "BACKUP_RESTORED": target}
+	vars := Vars{
+		"BACKUP_RUN_ID":      req.RunID,
+		"BACKUP_SNAPSHOT_ID": req.SnapshotID,
+		"BACKUP_RESTORED":    target,
+		"BACKUP_ROOT":        e.Root,
+	}
 	var res Result
 	res.SnapshotID = req.SnapshotID
 	res.RestorePath = target
@@ -193,7 +215,7 @@ func (e *Engine) restore(
 	if err := os.MkdirAll(target, 0o700); err != nil {
 		return StepRestore, err
 	}
-	if err := e.Restic.Restore(ctx, req.SnapshotID, target); err != nil {
+	if err := e.Restic.Restore(ctx, req.SnapshotID, target, e.includes(sources)...); err != nil {
 		return StepRestore, err
 	}
 	for _, s := range sources {
@@ -266,6 +288,22 @@ func (e *Engine) tags(runID string, extra []string) []string {
 	return append(tags, extra...)
 }
 
+// includes assumes a source without LivePaths backs up only its staging folder.
+func (e *Engine) includes(sources []NamedSource) []string {
+	paths := []string{e.manifestPath()}
+	for _, s := range sources {
+		if live, ok := s.Source.(LivePaths); ok {
+			paths = append(paths, live.LivePaths()...)
+		}
+		paths = append(paths, e.stagingFor(s.Name))
+	}
+	return paths
+}
+
+func (e *Engine) manifestPath() string {
+	return filepath.Join(e.StagingDir, ManifestFile)
+}
+
 func (e *Engine) stagingFor(source string) string {
 	return filepath.Join(e.StagingDir, source)
 }
@@ -281,6 +319,7 @@ func (e *Engine) restoreFor(req RestoreRequest, target, source string) Restore {
 		Restored:   target,
 		Staging:    e.stagingFor(source),
 		InPlace:    req.InPlace,
+		Root:       e.Root,
 	}
 }
 

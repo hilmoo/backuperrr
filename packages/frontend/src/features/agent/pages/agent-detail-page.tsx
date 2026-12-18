@@ -96,7 +96,7 @@ export function AgentDetailPage({
         </Tabs>
       </Stack>
       <RestoreDialog
-        agentId={agent.id}
+        agent={agent}
         opened={restore.opened}
         initialSnapshot={restore.snapshot}
         onClose={() => setRestore({ opened: false })}

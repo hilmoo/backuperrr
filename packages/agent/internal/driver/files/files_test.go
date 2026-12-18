@@ -3,6 +3,7 @@ package files_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -43,7 +44,14 @@ func TestPostRestoreReplacesLiveDirectory(t *testing.T) {
 	write(t, filepath.Join(restored, live, "old.txt"), "kept")
 
 	src := newSource(t, live)
-	r := lifecycle.Restore{RunID: "r", SnapshotID: "s", Restored: restored, Staging: "/staging/files", InPlace: true}
+	r := lifecycle.Restore{
+		RunID:      "r",
+		SnapshotID: "s",
+		Restored:   restored,
+		Staging:    "/staging/files",
+		InPlace:    true,
+		Root:       "",
+	}
 	if err := src.VerifyRestore(t.Context(), r); err != nil {
 		t.Fatal(err)
 	}
@@ -57,5 +65,34 @@ func TestPostRestoreReplacesLiveDirectory(t *testing.T) {
 	}
 	if _, err = os.Stat(filepath.Join(live, "new.txt")); !os.IsNotExist(err) {
 		t.Error("files added after the snapshot survived the restore")
+	}
+}
+
+func TestPostRestoreUnderRootCreatesMissingParents(t *testing.T) {
+	t.Parallel()
+	live := "/srv/app/uploads"
+	restored := t.TempDir()
+	root := filepath.Join(t.TempDir(), "clean")
+	write(t, filepath.Join(restored, live, "a.txt"), "kept")
+
+	src := newSource(t, live)
+	r := lifecycle.Restore{
+		RunID:      "r",
+		SnapshotID: "s",
+		Restored:   restored,
+		Staging:    "/staging/files",
+		InPlace:    true,
+		Root:       root,
+	}
+	if err := src.PostRestore(t.Context(), r); err != nil {
+		t.Fatalf("PostRestore() error = %v", err)
+	}
+	b, err := os.ReadFile(filepath.Join(root, live, "a.txt"))
+	if err != nil || string(b) != "kept" {
+		t.Errorf("a.txt = %q, %v", b, err)
+	}
+	want := []string{"replace " + filepath.Join(root, live) + " with the snapshot's " + live}
+	if got := src.(lifecycle.RestoreDescriber).DescribeRestore(r); !slices.Equal(got, want) {
+		t.Errorf("DescribeRestore() = %q, want %q", got, want)
 	}
 }

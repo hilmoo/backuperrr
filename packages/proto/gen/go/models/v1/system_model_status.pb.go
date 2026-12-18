@@ -49,7 +49,10 @@ type SystemModelStatus struct {
 	NotifierChannels []string `protobuf:"bytes,462809527,rep,name=notifier_channels,json=notifierChannels,proto3" json:"notifier_channels,omitempty" validate:"required"`
 	// Controller URL as agents and people reach it, used in snippets and notifications.
 	// @gotags: validate:"required"
-	PublicUrl     string `protobuf:"bytes,294210204,opt,name=public_url,json=publicUrl,proto3" json:"public_url,omitempty" validate:"required"`
+	PublicUrl string `protobuf:"bytes,294210204,opt,name=public_url,json=publicUrl,proto3" json:"public_url,omitempty" validate:"required"`
+	// Agent image reference for the docker commands the UI shows.
+	// @gotags: validate:"required"
+	AgentImage    string `protobuf:"bytes,375338916,opt,name=agent_image,json=agentImage,proto3" json:"agent_image,omitempty" validate:"required"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -126,11 +129,18 @@ func (x *SystemModelStatus) GetPublicUrl() string {
 	return ""
 }
 
+func (x *SystemModelStatus) GetAgentImage() string {
+	if x != nil {
+		return x.AgentImage
+	}
+	return ""
+}
+
 var File_models_v1_system_model_status_proto protoreflect.FileDescriptor
 
 const file_models_v1_system_model_status_proto_rawDesc = "" +
 	"\n" +
-	"#models/v1/system_model_status.proto\x12\tmodels.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf1\x02\n" +
+	"#models/v1/system_model_status.proto\x12\tmodels.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x96\x03\n" +
 	"\x11SystemModelStatus\x12Q\n" +
 	"\x13worker_last_sync_at\x18х\xc8r \x01(\v2\x1a.google.protobuf.TimestampH\x00R\x10workerLastSyncAt\x88\x01\x01\x12.\n" +
 	"\x0eworker_version\x18\x97\xf2\xca\xd4\x01 \x01(\tH\x01R\rworkerVersion\x88\x01\x01\x12(\n" +
@@ -138,7 +148,9 @@ const file_models_v1_system_model_status_proto_rawDesc = "" +
 	"\x12controller_version\x18\xcd\xe9\xf0. \x01(\tR\x11controllerVersion\x12/\n" +
 	"\x11notifier_channels\x18\xb7\xd3\xd7\xdc\x01 \x03(\tR\x10notifierChannels\x12!\n" +
 	"\n" +
-	"public_url\x18\x9c\x95\xa5\x8c\x01 \x01(\tR\tpublicUrlB\x16\n" +
+	"public_url\x18\x9c\x95\xa5\x8c\x01 \x01(\tR\tpublicUrl\x12#\n" +
+	"\vagent_image\x18\xa4\xef\xfc\xb2\x01 \x01(\tR\n" +
+	"agentImageB\x16\n" +
 	"\x14_worker_last_sync_atB\x11\n" +
 	"\x0f_worker_versionB\x1aZ\x18proto/models/v1;modelsv1b\x06proto3"
 

@@ -13,10 +13,10 @@ type Config struct {
 	// Backup must write into $BACKUP_STAGING.
 	Backup []string `yaml:"backup"`
 	// Verify, VerifyRestore and Restore are optional; the restore commands read $BACKUP_RESTORED.
-	Verify []string `yaml:"verify"`
-	VerifyRestore []string `yaml:"verify_restore"`
-	Restore []string      `yaml:"restore"`
-	Timeout time.Duration `yaml:"timeout"`
+	Verify        []string      `yaml:"verify"`
+	VerifyRestore []string      `yaml:"verify_restore"`
+	Restore       []string      `yaml:"restore"`
+	Timeout       time.Duration `yaml:"timeout"`
 }
 
 type Source struct {
@@ -25,7 +25,10 @@ type Source struct {
 	cfg Config
 }
 
-var _ lifecycle.Source = (*Source)(nil)
+var (
+	_ lifecycle.Source           = (*Source)(nil)
+	_ lifecycle.RestoreDescriber = (*Source)(nil)
+)
 
 func New(decode func(v any) error) (lifecycle.Source, error) {
 	var cfg Config
@@ -56,14 +59,27 @@ func (s *Source) VerifyRestore(ctx context.Context, r lifecycle.Restore) error {
 	if len(s.cfg.VerifyRestore) == 0 {
 		return nil
 	}
-	return s.run(ctx, "verify_restore", s.cfg.VerifyRestore, lifecycle.Vars{"BACKUP_RESTORED": r.PathFor(r.Staging)})
+	return s.run(ctx, "verify_restore", s.cfg.VerifyRestore, s.restoreVars(r))
 }
 
 func (s *Source) PostRestore(ctx context.Context, r lifecycle.Restore) error {
 	if len(s.cfg.Restore) == 0 {
 		return errors.New("command: no restore command configured; load the restored files by hand")
 	}
-	return s.run(ctx, "restore", s.cfg.Restore, lifecycle.Vars{"BACKUP_RESTORED": r.PathFor(r.Staging)})
+	return s.run(ctx, "restore", s.cfg.Restore, s.restoreVars(r))
+}
+
+func (s *Source) DescribeRestore(r lifecycle.Restore) []string {
+	if len(s.cfg.Restore) == 0 {
+		return []string{"fail: no restore command configured"}
+	}
+	vars := s.restoreVars(r)
+	return []string{fmt.Sprintf("run %q with BACKUP_RESTORED=%s, BACKUP_ROOT=%s",
+		s.cfg.Restore, vars["BACKUP_RESTORED"], vars["BACKUP_ROOT"])}
+}
+
+func (s *Source) restoreVars(r lifecycle.Restore) lifecycle.Vars {
+	return lifecycle.Vars{"BACKUP_RESTORED": r.PathFor(r.Staging), "BACKUP_ROOT": r.Root}
 }
 
 func (s *Source) run(ctx context.Context, what string, argv []string, vars lifecycle.Vars) error {

@@ -25,7 +25,10 @@ type Source struct {
 	cfg Config
 }
 
-var _ lifecycle.Source = (*Source)(nil)
+var (
+	_ lifecycle.Source           = (*Source)(nil)
+	_ lifecycle.RestoreDescriber = (*Source)(nil)
+)
 
 func New(decode func(v any) error) (lifecycle.Source, error) {
 	var cfg Config
@@ -69,19 +72,28 @@ func (s *Source) VerifyRestore(ctx context.Context, r lifecycle.Restore) error {
 
 // SQLite would replay a leftover WAL into the restored file, so PostRestore removes -wal and -shm.
 func (s *Source) PostRestore(_ context.Context, r lifecycle.Restore) error {
-	tmp := s.cfg.Path + ".restore-tmp"
+	live := r.LivePath(s.cfg.Path)
+	//nolint:gosec // G301: parents of live paths must stay readable by the apps that own them
+	if err := os.MkdirAll(filepath.Dir(live), 0o755); err != nil {
+		return fmt.Errorf("sqlite: %w", err)
+	}
+	tmp := live + ".restore-tmp"
 	if err := files.CopyTree(r.PathFor(s.copyIn(r.Staging)), tmp); err != nil {
 		return fmt.Errorf("sqlite: %w", err)
 	}
 	for _, suffix := range []string{"-wal", "-shm"} {
-		if err := os.Remove(s.cfg.Path + suffix); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := os.Remove(live + suffix); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("sqlite: %w", err)
 		}
 	}
-	if err := os.Rename(tmp, s.cfg.Path); err != nil {
+	if err := os.Rename(tmp, live); err != nil {
 		return fmt.Errorf("sqlite: %w", err)
 	}
 	return nil
+}
+
+func (s *Source) DescribeRestore(r lifecycle.Restore) []string {
+	return []string{fmt.Sprintf("replace %s, remove its -wal and -shm", r.LivePath(s.cfg.Path))}
 }
 
 func (s *Source) copyIn(staging string) string {

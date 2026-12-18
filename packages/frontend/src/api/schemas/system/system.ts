@@ -22,6 +22,7 @@ export const SystemStatusResponse = zod.object({
   "workerMissing": zod.boolean().describe('True when the worker has not synced within the expected interval.'),
   "controllerVersion": zod.string().describe('Controller build version.'),
   "notifierChannels": zod.array(zod.string()).describe('Configured notification channels. Empty means failures go unnoticed.'),
-  "publicUrl": zod.string().describe('Controller URL as agents and people reach it, used in snippets and notifications.')
+  "publicUrl": zod.string().describe('Controller URL as agents and people reach it, used in snippets and notifications.'),
+  "agentImage": zod.string().describe('Agent image reference for the docker commands the UI shows.')
 }).describe('Health of the parts that watch the backups.')
 

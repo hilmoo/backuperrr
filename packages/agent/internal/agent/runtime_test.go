@@ -17,6 +17,7 @@ import (
 	"backuperrr/agent/internal/driver/sqlite"
 	"backuperrr/agent/internal/lifecycle"
 	"backuperrr/agent/internal/localconfig"
+	"backuperrr/agent/internal/manifest"
 	"backuperrr/agent/internal/state"
 	"backuperrr/pkg/restic"
 )
@@ -63,17 +64,32 @@ func TestBackupAndRestoreWithRealRestic(t *testing.T) {
 		Env: config.Config{
 			StagingDir: filepath.Join(root, "staging"), ResticBinary: "restic", RetryLock: time.Minute,
 		},
-		Local:  local,
-		State:  st,
-		Logger: slog.New(slog.DiscardHandler),
+		Local:   local,
+		State:   st,
+		Logger:  slog.New(slog.DiscardHandler),
+		Version: "test",
 	}
 	repo := agent.Repo{Agent: "dev", Env: repoEnv}
 
 	first := backup(ctx, t, rt, repo)
+	m, err := (restic.Runner{Binary: "", Env: repoEnv, RetryLock: 0}).Dump(
+		ctx, first.SnapshotID, filepath.Join(root, "staging", manifest.FileName))
+	if err != nil {
+		t.Fatalf("Dump(manifest) error = %v", err)
+	}
+	if decoded, decodeErr := manifest.Decode(
+		m,
+	); decodeErr != nil || decoded.Agent != "dev" ||
+		len(decoded.Sources) != 2 {
+		t.Errorf("manifest = %+v, %v", decoded, decodeErr)
+	}
 	second := backup(ctx, t, rt, repo)
-	if second.FilesNew != 0 || second.FilesChanged > 1 {
-		t.Errorf("second backup saw %d new and %d changed files, want 0 new and only the fresh database copy changed",
-			second.FilesNew, second.FilesChanged)
+	if second.FilesNew != 0 || second.FilesChanged > 2 {
+		t.Errorf(
+			"second backup saw %d new and %d changed files, want 0 new and only the database copy and manifest changed",
+			second.FilesNew,
+			second.FilesChanged,
+		)
 	}
 
 	report, err := rt.Restore(ctx, repo, lifecycle.RestoreRequest{

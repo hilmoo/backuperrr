@@ -44,12 +44,33 @@ hooks:                   # argv only, no shell; optional timeout per hook (defau
 | `command` | runs `backup` with `BACKUP_STAGING`, then `verify` | optional `verify_restore`; in place runs `restore` with `BACKUP_RESTORED` |
 
 Run variables: `BACKUP_RUN_ID`, `BACKUP_STAGING` (the source's staging folder),
-`BACKUP_STAGING_ROOT`, `BACKUP_SNAPSHOT_ID` and `BACKUP_RESTORED` (restore root, or the source's
-restored staging folder for the command driver).
+`BACKUP_STAGING_ROOT`, `BACKUP_SNAPSHOT_ID`, `BACKUP_RESTORED` (restore root, or the source's
+restored staging folder for the command driver) and `BACKUP_ROOT` (the `--root` of
+`backup-agent recover`, empty otherwise; set for the command driver's `verify_restore` and
+`restore` and for `pre_restore` / `post_restore` hooks). A `restore` command that writes to a live
+location should prefix it with `${BACKUP_ROOT}`.
+
+In-place restores write to `Restore.LivePath(p)`, which is `p` under `BACKUP_ROOT`, and create
+missing parent directories.
 
 A new driver implements `lifecycle.Source` (`packages/agent/internal/lifecycle/source.go`),
 embedding `lifecycle.Base` for the methods it does not need, and is registered in
 `packages/agent/cmd/main.go`.
+
+## Snapshot manifest
+
+Every backup adds `<AGENT_STAGING_DIR>/.backuperrr-manifest.json` to the snapshot, so
+`backup-agent recover` can restore without `agent.yaml`:
+
+| Field | Holds |
+|---|---|
+| `version` | `1`; other versions are rejected |
+| `agent`, `agent_version` | the agent name and build |
+| `staging_dir` | the staging root at backup time |
+| `sources` | name, driver and driver settings, `${VAR}` unexpanded (as reported to the controller) |
+| `hooks` | `pre_restore` and `post_restore` only |
+
+The agent wrote it, so `recover` treats it as untrusted: see the plan and `yes` below.
 
 ## Lifecycle order
 
@@ -95,7 +116,8 @@ embedding `lifecycle.Base` for the methods it does not need, and is registered i
 ## Configuration
 
 **Controller** (environment): `DATABASE_URL`, `SECRET`, `ADMIN_PASSWORD`, `ADMIN_TOKEN`,
-`WORKER_TOKEN`, `PUBLIC_URL`, `LISTEN_ADDR`, `APP_ENV=production` (enforces strong distinct
+`WORKER_TOKEN`, `PUBLIC_URL`, `AGENT_IMAGE` (`backuperrr-agent:latest`; used in the UI's docker
+commands), `LISTEN_ADDR`, `APP_ENV=production` (enforces strong distinct
 secrets), `MIGRATE_ON_START`.
 Notifications: `NOTIFY_DISCORD_WEBHOOK_URL`.
 Checker: `CHECK_INTERVAL` (1m), `CHECK_SYNC_MISSING_AFTER` (5m),
@@ -125,6 +147,7 @@ in [`deploy/backup-box/worker/config.example.yaml`](../deploy/backup-box/worker/
 | `backup-agent backup` | agent host | one backup now |
 | `backup-agent restore --snapshot <id\|latest> [--source <name>] [--in-place] [--yes]` | agent host | restore into the restore dir, or over live data |
 | `backup-agent snapshots`, `fingerprint`, `check-config` | agent host | list snapshots, print the key fingerprint, validate `agent.yaml` |
+| `backup-agent recover --kit <kit> --identity <operator.key> [flags]` | any machine with Docker or restic | restore a snapshot in place through the drivers, without agent state or the controller; see below |
 | `backup-worker run` | backup box | the daemon |
 | `backup-worker repo list` / `repo delete <name> --confirm <name>` | backup box | list repos; delete a repo and its copy (the only deletion outside retention) |
 | `backup-worker hold list` / `hold clear <name>` | backup box | show holds; mark the suspicious snapshots reviewed and let pruning run |
@@ -133,3 +156,34 @@ in [`deploy/backup-box/worker/config.example.yaml`](../deploy/backup-box/worker/
 | `backupctl keygen --out <file> [--pub <file>]` | laptop | create an operator or worker age key |
 | `backupctl agent create <name>` | laptop | the UI wizard's first step, for scripts |
 | `backupctl recovery open <kit> --identity <operator.key>` | laptop | decrypt a recovery kit and print restic commands |
+
+### `backup-agent recover`
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--kit` | required | the agent's `<agent>-recovery.age` |
+| `--identity` | required, or `RECOVER_IDENTITY` | the operator age identity |
+| `--snapshot` | `latest` | snapshot ID as the main repo knows it; `latest` warns, since the agent sets snapshot times |
+| `--repo` | `gateway` | `gateway`, `storage` or `copy`; kits sealed before `gateway_repository` existed need `storage` or `copy` |
+| `--source` | all | repeatable; restore only these sources |
+| `--root` | empty | prefix for every live path; empty restores at the paths themselves |
+| `--config` | none | YAML with `sources:` and `hooks:` (`pre_restore`, `post_restore`); a source replaces the manifest's source of the same name, present hooks replace the manifest's |
+| `--staging-dir` | `/staging` | staging root for snapshots without a manifest (they need `--config` with every source) |
+| `--work-dir` | `/restore` | restic restores into `<work-dir>/restores/<run id>` before the swap; put it on the target's filesystem |
+| `--list` | | list the agent's snapshots (with original ID and whether they have a manifest) and exit |
+| `--yes` | | skip the confirmation |
+
+It prints a plan (snapshot, time, size, each path it replaces, each command and hook it runs,
+unset `${VAR}`s) and waits for `yes`. It never prints a repo URL, which holds a password. Pass
+the variables the manifest needs with `docker run -e`.
+
+The agent image runs as `1000:1000`. Restoring into a host bind mount needs `--user 0:0`, which
+the UI command adds. The image has restic and rclone. A `command` source needs its tools
+(`pg_restore`, …) in the container: build `FROM backuperrr-agent` with them, or copy the static
+binary out with
+`docker run --rm --entrypoint cat backuperrr-agent:latest /usr/local/bin/backup-agent > backup-agent`
+and run it on the host with restic installed.
+
+The recovery kit (`backupctl recovery open`) holds `agent`, `repository` (storage),
+`gateway_repository` (the agent's append-only gateway login), `copy_repository`,
+`recovery_password` and `credentials_version`.

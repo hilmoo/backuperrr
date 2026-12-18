@@ -26,7 +26,7 @@ or to the worker.
 | **Controller** (web UI + API) | Agents, policies, commands, runs, snapshots, alerts; the checker; notifications | token hashes, age ciphertext it cannot open, SQLite | nothing outbound except notifications |
 | **Gateway** (`rclone serve restic --append-only --private-repos`) | Lets each agent's login add to its own repo folder only | a storage credential, the login file (read-only) | main storage |
 | **Worker** (`backup-worker`) | Provisions repos and logins; first-seen retention, holds, prune, check, copy, drills | full storage credentials, its age identity, its state DB with repo passwords encrypted to that identity, the login file (read-write) | storage, controller, deadman URL |
-| **backupctl** (your laptop) | `keygen`, `agent create`, `recovery open` | the operator key, offline | controller |
+| **backupctl** (your laptop) | `keygen`, `agent create`, `recovery open`; with `backup-agent recover`, restores without the agent host or controller | the operator key, offline | controller |
 
 ## What a compromise can and cannot do
 
@@ -51,6 +51,16 @@ or to the worker.
   host, so a hacked controller cannot roll an app back.
 - **What to read and run is local.** Sources and hooks live in `agent.yaml` on the host. The
   agent reports them (with `${VAR}` references unexpanded) and the UI shows them read-only.
+- **Restore on a clean machine.** After ransomware the agent host and its state are gone or
+  untrusted, so `backup-agent recover` needs only the recovery kit, the operator key and Docker.
+  It never talks to the controller or worker (offline by design; the controller still never sees
+  a repo password). Every backup writes a manifest into the snapshot (sources, driver settings
+  with `${VAR}` unexpanded, restore hooks, staging dir), and `recover` rebuilds the sources from
+  it with the same strict parsing as `agent.yaml`. A hacked agent can append backdated junk
+  snapshots, so the manifest is untrusted input: `recover` prints every path it will replace and
+  every command it will run, and does nothing until the operator types `yes`. The UI builds the
+  command with a snapshot ID the worker saw first, never `latest`, because snapshot times come
+  from the agent.
 - **One agent = one repo = one gateway login = one name.**
 - **Deleting is local to the backup box.** Clearing a hold and deleting a repo are worker CLI
   commands. The controller can ask for *more* retention, never less.

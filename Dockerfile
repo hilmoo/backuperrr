@@ -91,6 +91,7 @@ ENTRYPOINT ["/usr/local/bin/backup-worker"]
 CMD ["run"]
 
 FROM restic AS agent
+COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/rclone
 COPY --from=go-build /out/agent /usr/local/bin/backup-agent
 RUN mkdir -p /state /staging /restore && chown 1000:1000 /state /staging /restore && chmod 0700 /state
 USER 1000:1000

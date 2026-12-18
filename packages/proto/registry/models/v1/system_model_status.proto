@@ -40,5 +40,9 @@ message SystemModelStatus {
   // @gotags: validate:"required"
   string public_url = 294210204;
 
+  // Agent image reference for the docker commands the UI shows.
+  // @gotags: validate:"required"
+  string agent_image = 375338916;
+
 }
 

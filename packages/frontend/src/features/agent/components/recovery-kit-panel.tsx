@@ -15,19 +15,47 @@ function download(filename: string, content: string) {
   URL.revokeObjectURL(url);
 }
 
-export function RecoveryKitPanel({ agent }: { agent: AgentModelBase }) {
-  const provisioned =
-    (agent.credentialsVersion ?? 0) > 0 || agent.status === DbSchemaAgentStatus.READY;
-  const kit = useAgentRecoveryKitGet(agent.id, provisioned);
+function isProvisioned(agent: AgentModelBase): boolean {
+  return (agent.credentialsVersion ?? 0) > 0 || agent.status === DbSchemaAgentStatus.READY;
+}
+
+export function RecoveryKitDownloadButton({ agent }: { agent: AgentModelBase }) {
+  const kit = useAgentRecoveryKitGet(agent.id, isProvisioned(agent));
   const markSaved = useAgentRecoveryKitMarkSaved();
 
-  if (!provisioned) {
+  if (kit.error) {
+    return <Alert color="red">{getErrorMessage(kit.error)}</Alert>;
+  }
+  return (
+    <Button
+      w="fit-content"
+      disabled={!kit.data}
+      loading={kit.isPending || markSaved.isPending}
+      onClick={() => {
+        if (!kit.data) {
+          return;
+        }
+        download(`${agent.name}-recovery.age`, kit.data.ciphertext);
+        markSaved.mutate(
+          { agentId: agent.id },
+          {
+            onError: (err) => notifications.show({ message: getErrorMessage(err), color: "red" }),
+          },
+        );
+      }}
+    >
+      Download recovery kit
+    </Button>
+  );
+}
+
+export function RecoveryKitPanel({ agent }: { agent: AgentModelBase }) {
+  const kit = useAgentRecoveryKitGet(agent.id, isProvisioned(agent));
+
+  if (!isProvisioned(agent)) {
     return (
       <Text c="dimmed">The recovery kit appears once the worker has provisioned this agent.</Text>
     );
-  }
-  if (kit.error) {
-    return <Alert color="red">{getErrorMessage(kit.error)}</Alert>;
   }
   return (
     <Stack>
@@ -40,30 +68,16 @@ export function RecoveryKitPanel({ agent }: { agent: AgentModelBase }) {
         Encrypted to the operator&apos;s age key. Open it on your own machine with{" "}
         <Code>backupctl recovery open {agent.name}-recovery.age --identity operator.key</Code>.
       </Text>
+      <Text size="sm">
+        To restore this agent on a new machine, use Restore → On a new machine; it builds the
+        command.
+      </Text>
       {kit.data?.downloadedAt && (
         <Text size="sm" c="dimmed">
           Last saved {formatDate(kit.data.downloadedAt)}
         </Text>
       )}
-      <Button
-        w="fit-content"
-        disabled={!kit.data}
-        loading={kit.isPending || markSaved.isPending}
-        onClick={() => {
-          if (!kit.data) {
-            return;
-          }
-          download(`${agent.name}-recovery.age`, kit.data.ciphertext);
-          markSaved.mutate(
-            { agentId: agent.id },
-            {
-              onError: (err) => notifications.show({ message: getErrorMessage(err), color: "red" }),
-            },
-          );
-        }}
-      >
-        Download recovery kit
-      </Button>
+      <RecoveryKitDownloadButton agent={agent} />
     </Stack>
   );
 }

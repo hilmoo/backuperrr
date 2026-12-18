@@ -58,10 +58,13 @@ type fakeRestic struct {
 	rec      *recorder
 	fail     bool
 	restored string
+	backedUp []string
+	includes []string
 }
 
 func (f *fakeRestic) Backup(_ context.Context, opts restic.BackupOptions) (restic.BackupSummary, error) {
 	f.rec.add("restic:backup")
+	f.backedUp = opts.Paths
 	if f.fail {
 		return restic.BackupSummary{}, errors.New("restic exited 1")
 	}
@@ -79,8 +82,9 @@ func (f *fakeRestic) Backup(_ context.Context, opts restic.BackupOptions) (resti
 	}, nil
 }
 
-func (f *fakeRestic) Restore(_ context.Context, _, target string, _ ...string) error {
+func (f *fakeRestic) Restore(_ context.Context, _, target string, includes ...string) error {
 	f.rec.add("restic:restore")
+	f.includes = includes
 	dst := filepath.Join(target, f.restored)
 	if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
 		return err
@@ -114,6 +118,8 @@ func newEngine(t *testing.T, rec *recorder, r *fakeRestic, sources ...*fakeSourc
 		StagingDir:   t.TempDir(),
 		RestoreDir:   t.TempDir(),
 		KeepRestores: 1,
+		Manifest:     nil,
+		Root:         "",
 	}
 }
 
@@ -122,7 +128,7 @@ func TestBackupRunsPostBackupInReverseOrder(t *testing.T) {
 	rec := &recorder{mu: sync.Mutex{}, calls: nil}
 	a := &fakeSource{Base: lifecycle.Base{}, name: "a", rec: rec, failPre: false, path: ""}
 	b := &fakeSource{Base: lifecycle.Base{}, name: "b", rec: rec, failPre: false, path: ""}
-	e := newEngine(t, rec, &fakeRestic{rec: rec, fail: false, restored: ""}, a, b)
+	e := newEngine(t, rec, &fakeRestic{rec: rec, fail: false, restored: "", backedUp: nil, includes: nil}, a, b)
 
 	res := e.Backup(t.Context(), "run-1")
 	if !res.OK || res.SnapshotID != "snap" {
@@ -140,7 +146,7 @@ func TestBackupFailureStillCleansUpStartedSources(t *testing.T) {
 	a := &fakeSource{Base: lifecycle.Base{}, name: "a", rec: rec, failPre: false, path: ""}
 	b := &fakeSource{Base: lifecycle.Base{}, name: "b", rec: rec, failPre: true, path: ""}
 	c := &fakeSource{Base: lifecycle.Base{}, name: "c", rec: rec, failPre: false, path: ""}
-	e := newEngine(t, rec, &fakeRestic{rec: rec, fail: false, restored: ""}, a, b, c)
+	e := newEngine(t, rec, &fakeRestic{rec: rec, fail: false, restored: "", backedUp: nil, includes: nil}, a, b, c)
 
 	res := e.Backup(t.Context(), "run-1")
 	if res.OK || res.FailedStep != lifecycle.StepPrepare {
@@ -159,7 +165,7 @@ func TestBackupHookFailureIsAWarningAfterAGoodBackup(t *testing.T) {
 	t.Parallel()
 	rec := &recorder{mu: sync.Mutex{}, calls: nil}
 	a := &fakeSource{Base: lifecycle.Base{}, name: "a", rec: rec, failPre: false, path: ""}
-	e := newEngine(t, rec, &fakeRestic{rec: rec, fail: false, restored: ""}, a)
+	e := newEngine(t, rec, &fakeRestic{rec: rec, fail: false, restored: "", backedUp: nil, includes: nil}, a)
 	e.Hooks.PostBackup = hook(rec, "post", true)
 
 	res := e.Backup(t.Context(), "run-1")
@@ -172,7 +178,7 @@ func TestRestoreVerifiesIntoAFreshFolderAndKeepsOnlyTheNewest(t *testing.T) {
 	t.Parallel()
 	rec := &recorder{mu: sync.Mutex{}, calls: nil}
 	a := &fakeSource{Base: lifecycle.Base{}, name: "a", rec: rec, failPre: false, path: "/data/file"}
-	r := &fakeRestic{rec: rec, fail: false, restored: "/data/file"}
+	r := &fakeRestic{rec: rec, fail: false, restored: "/data/file", backedUp: nil, includes: nil}
 	e := newEngine(t, rec, r, a)
 
 	for _, id := range []string{"0001", "0002"} {
@@ -229,5 +235,82 @@ func TestRunArgvExpandsVarsAndTimesOut(t *testing.T) {
 	}
 	if _, err = lifecycle.RunArgv(t.Context(), []string{"false"}, nil, 0); err == nil {
 		t.Error("RunArgv() ignored a non-zero exit")
+	}
+}
+
+func TestBackupWritesTheManifestIntoTheSnapshotAndRemovesItAfter(t *testing.T) {
+	t.Parallel()
+	rec := &recorder{mu: sync.Mutex{}, calls: nil}
+	a := &fakeSource{Base: lifecycle.Base{}, name: "a", rec: rec, failPre: false, path: ""}
+	r := &fakeRestic{rec: rec, fail: false, restored: "", backedUp: nil, includes: nil}
+	e := newEngine(t, rec, r, a)
+	e.Manifest = []byte(`{"version":1}`)
+
+	if res := e.Backup(t.Context(), "run-1"); !res.OK {
+		t.Fatalf("Backup() = %+v", res)
+	}
+	path := filepath.Join(e.StagingDir, lifecycle.ManifestFile)
+	if !slices.Contains(r.backedUp, path) {
+		t.Errorf("backed up %v, want %s among them", r.backedUp, path)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("manifest still in staging after the backup: %v", err)
+	}
+}
+
+func noRestore() lifecycle.Restore {
+	return lifecycle.Restore{RunID: "", SnapshotID: "", Restored: "", Staging: "", InPlace: false, Root: ""}
+}
+
+type livePathSource struct {
+	lifecycle.Base
+
+	live    string
+	seen    lifecycle.Restore
+	written string
+}
+
+func (s *livePathSource) LivePaths() []string { return []string{s.live} }
+
+func (s *livePathSource) PostRestore(_ context.Context, r lifecycle.Restore) error {
+	s.seen = r
+	s.written = r.LivePath(s.live)
+	return nil
+}
+
+func TestInPlaceRestoreUnderRootRestoresOnlySelectedSources(t *testing.T) {
+	t.Parallel()
+	rec := &recorder{mu: sync.Mutex{}, calls: nil}
+	r := &fakeRestic{rec: rec, fail: false, restored: "/data/file", backedUp: nil, includes: nil}
+	e := newEngine(t, rec, r)
+	picked := &livePathSource{Base: lifecycle.Base{}, live: "/data", seen: noRestore(), written: ""}
+	other := &livePathSource{Base: lifecycle.Base{}, live: "/other", seen: noRestore(), written: ""}
+	e.Sources = []lifecycle.NamedSource{{Name: "picked", Source: picked}, {Name: "other", Source: other}}
+	e.Root = t.TempDir()
+	out := filepath.Join(t.TempDir(), "root")
+	e.Hooks.PostRestore = []lifecycle.Hook{{Run: []string{"sh", "-c", `printf %s "$BACKUP_ROOT" > ` + out}, Timeout: 0}}
+
+	res := e.Restore(t.Context(), lifecycle.RestoreRequest{
+		RunID: "0001", SnapshotID: "snap", InPlace: true, Sources: []string{"picked"},
+	})
+	if !res.OK {
+		t.Fatalf("Restore() = %+v", res)
+	}
+	if picked.written != filepath.Join(e.Root, "/data") || picked.seen.Root != e.Root {
+		t.Errorf("PostRestore wrote to %s with root %q", picked.written, picked.seen.Root)
+	}
+	if other.written != "" {
+		t.Errorf("restored the unselected source to %s", other.written)
+	}
+	want := []string{
+		filepath.Join(e.StagingDir, lifecycle.ManifestFile),
+		"/data",
+		filepath.Join(e.StagingDir, "picked"),
+	}
+	if !slices.Equal(r.includes, want) {
+		t.Errorf("includes = %v, want %v", r.includes, want)
+	}
+	if got, err := os.ReadFile(out); err != nil || string(got) != e.Root {
+		t.Errorf("post_restore hook saw BACKUP_ROOT = %q, %v; want %s", got, err, e.Root)
 	}
 }

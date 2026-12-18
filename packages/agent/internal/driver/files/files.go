@@ -23,7 +23,10 @@ type Source struct {
 	cfg Config
 }
 
-var _ lifecycle.Source = (*Source)(nil)
+var (
+	_ lifecycle.Source           = (*Source)(nil)
+	_ lifecycle.RestoreDescriber = (*Source)(nil)
+)
 
 func New(decode func(v any) error) (lifecycle.Source, error) {
 	var cfg Config
@@ -69,11 +72,24 @@ func (s *Source) VerifyRestore(_ context.Context, r lifecycle.Restore) error {
 
 func (s *Source) PostRestore(_ context.Context, r lifecycle.Restore) error {
 	for _, p := range s.cfg.Paths {
-		if err := swapInByRename(r.PathFor(p), p); err != nil {
-			return fmt.Errorf("files: put %s in place: %w", p, err)
+		live := r.LivePath(p)
+		//nolint:gosec // G301: parents of live paths must stay readable by the apps that own them
+		if err := os.MkdirAll(filepath.Dir(live), 0o755); err != nil {
+			return fmt.Errorf("files: put %s in place: %w", live, err)
+		}
+		if err := swapInByRename(r.PathFor(p), live); err != nil {
+			return fmt.Errorf("files: put %s in place: %w", live, err)
 		}
 	}
 	return nil
+}
+
+func (s *Source) DescribeRestore(r lifecycle.Restore) []string {
+	lines := make([]string, 0, len(s.cfg.Paths))
+	for _, p := range s.cfg.Paths {
+		lines = append(lines, fmt.Sprintf("replace %s with the snapshot's %s", r.LivePath(p), p))
+	}
+	return lines
 }
 
 func swapInByRename(from, to string) error {

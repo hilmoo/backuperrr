@@ -37,6 +37,7 @@ func (h *connectHandler) SystemStatus(
 		ControllerVersion: st.ControllerVersion,
 		NotifierChannels:  st.NotifierChannels,
 		PublicUrl:         st.PublicURL,
+		AgentImage:        st.AgentImage,
 	}}, nil
 }
 

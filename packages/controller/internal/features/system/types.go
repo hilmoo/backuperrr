@@ -9,4 +9,5 @@ type Status struct {
 	ControllerVersion string
 	NotifierChannels  []string
 	PublicURL         string
+	AgentImage        string
 }

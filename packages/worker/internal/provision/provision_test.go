@@ -60,6 +60,9 @@ func TestProvisionCreatesReposKeysLoginAndSealedBundles(t *testing.T) {
 	if err = seal.Open(r.SealedRecovery, &kit, env.Operator); err != nil {
 		t.Fatalf("operator cannot open the recovery kit: %v", err)
 	}
+	if kit.GatewayRepository != creds.Repository {
+		t.Errorf("kit gateway repository = %q, want the agent's %q", kit.GatewayRepository, creds.Repository)
+	}
 	for _, repo := range []string{kit.Repository, kit.CopyRepository} {
 		if _, err = env.Runner(repo, kit.RecoveryPassword).Snapshots(ctx); err != nil {
 			t.Errorf("recovery password does not open %s: %v", repo, err)

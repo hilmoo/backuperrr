@@ -13,6 +13,7 @@ import (
 	"backuperrr/agent/internal/config"
 	"backuperrr/agent/internal/lifecycle"
 	"backuperrr/agent/internal/localconfig"
+	"backuperrr/agent/internal/manifest"
 	"backuperrr/agent/internal/state"
 	"backuperrr/pkg/restic"
 )
@@ -31,6 +32,8 @@ type Runtime struct {
 	Local  localconfig.Config
 	State  *state.Store
 	Logger *slog.Logger
+	// Version is the agent build, recorded in each snapshot's manifest.
+	Version string
 }
 
 type Repo struct {
@@ -70,7 +73,11 @@ func (rt *Runtime) Restic(repo Repo) restic.Runner {
 	return restic.Runner{Binary: rt.Env.ResticBinary, Env: repo.Env, RetryLock: rt.Env.RetryLock}
 }
 
-func (rt *Runtime) engine(repo Repo) *lifecycle.Engine {
+func (rt *Runtime) engine(repo Repo) (*lifecycle.Engine, error) {
+	m, err := manifest.Encode(manifest.New(repo.Agent, rt.Version, rt.Env.StagingDir, rt.Local.Reported))
+	if err != nil {
+		return nil, err
+	}
 	return &lifecycle.Engine{
 		Agent:        repo.Agent,
 		Sources:      rt.Local.Sources,
@@ -79,7 +86,9 @@ func (rt *Runtime) engine(repo Repo) *lifecycle.Engine {
 		StagingDir:   rt.Env.StagingDir,
 		RestoreDir:   rt.Local.RestoreDir,
 		KeepRestores: rt.Local.KeepRestores,
-	}
+		Manifest:     m,
+		Root:         "",
+	}, nil
 }
 
 type Trigger string
@@ -99,8 +108,12 @@ func (rt *Runtime) Backup(ctx context.Context, repo Repo, trigger Trigger, comma
 	}
 	defer unlock()
 
+	engine, err := rt.engine(repo)
+	if err != nil {
+		return state.RunReport{}, err
+	}
 	report := newReport("backup", trigger, commandID)
-	res := rt.engine(repo).Backup(ctx, report.ID)
+	res := engine.Backup(ctx, report.ID)
 	finish(&report, res)
 	report.BytesAdded = res.Summary.DataAdded
 	report.FilesNew = res.Summary.FilesNew
@@ -125,9 +138,13 @@ func (rt *Runtime) Restore(
 	}
 	defer unlock()
 
+	engine, err := rt.engine(repo)
+	if err != nil {
+		return state.RunReport{}, err
+	}
 	report := newReport("restore", trigger, commandID)
 	req.RunID = report.ID
-	res := rt.engine(repo).Restore(ctx, req)
+	res := engine.Restore(ctx, req)
 	finish(&report, res)
 	report.RestorePath = res.RestorePath
 	rt.log(ctx, report)

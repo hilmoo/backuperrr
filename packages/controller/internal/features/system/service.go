@@ -21,6 +21,7 @@ type Service interface {
 type Settings struct {
 	Version            string
 	PublicURL          string
+	AgentImage         string
 	WorkerMissingAfter time.Duration
 }
 
@@ -42,6 +43,7 @@ func (s *service) Status(ctx context.Context) (Status, error) {
 		ControllerVersion: s.settings.Version,
 		NotifierChannels:  s.notifier.Channels(),
 		PublicURL:         s.settings.PublicURL,
+		AgentImage:        s.settings.AgentImage,
 		WorkerMissing:     true,
 	}
 	lastSync, version, found, err := s.repo.WorkerState(ctx)
