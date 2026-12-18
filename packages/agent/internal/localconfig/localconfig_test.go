@@ -8,11 +8,17 @@ import (
 	"backuperrr/agent/internal/driver/files"
 	"backuperrr/agent/internal/driver/postgres"
 	"backuperrr/agent/internal/driver/sqlite"
+	"backuperrr/agent/internal/driver/vaultwarden"
 	"backuperrr/agent/internal/localconfig"
 )
 
 func drivers() driver.Registry {
-	return driver.Registry{"files": files.New, "sqlite": sqlite.New, "postgres": postgres.New}
+	return driver.Registry{
+		"files":       files.New,
+		"sqlite":      sqlite.New,
+		"postgres":    postgres.New,
+		"vaultwarden": vaultwarden.New,
+	}
 }
 
 const valid = `

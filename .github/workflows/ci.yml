@@ -76,7 +76,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [frontend, migration]
+        package: [frontend, migration, e2e/images/vaultwarden-client]
     defaults:
       run:
         working-directory: packages/${{ matrix.package }}
@@ -98,6 +98,10 @@ jobs:
 
       - name: Check formatting (oxfmt)
         run: pnpm exec oxfmt --check
+
+      - name: Typecheck
+        if: matrix.package == 'e2e/images/vaultwarden-client'
+        run: pnpm typecheck
 
   frontend:
     name: Frontend (typecheck, test, build)

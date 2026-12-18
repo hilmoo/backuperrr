@@ -3,6 +3,7 @@ packages:
   - packages/migration
   - packages/openapi
   - packages/proto/gen/typescript
+  - packages/e2e/images/vaultwarden-client
 allowBuilds:
   '@scarf/scarf': true
   '@tree-sitter-grammars/tree-sitter-yaml': true

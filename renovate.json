@@ -87,6 +87,17 @@
       ],
       "depNameTemplate": "ghcr.io/hilmoo/containers/my-devcontainer-dood",
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "The Vaultwarden version the e2e suite runs against",
+      "managerFilePatterns": [
+        "/^packages/e2e/harness/images\\.go$/"
+      ],
+      "matchStrings": [
+        "\"(?<depName>vaultwarden/server):(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "datasourceTemplate": "docker"
     }
   ],
   "packageRules": [
@@ -184,6 +195,15 @@
         "/^@types\\/react/"
       ],
       "groupName": "react"
+    },
+    {
+      "description": "The playwright package only runs the browsers its own base image ships",
+      "matchPackageNames": [
+        "playwright",
+        "mcr.microsoft.com/playwright"
+      ],
+      "groupName": "playwright",
+      "rangeStrategy": "pin"
     },
     {
       "description": "Image and nix volume name must change together; volume is recreated, so review by hand",

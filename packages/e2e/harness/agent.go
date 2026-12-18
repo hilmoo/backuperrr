@@ -176,9 +176,9 @@ func (a *Agent) RunNowExpectFailure(t testing.TB) *modelsv1.RunModelBase {
 	return run
 }
 
-// RestoreAndWait restores a snapshot into the agent's restore_dir from the UI and fails the
-// test unless the restore run succeeds.
-func (a *Agent) RestoreAndWait(t testing.TB, snapshotID string) *modelsv1.RunModelBase {
+// Restore restores a snapshot into the agent's restore_dir from the UI and returns the restore
+// run, whatever its status.
+func (a *Agent) Restore(t testing.TB, snapshotID string) *modelsv1.RunModelBase {
 	t.Helper()
 	res, err := a.stack.API.Agents.AgentRestore(t.Context(), &controllerv1.AgentRestoreRequest{
 		AgentId: a.ID, SnapshotId: snapshotID,
@@ -186,7 +186,13 @@ func (a *Agent) RestoreAndWait(t testing.TB, snapshotID string) *modelsv1.RunMod
 	if err != nil {
 		t.Fatalf("AgentRestore: %v", err)
 	}
-	run := a.runFor(t, res.GetData().GetCommandId(), modelsv1.DbSchemaRunKind_DB_SCHEMA_RUN_KIND_RESTORE)
+	return a.runFor(t, res.GetData().GetCommandId(), modelsv1.DbSchemaRunKind_DB_SCHEMA_RUN_KIND_RESTORE)
+}
+
+// RestoreAndWait is Restore that fails the test unless the restore run succeeds.
+func (a *Agent) RestoreAndWait(t testing.TB, snapshotID string) *modelsv1.RunModelBase {
+	t.Helper()
+	run := a.Restore(t, snapshotID)
 	if run.GetStatus() != modelsv1.DbSchemaRunStatus_DB_SCHEMA_RUN_STATUS_OK {
 		t.Fatalf("restore run %s failed at %s: %s", run.GetId(), run.GetFailedStep(), run.GetError())
 	}
@@ -272,6 +278,9 @@ type RecoverSpec struct {
 	Root     string
 	Env      map[string]string
 	Args     []string
+	Mounts   []Mount
+	// User defaults to root, like the UI's command. Any other user gets a world-readable kit.
+	User string
 	// Yes answers the confirmation; without it recover only prints its plan and exits non-zero.
 	Yes bool
 }
@@ -282,8 +291,8 @@ type Recovered struct {
 	Container *tc.DockerContainer
 }
 
-// Recover runs recover in a fresh container from the agent's image, as root like the UI's
-// command, with only the kit, the operator key and an empty state dir.
+// Recover runs recover in a fresh container from the agent's image with only the kit, the
+// operator key, an empty state dir and spec.Mounts.
 func (a *Agent) Recover(t testing.TB, spec RecoverSpec) Recovered {
 	t.Helper()
 	cmd := []string{"recover", "--kit", "/kit/kit.age", "--identity", "/kit/operator.key", "--snapshot", spec.Snapshot}
@@ -294,13 +303,20 @@ func (a *Agent) Recover(t testing.TB, spec RecoverSpec) Recovered {
 		cmd = append(cmd, "--yes")
 	}
 	cmd = append(cmd, spec.Args...)
+	user, kitMode := spec.User, int64(secretFileMode)
+	if user == "" {
+		user = "0:0"
+	} else {
+		kitMode = readableByAppUser
+	}
 	c, code, err := RunToExit(t.Context(), a.spec.Image,
 		network.WithNetwork(nil, a.stack.Network),
-		withUser("0:0"),
+		withUser(user),
+		withMounts(spec.Mounts),
 		tc.WithEnv(spec.Env),
 		withFiles([]File{
-			{Path: "/kit/kit.age", Content: a.RecoveryKit(t), Mode: secretFileMode},
-			{Path: "/kit/operator.key", Content: a.stack.OperatorKey, Mode: secretFileMode},
+			{Path: "/kit/kit.age", Content: a.RecoveryKit(t), Mode: kitMode},
+			{Path: "/kit/operator.key", Content: a.stack.OperatorKey, Mode: kitMode},
 		}),
 		tc.WithCmd(cmd...),
 	)

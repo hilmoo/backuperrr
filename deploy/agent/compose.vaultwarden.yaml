@@ -1,0 +1,38 @@
+# Put AGENT_TOKEN in .env and agent.vaultwarden.yaml next to this file.
+#
+# Restore with Vaultwarden stopped and its data mounted read-write, as Vaultwarden's user:
+#   docker compose stop vaultwarden
+#   docker run --rm -it --user 0:0 -v <project>_vaultwarden-data:/data \
+#     -v "$PWD/<agent>-recovery.age:/in/kit.age:ro" -v "$PWD/operator.key:/in/operator.key:ro" \
+#     backuperrr-agent:latest recover --kit /in/kit.age --identity /in/operator.key --snapshot <id>
+#   docker compose start vaultwarden
+services:
+  vaultwarden:
+    image: vaultwarden/server:1.37.5
+    environment:
+      DOMAIN: https://vault.example.com
+    volumes:
+      - vaultwarden-data:/data
+    restart: unless-stopped
+
+  backup-agent:
+    image: backuperrr-agent:latest
+    command: [run]
+    # Vaultwarden's user (root by default), so the agent can read everything it writes.
+    user: "0:0"
+    environment:
+      AGENT_CONTROLLER_URL: https://backup.example.com/api
+      AGENT_TOKEN: ${AGENT_TOKEN:?set AGENT_TOKEN in .env}
+    volumes:
+      - vaultwarden-data:/data:ro
+      # Must persist and stay private: it holds the agent's key and credentials.
+      - backup-agent-state:/state
+      - backup-agent-staging:/staging
+      - ./restore:/restore
+      - ./agent.vaultwarden.yaml:/etc/backup-agent/agent.yaml:ro
+    restart: unless-stopped
+
+volumes:
+  vaultwarden-data:
+  backup-agent-state:
+  backup-agent-staging:

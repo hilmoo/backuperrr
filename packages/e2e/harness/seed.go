@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"context"
 	"path"
 	"testing"
 
@@ -35,4 +36,21 @@ func (s *Stack) SeedVolume(t testing.TB, volume string, seed Seed) {
 	if code != 0 {
 		t.Fatalf("seed %s: exit %d\n%s", volume, code, Logs(t.Context(), c))
 	}
+}
+
+// VolumeTree copies the whole volume out through a stopped helper container.
+func (s *Stack) VolumeTree(ctx context.Context, volume string) (Tree, error) {
+	c, _, err := RunToExit(ctx, BusyboxImage,
+		tc.WithCmd("true"),
+		withMounts([]Mount{{Volume: volume, Target: "/v", ReadOnly: true}}),
+	)
+	defer func() {
+		if c != nil {
+			_ = c.Terminate(context.WithoutCancel(ctx))
+		}
+	}()
+	if err != nil {
+		return nil, err
+	}
+	return CopyTree(ctx, c, "/v")
 }

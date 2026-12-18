@@ -10,10 +10,11 @@ import (
 )
 
 const (
-	RcloneImage    = "rclone/rclone:1.75.0"
-	BusyboxImage   = "busybox:1.37"
-	PostgresOldest = "postgres:15-alpine"
-	PostgresNewest = "postgres:19-alpine"
+	RcloneImage      = "rclone/rclone:1.75.0"
+	BusyboxImage     = "busybox:1.37"
+	PostgresOldest   = "postgres:15-alpine"
+	PostgresNewest   = "postgres:19-alpine"
+	VaultwardenImage = "vaultwarden/server:1.37.5"
 )
 
 const defaultImageTag = "e2e"
@@ -32,10 +33,12 @@ func AgentImage() string         { return Image("agent") }
 func AgentPostgresImage() string { return Image("agent-postgres") }
 func SQLiteWriterImage() string  { return Image("sqlite-writer") }
 
+func VaultwardenClientImage() string { return Image("vaultwarden-client") }
+
 func checkImages(ctx context.Context, docker *tc.DockerClient) error {
 	var missing []error
 	for _, img := range []string{
-		ControllerImage(), WorkerImage(), AgentImage(), AgentPostgresImage(), SQLiteWriterImage(),
+		ControllerImage(), WorkerImage(), AgentImage(), AgentPostgresImage(), SQLiteWriterImage(), VaultwardenClientImage(),
 	} {
 		if _, err := docker.ImageInspect(ctx, img); err != nil {
 			missing = append(missing, fmt.Errorf("%s: %w", img, err))

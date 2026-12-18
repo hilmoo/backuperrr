@@ -30,7 +30,7 @@ parts that cross packages.
 
 ```
 packages/controller/      Go: Connect RPC server, sqlc on SQLite, embeds the built SPA (module backuperrr/controller)
-packages/agent/           Go: lifecycle engine, drivers (files, sqlite, postgres), enrollment, CLI (backuperrr/agent)
+packages/agent/           Go: lifecycle engine, drivers (files, sqlite, postgres, vaultwarden), enrollment, CLI (backuperrr/agent)
 packages/worker/          Go: first-seen retention, prune/check/copy jobs, reports (backuperrr/worker)
 packages/backupctl/       Go: operator CLI: keygen, agent create, recovery open (backuperrr/backupctl)
 packages/pkg/             Go: code shared by the binaries: restic wrapper, token hashing, bearer HTTP client (backuperrr/pkg)

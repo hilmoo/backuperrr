@@ -194,14 +194,14 @@ func testPostgres(t *testing.T, image string) {
 			clean := startPostgres(t, image, "pg-clean-"+randomPassword(t)[:8])
 			plan := a.Recover(t, harness.RecoverSpec{
 				Snapshot: snap.GetSnapshotId(), Root: "", Env: map[string]string{"PGPASSWORD": clean.Password},
-				Args: nil, Yes: false,
+				Args: nil, Mounts: nil, User: "", Yes: false,
 			})
 			requireContains(t, "plan without PGHOST", plan.Output, "not set", "PGHOST")
 
 			rec := a.Recover(t, harness.RecoverSpec{
 				Snapshot: snap.GetSnapshotId(), Root: "",
 				Env:  map[string]string{"PGHOST": clean.Alias, "PGPASSWORD": clean.Password},
-				Args: nil, Yes: true,
+				Args: nil, Mounts: nil, User: "", Yes: true,
 			})
 			if rec.Code != 0 {
 				t.Fatalf("recover exited %d:\n%s", rec.Code, rec.Output)

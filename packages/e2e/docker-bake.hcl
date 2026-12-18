@@ -4,7 +4,7 @@ variable "E2E_IMAGE_TAG" {
 }
 
 group "default" {
-  targets = ["controller", "worker", "agent", "agent-postgres", "sqlite-writer"]
+  targets = ["controller", "worker", "agent", "agent-postgres", "sqlite-writer", "vaultwarden-client"]
 }
 
 target "_repo" {
@@ -39,4 +39,10 @@ target "agent-postgres" {
 target "sqlite-writer" {
   context = "packages/e2e/images/sqlite-writer"
   tags    = ["backuperrr-sqlite-writer:${E2E_IMAGE_TAG}"]
+}
+
+target "vaultwarden-client" {
+  context    = "."
+  dockerfile = "packages/e2e/images/vaultwarden-client/Dockerfile"
+  tags       = ["backuperrr-vaultwarden-client:${E2E_IMAGE_TAG}"]
 }

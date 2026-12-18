@@ -88,7 +88,7 @@ func TestFiles(t *testing.T) {
 		}},
 		step{"recover", func(t *testing.T) {
 			rec := a.Recover(t, harness.RecoverSpec{
-				Snapshot: snap.GetSnapshotId(), Root: "/clean", Env: nil, Args: nil, Yes: true,
+				Snapshot: snap.GetSnapshotId(), Root: "/clean", Env: nil, Args: nil, Mounts: nil, User: "", Yes: true,
 			})
 			if rec.Code != 0 {
 				t.Fatalf("recover exited %d:\n%s", rec.Code, rec.Output)

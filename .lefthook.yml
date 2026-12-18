@@ -32,11 +32,11 @@ pre-commit:
 
 
     - name: oxlint
-      glob: "packages/{frontend,migration}/**/*.{ts,tsx}"
+      glob: "packages/{frontend,migration,e2e/images/vaultwarden-client}/**/*.{ts,tsx}"
       exclude: "**/*.gen.ts"
       run: pnpm exec oxlint {staged_files}
 
     - name: oxfmt
-      glob: "packages/{frontend,migration}/**/*.{ts,tsx,json}"
+      glob: "packages/{frontend,migration,e2e/images/vaultwarden-client}/**/*.{ts,tsx,json}"
       exclude: "**/*.gen.ts"
       run: pnpm exec oxfmt --check {staged_files}

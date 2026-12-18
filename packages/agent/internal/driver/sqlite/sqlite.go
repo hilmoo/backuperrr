@@ -52,35 +52,59 @@ func (s *Source) Validate(context.Context) error {
 	return nil
 }
 
-// PreBackup falls back to a plain copy because SQLite cannot open a database read-only once a
-// stopped app removed its WAL. The copy is rejected if a WAL file appears meanwhile.
 func (s *Source) PreBackup(ctx context.Context, b lifecycle.Backup) (lifecycle.Plan, error) {
 	dst := s.copyIn(b.Staging)
-	if err := onlineBackup(ctx, s.cfg.Path, dst); err != nil {
-		if fallbackErr := plainCopy(s.cfg.Path, dst); fallbackErr != nil {
-			return lifecycle.Plan{}, fmt.Errorf("sqlite: online backup: %w; plain copy: %w", err, fallbackErr)
-		}
+	if err := Copy(ctx, s.cfg.Path, dst); err != nil {
+		return lifecycle.Plan{}, err
 	}
 	return lifecycle.Plan{Paths: []string{dst}, Excludes: nil, Tags: nil}, nil
 }
 
 func (s *Source) Verify(ctx context.Context, b lifecycle.Backup, _ lifecycle.Plan) error {
-	return integrityCheck(ctx, s.copyIn(b.Staging))
+	return IntegrityCheck(ctx, s.copyIn(b.Staging))
 }
 
 func (s *Source) VerifyRestore(ctx context.Context, r lifecycle.Restore) error {
-	return integrityCheck(ctx, r.PathFor(s.copyIn(r.Staging)))
+	return IntegrityCheck(ctx, r.PathFor(s.copyIn(r.Staging)))
 }
 
-// PostRestore removes -wal and -shm, which SQLite would otherwise replay into the restored file.
 func (s *Source) PostRestore(_ context.Context, r lifecycle.Restore) error {
 	live := r.LivePath(s.cfg.Path)
 	//nolint:gosec // G301: parents of live paths must stay readable by the apps that own them
 	if err := os.MkdirAll(filepath.Dir(live), 0o755); err != nil {
 		return fmt.Errorf("sqlite: %w", err)
 	}
+	return SwapIn(r.PathFor(s.copyIn(r.Staging)), live)
+}
+
+func (s *Source) DescribeRestore(r lifecycle.Restore) []string {
+	return []string{fmt.Sprintf("replace %s, remove its -wal and -shm", r.LivePath(s.cfg.Path))}
+}
+
+func (s *Source) copyIn(staging string) string {
+	return filepath.Join(staging, filepath.Base(s.cfg.Path))
+}
+
+// Copy writes a consistent copy of the database src to dst, replacing dst. It falls back to a
+// plain copy because SQLite cannot open a database read-only once a stopped app removed its WAL.
+// The plain copy is rejected if a WAL file appears meanwhile.
+func Copy(ctx context.Context, src, dst string) error {
+	if err := onlineBackup(ctx, src, dst); err != nil {
+		if fallbackErr := plainCopy(src, dst); fallbackErr != nil {
+			return fmt.Errorf("sqlite: online backup: %w; plain copy: %w", err, fallbackErr)
+		}
+	}
+	return nil
+}
+
+// SwapIn replaces the database live with a copy of from and removes live's -wal and -shm, which
+// SQLite would otherwise replay into the restored file. The parent of live must exist.
+func SwapIn(from, live string) error {
 	tmp := live + ".restore-tmp"
-	if err := files.CopyTree(r.PathFor(s.copyIn(r.Staging)), tmp); err != nil {
+	if err := os.RemoveAll(tmp); err != nil {
+		return fmt.Errorf("sqlite: %w", err)
+	}
+	if err := files.CopyTree(from, tmp); err != nil {
 		return fmt.Errorf("sqlite: %w", err)
 	}
 	for _, suffix := range []string{"-wal", "-shm"} {
@@ -92,14 +116,6 @@ func (s *Source) PostRestore(_ context.Context, r lifecycle.Restore) error {
 		return fmt.Errorf("sqlite: %w", err)
 	}
 	return nil
-}
-
-func (s *Source) DescribeRestore(r lifecycle.Restore) []string {
-	return []string{fmt.Sprintf("replace %s, remove its -wal and -shm", r.LivePath(s.cfg.Path))}
-}
-
-func (s *Source) copyIn(staging string) string {
-	return filepath.Join(staging, filepath.Base(s.cfg.Path))
 }
 
 func onlineBackup(ctx context.Context, src, dst string) error {
@@ -189,7 +205,7 @@ func walExists(db string) bool {
 	return err == nil
 }
 
-func integrityCheck(ctx context.Context, path string) error {
+func IntegrityCheck(ctx context.Context, path string) error {
 	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
 	if err != nil {
 		return fmt.Errorf("sqlite: open copy: %w", err)

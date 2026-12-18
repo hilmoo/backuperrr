@@ -1,0 +1,7 @@
+schedule: "15 * * * *"
+restore_dir: /restore
+sources:
+  - name: vault
+    driver: vaultwarden
+    vaultwarden:
+      data_folder: /data

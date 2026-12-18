@@ -77,7 +77,7 @@ func (s *Source) PostRestore(_ context.Context, r lifecycle.Restore) error {
 		if err := os.MkdirAll(filepath.Dir(live), 0o755); err != nil {
 			return fmt.Errorf("files: put %s in place: %w", live, err)
 		}
-		if err := swapInByRename(r.PathFor(p), live); err != nil {
+		if err := SwapIn(r.PathFor(p), live); err != nil {
 			return fmt.Errorf("files: put %s in place: %w", live, err)
 		}
 	}
@@ -92,7 +92,9 @@ func (s *Source) DescribeRestore(r lifecycle.Restore) []string {
 	return lines
 }
 
-func swapInByRename(from, to string) error {
+// SwapIn replaces to with a copy of from, moving the old tree aside until the new one is in
+// place. The parent of to must exist.
+func SwapIn(from, to string) error {
 	tmp := to + ".restore-tmp"
 	old := to + ".restore-old"
 	if err := os.RemoveAll(tmp); err != nil {
