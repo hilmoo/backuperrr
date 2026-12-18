@@ -1,12 +1,12 @@
 ---
 name: core-pattern
-description: Architecture and coding pattern for the Go backend in controller/ (Connect RPC + sqlc + SQLite (database/sql, modernc)). Use whenever adding or changing a feature, RPC handler, service, repository, sqlc query, transaction, error mapping, access policy, interceptor, or wiring in controller/internal — so every feature follows the same handler → service → repository layering, sentinel-error flow, and per-feature Deps/Provide wiring.
+description: Architecture and coding pattern for the Go backend in controller/ (Connect RPC + sqlc + SQLite (database/sql, modernc)). Use whenever adding or changing a feature, RPC handler, service, repository, sqlc query, transaction, error mapping, access policy, interceptor, or wiring in packages/controller/internal — so every feature follows the same handler → service → repository layering, sentinel-error flow, and per-feature Deps/Provide wiring.
 ---
 
 # Core Pattern (`controller/`)
 
 The Go backend in `controller/` serves Connect RPC (protobuf) under `/api/`, a health
-endpoint, and the embedded frontend. Every feature under `controller/internal/features/<feature>/`
+endpoint, and the embedded frontend. Every feature under `packages/controller/internal/features/<feature>/`
 follows the same layering, error flow, and wiring described here.
 
 > **SQLite note.** The `references/` files were written for the Postgres template. When they
@@ -21,7 +21,7 @@ follows the same layering, error flow, and wiring described here.
 | Concern | Choice |
 |---|---|
 | Transport | Connect RPC (`connectrpc.com/connect`) on `net/http` ServeMux — generated from `proto/` |
-| API contract | `openapi/` → proto (`proto/registry/...`) → generated Go in `proto/services/v1`, `proto/models/v1` |
+| API contract | `openapi/` → proto (`packages/proto/registry/...`) → generated Go in `proto/services/v1`, `proto/models/v1` |
 | Validation | `validate:"..."` tags injected into proto structs; `*validx.Validator.ValidatePayload`  |
 | DB | SQLite via `database/sql` + `modernc.org/sqlite` (pure Go, `CGO_ENABLED=0`), opened by `internal/db/conn` with WAL, foreign keys and `_txlock=immediate`; queries via `sqlc` engine `sqlite` (`internal/db/sqlc`, package `db`). Timestamps are unix seconds (`int64`); convert with `internal/x/timex`. Text enums convert to proto enums with `internal/x/enumx`. |
 | Schema | Migrations in `internal/db/migration/migrations` (authored from `migration/` with drizzle) |
@@ -40,7 +40,7 @@ controller/
     ├── app/                       # composition root: deps, server, mux, RegisterConnect
     ├── helper/                    # cross-feature infra: auth interceptor, WithTx, Page, HandlerParams
     ├── db/
-    │   ├── migration/migrations/  # *.up.sql (embedded)
+    │   ├── packages/migration/migrations/  # *.up.sql (embedded)
     │   ├── queries/<table>.sql    # sqlc input
     │   └── sqlc/                  # sqlc output — generated, never edit
     ├── features/<feature>/        # one package per feature (see below)

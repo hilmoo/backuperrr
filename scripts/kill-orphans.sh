@@ -11,10 +11,10 @@ GRACE_SECONDS=5
 # Watchers first so they cannot respawn what we kill next.
 PATTERNS=(
   "watchexec .*go build -tags dev"
-  "$ROOT/controller/.bin/main.bin"
-  "$ROOT/agent/.bin/agent"
-  "$ROOT/worker/.bin/worker"
-  "$ROOT/frontend/node_modules/.*vite"
+  "$ROOT/packages/controller/.bin/main.bin"
+  "$ROOT/packages/agent/.bin/agent"
+  "$ROOT/packages/worker/.bin/worker"
+  "$ROOT/packages/frontend/node_modules/.*vite"
 )
 
 PORTS=("$@")

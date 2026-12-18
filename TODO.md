@@ -50,9 +50,9 @@ Done when a manual backup from your laptop works and a delete is refused.
 Done when you restore last night's backup into a spare Vaultwarden and log in.
 
 - [x] Agent core: own cron, cached policy, on-disk report queue, sync loop
-      (`agent/internal/agent`, `runner`, `state`, `syncer`).
-- [x] Files driver (`agent/internal/driver/files`).
-- [~] Vaultwarden driver (`agent/internal/driver/vaultwarden`):
+      (`packages/agent/internal/agent`, `runner`, `state`, `syncer`).
+- [x] Files driver (`packages/agent/internal/driver/files`).
+- [~] Vaultwarden driver (`packages/agent/internal/driver/vaultwarden`):
   - [x] Online SQLite backup + `PRAGMA integrity_check`, then `attachments/`, `sends/`,
         `config.json`, `rsa_key*`; skip `icon_cache/`.
   - [ ] Stopped-app fallback: when the read-only open fails, copy `db.sqlite3` as a plain
@@ -63,7 +63,7 @@ Done when you restore last night's backup into a spare Vaultwarden and log in.
 - [ ] Restore Job manifest (`deploy/k8s/restore-vaultwarden.yaml`) and a `restore`
       subcommand in the agent binary that the Job runs.
 - [ ] Agent: retry with backoff after a failed backup, instead of waiting for the next tick.
-- [ ] Agent: `send_inventory` command (`agent/internal/agent/agent.go`); it needs an API
+- [ ] Agent: `send_inventory` command (`packages/agent/internal/agent/agent.go`); it needs an API
       field to carry the result.
 - [ ] Test the agent image in k3s with `readOnlyRootFilesystem` (restic cache on `/state`).
 - [ ] Tests: runner (fake driver + fake restic binary), syncer (in-process Connect server).
@@ -73,8 +73,8 @@ Done when you restore last night's backup into a spare Vaultwarden and log in.
 Done when the backdated-junk attack deletes nothing and raises an alert.
 
 - [x] First-seen store, skew detection, first-seen retention with a backdated-junk test
-      (`worker/internal/retention`, `firstseen`).
-- [x] Jobs: freshness, prune, check (rotating tenth), copy (`worker/internal/jobs`).
+      (`packages/worker/internal/retention`, `firstseen`).
+- [x] Jobs: freshness, prune, check (rotating tenth), copy (`packages/worker/internal/jobs`).
 - [ ] **Baseline for the first listing** of an existing repo: today every old snapshot
       looks backdated and blocks pruning (`firstseen.Observe` TODO).
 - [ ] Keep the skew flag across restarts (it's in memory now, so a restart before the next
@@ -85,7 +85,7 @@ Done when the backdated-junk attack deletes nothing and raises an alert.
       step).
 - [ ] Confirm `restic copy --pack-size 64` (set in `jobs.Copy`) stays within Google Drive's rate limits.
 - [ ] Encrypt the worker's password files (age or sops) instead of plain files
-      (`backupctl/internal/appadd` TODO).
+      (`packages/backupctl/internal/appadd` TODO).
 - [ ] Healthchecks.io deadman's switch: set `healthcheck_url`.
 - [ ] Prune failure alert when a stale lock from a killed agent blocks pruning.
 - [ ] End-to-end test of the attack: agent login uploads junk dated 23:59 on past days,
@@ -97,11 +97,11 @@ Done when stopping it for a day causes no missed backups.
 
 - [x] Sync endpoint, run history, worker reports, alerts, policies, run-now, admin login.
 - [ ] Background checker: `run_missing` (no ok run within `max_age`) and `sync_missing`
-      (no sync for N minutes) alerts. Add a goroutine in `controller/internal/app`.
+      (no sync for N minutes) alerts. Add a goroutine in `packages/controller/internal/app`.
 - [ ] Notifications for new alerts (email, ntfy, Telegram, …).
 - [ ] Resolve alerts (`AlertResolve` RPC + `resolved_at`).
 - [ ] Clean up expired sessions (`DeleteExpiredSessions` query exists, nothing calls it).
-- [ ] UI pages (`frontend/src/features/`):
+- [ ] UI pages (`packages/frontend/src/features/`):
   - [ ] app detail: runs, policy editor, run-now button
   - [ ] alerts list
   - [ ] snapshots list, and "generate restore Job manifest" for a chosen snapshot
@@ -114,7 +114,7 @@ Done when stopping it for a day causes no missed backups.
 
 Done when a restored database passes the app's own checks.
 
-- [ ] `agent/internal/driver/postgres`: `pg_dump -Fc -Z0` per database +
+- [ ] `packages/agent/internal/driver/postgres`: `pg_dump -Fc -Z0` per database +
       `pg_dumpall --globals-only`.
 - [ ] Dockerfile target `agent-postgres` with `pg_dump` matching the server's major version.
 - [ ] k8s example: no data mount, egress to 5432, staging volume big enough for a full dump.
@@ -132,7 +132,7 @@ Done when you recover to a moment just before a deliberate `DROP TABLE`.
 ## 7. Automated monthly restore drills
 
 - [ ] Worker job: restore the latest snapshot into a scratch container and run the app's
-      check (`worker/internal/jobs` TODO).
+      check (`packages/worker/internal/jobs` TODO).
 
 ## Deployment and operations
 

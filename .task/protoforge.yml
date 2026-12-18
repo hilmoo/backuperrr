@@ -38,7 +38,7 @@ tasks:
     desc: Re-run `preview` whenever the Drizzle schema changes
     watch: true
     sources:
-      - migration/src/schema/**/*.ts
+      - packages/migration/src/schema/**/*.ts
     cmds:
       - task: preview
 
@@ -70,4 +70,4 @@ tasks:
     desc: CI check - regenerate everything that is committed and fail on drift
     cmds:
       - task: proto
-      - git diff --exit-code -- openapi proto frontend/src/api
+      - git diff --exit-code -- packages/openapi packages/proto packages/frontend/src/api

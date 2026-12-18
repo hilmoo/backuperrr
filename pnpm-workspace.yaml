@@ -1,8 +1,8 @@
 packages:
-  - frontend
-  - migration
-  - openapi
-  - proto/gen/typescript
+  - packages/frontend
+  - packages/migration
+  - packages/openapi
+  - packages/proto/gen/typescript
 allowBuilds:
   '@scarf/scarf': true
   '@tree-sitter-grammars/tree-sitter-yaml': true

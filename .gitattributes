@@ -1,14 +1,14 @@
 * text=auto eol=lf
 
 # Generated code: collapsed in GitHub diffs and excluded from language stats.
-controller/internal/gen/** linguist-generated=true
-proto/gen/** linguist-generated=true
-proto/registry/** linguist-generated=true
-openapi/*.openapi.json linguist-generated=true
-openapi/src/_generated/** linguist-generated=true
-frontend/src/api/** linguist-generated=true
-frontend/src/routeTree.gen.ts linguist-generated=true
-migration/schema.dbml linguist-generated=true
+packages/controller/internal/gen/** linguist-generated=true
+packages/proto/gen/** linguist-generated=true
+packages/proto/registry/** linguist-generated=true
+packages/openapi/*.openapi.json linguist-generated=true
+packages/openapi/src/_generated/** linguist-generated=true
+packages/frontend/src/api/** linguist-generated=true
+packages/frontend/src/routeTree.gen.ts linguist-generated=true
+packages/migration/schema.dbml linguist-generated=true
 pnpm-lock.yaml linguist-generated=true
 devbox.lock linguist-generated=true
 go.work.sum linguist-generated=true

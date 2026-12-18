@@ -6,7 +6,7 @@
 .env
 **/node_modules
 **/.bin
-frontend/dist
-controller/internal/app/dist
-frontend/.tanstack
+packages/frontend/dist
+packages/controller/internal/app/dist
+packages/frontend/.tanstack
 data

@@ -1,6 +1,6 @@
 # Feature Module Template
 
-Copy-paste scaffolding for a new feature in `controller/internal/features/<feature>/`.
+Copy-paste scaffolding for a new feature in `packages/controller/internal/features/<feature>/`.
 Replace `<feature>` with the package name (e.g. `note`), `<Feature>` with PascalCase
 (e.g. `Note`), and `<FEATURE>` with SCREAMING_SNAKE (e.g. `NOTE`).
 

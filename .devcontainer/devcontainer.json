@@ -75,7 +75,7 @@
 					"source.fixAll.oxc": "explicit"
 				},
 				// -- API tooling --
-				"typespec.tsp-server.path": "${containerWorkspaceFolder}/openapi/node_modules/@typespec/compiler",
+				"typespec.tsp-server.path": "${containerWorkspaceFolder}/packages/openapi/node_modules/@typespec/compiler",
 				"buf.commandLine.path": "${containerWorkspaceFolder}/.devbox/nix/profile/default/bin/buf",
 				// -- Generated files (hide from watcher/search, make read-only) --
 				"files.watcherExclude": {

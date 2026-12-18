@@ -25,27 +25,27 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          go-version-file: ${{ matrix.module }}/go.mod
+          go-version-file: packages/${{ matrix.module }}/go.mod
           cache-dependency-path: |
-            */go.sum
-            proto/gen/go/go.sum
+            packages/*/go.sum
+            packages/proto/gen/go/go.sum
 
       - name: Lint (golangci-lint)
         uses: golangci/golangci-lint-action@v9
         with:
           version: v2.14.0
-          working-directory: ${{ matrix.module }}
+          working-directory: packages/${{ matrix.module }}
 
       - name: Check formatting (golangci-lint fmt)
-        working-directory: ${{ matrix.module }}
+        working-directory: packages/${{ matrix.module }}
         run: golangci-lint fmt --diff
 
       - name: Test
-        working-directory: ${{ matrix.module }}
+        working-directory: packages/${{ matrix.module }}
         run: go test ./...
 
       - name: Build
-        working-directory: ${{ matrix.module }}
+        working-directory: packages/${{ matrix.module }}
         run: go build ./...
 
   sqlc:
@@ -59,7 +59,7 @@ jobs:
           sqlc-version: 1.31.1
 
       - name: Check sqlc generated code
-        working-directory: controller
+        working-directory: packages/controller
         run: sqlc diff
 
   ts:
@@ -71,7 +71,7 @@ jobs:
         package: [frontend, migration]
     defaults:
       run:
-        working-directory: ${{ matrix.package }}
+        working-directory: packages/${{ matrix.package }}
     steps:
       - uses: actions/checkout@v7
 
@@ -101,16 +101,16 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # proto/gen/typescript/dist is generated, not committed.
+      # packages/proto/gen/typescript/dist is generated, not committed.
       - name: Build proto package
         run: pnpm --filter proto build
 
       - name: Test
-        working-directory: frontend
+        working-directory: packages/frontend
         run: pnpm test
 
       - name: Build
-        working-directory: frontend
+        working-directory: packages/frontend
         run: pnpm build
 
   docker:

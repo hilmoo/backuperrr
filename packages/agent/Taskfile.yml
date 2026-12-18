@@ -4,13 +4,13 @@ version: "3"
 
 includes:
   go-common:
-    taskfile: ../.task/go-common.yml
+    taskfile: ../../.task/go-common.yml
     flatten: true
     dir: .
 
 tasks:
   default:
-    desc: Rebuild and restart the worker on change (reads the WORKER_* variables from .env)
+    desc: Rebuild and restart the agent on change (reads the AGENT_* variables from .env)
     cmd: watchexec
       -w internal -w cmd -w ../pkg
       -r
@@ -18,9 +18,9 @@ tasks:
       --stop-timeout 15s
       --shell sh
       --
-      "go build -o ./.bin/worker ./cmd && exec ./.bin/worker"
+      "go build -o ./.bin/agent ./cmd && exec ./.bin/agent"
 
   build:
-    desc: Build the worker binary
+    desc: Build the agent binary
     cmds:
-      - go build -o ./.bin/worker ./cmd
+      - go build -o ./.bin/agent ./cmd

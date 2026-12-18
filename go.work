@@ -1,11 +1,11 @@
 go 1.27.4
 
 use (
-	./agent
-	./backupctl
-	./controller
-	./pkg
-	./proto/gen/go
-	./tools
-	./worker
+	./packages/agent
+	./packages/backupctl
+	./packages/controller
+	./packages/pkg
+	./packages/proto/gen/go
+	./packages/tools
+	./packages/worker
 )

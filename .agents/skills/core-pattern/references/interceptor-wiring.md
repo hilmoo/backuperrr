@@ -1,6 +1,6 @@
 # Mux, Interceptors & Wiring
 
-All composition happens in `controller/internal/app`. It is the only package that imports
+All composition happens in `packages/controller/internal/app`. It is the only package that imports
 every feature, and the only place features are connected to each other.
 
 ## Startup Flow

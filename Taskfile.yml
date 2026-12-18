@@ -4,32 +4,32 @@ version: "3"
 
 includes:
   migration:
-    taskfile: migration/Taskfile.yml
-    dir: migration
+    taskfile: packages/migration/Taskfile.yml
+    dir: packages/migration
   openapi:
-    taskfile: openapi/Taskfile.yml
-    dir: openapi
+    taskfile: packages/openapi/Taskfile.yml
+    dir: packages/openapi
   controller:
-    taskfile: controller/Taskfile.yml
-    dir: controller
+    taskfile: packages/controller/Taskfile.yml
+    dir: packages/controller
   agent:
-    taskfile: agent/Taskfile.yml
-    dir: agent
+    taskfile: packages/agent/Taskfile.yml
+    dir: packages/agent
   worker:
-    taskfile: worker/Taskfile.yml
-    dir: worker
+    taskfile: packages/worker/Taskfile.yml
+    dir: packages/worker
   backupctl:
-    taskfile: backupctl/Taskfile.yml
-    dir: backupctl
+    taskfile: packages/backupctl/Taskfile.yml
+    dir: packages/backupctl
   pkg:
-    taskfile: pkg/Taskfile.yml
-    dir: pkg
+    taskfile: packages/pkg/Taskfile.yml
+    dir: packages/pkg
   frontend:
-    taskfile: frontend/Taskfile.yml
-    dir: frontend
+    taskfile: packages/frontend/Taskfile.yml
+    dir: packages/frontend
   proto:
-    taskfile: proto/Taskfile.yml
-    dir: proto
+    taskfile: packages/proto/Taskfile.yml
+    dir: packages/proto
   gen:
     taskfile: .task/protoforge.yml
     dir: .

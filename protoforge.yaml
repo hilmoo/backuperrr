@@ -7,7 +7,7 @@ env_file: .env
 # drizzle schema -> SQL migrations (synced into the controller)
 migration:
   dialect: sqlite
-  dir: migration
+  dir: packages/migration
   generate: true
   push: true
   docs: {}
@@ -18,13 +18,13 @@ migration:
 
 # drizzle schema -> TypeSpec models, TypeSpec -> OpenAPI (one document per spec)
 typespec:
-  dir: openapi
+  dir: packages/openapi
   from_drizzle:
     schema_dir: ../migration/src/schema
     out: src/_generated/db.tsp
 
 openapi:
-  dir: openapi
+  dir: packages/openapi
   format: true
   go_tags: true
   run_after:
@@ -32,7 +32,7 @@ openapi:
 
 # OpenAPI -> .proto, then `task` (proto/Taskfile.yml default) runs buf generate
 proto:
-  dir: proto
+  dir: packages/proto
   flatten_requests: true
   codegen:
     enabled: true

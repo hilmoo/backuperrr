@@ -5,7 +5,7 @@
     "go@1.27.3",
     "nodejs@24.22.2",
     "pnpm@12.9.0",
-    // go tools (codegen plugins and protoforge are in tools/go.mod, run via `go tool`)
+    // go tools (codegen plugins and protoforge are in packages/tools/go.mod, run via `go tool`)
     "gopls@0.23.0",
     "golangci-lint@2.14.0",
     "sqlc@1.31.1",

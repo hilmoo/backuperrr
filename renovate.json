@@ -94,7 +94,7 @@
       "groupName": "lint & format tooling"
     },
     {
-      "description": "Includes tools/go.mod, so the protoc plugins always match the runtime libraries",
+      "description": "Includes packages/tools/go.mod, so the protoc plugins always match the runtime libraries",
       "matchPackageNames": [
         "buf",
         "/^@bufbuild\\//",

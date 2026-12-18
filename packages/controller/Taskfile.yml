@@ -4,7 +4,7 @@ version: "3"
 
 includes:
   go-common:
-    taskfile: ../.task/go-common.yml
+    taskfile: ../../.task/go-common.yml
     flatten: true
     dir: .
 

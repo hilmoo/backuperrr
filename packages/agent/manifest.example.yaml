@@ -6,6 +6,6 @@ driver: files
 schedule: "*/15 * * * *"
 files:
   paths:
-    - ../data/sample
+    - ../../data/sample
   excludes:
     - "*.tmp"

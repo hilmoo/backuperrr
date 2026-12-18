@@ -1,6 +1,6 @@
 ---
 name: project-pattern
-description: Map of this monorepo (restic + rclone backup system: Go controller, agent, worker, backupctl and shared pkg modules; React frontend; Drizzle SQLite schema; TypeSpec openapi with controller/agent/worker specs; generated proto) and the end-to-end workflow for changing it. Use whenever adding a new feature or endpoint, changing a table/column, editing an API contract, regenerating code, running `task` commands (gen, migrate, lint, test, build, dev, dev:seed), or when unsure where a file belongs or whether a file is generated, even if the user only names one layer ("add a field to runs", "new page for X", "add a driver", "run codegen"). Read it before touching migration/, openapi/, proto/, or any *_generated / gen / sqlc directory.
+description: Map of this monorepo (restic + rclone backup system: Go controller, agent, worker, backupctl and shared pkg modules; React frontend; Drizzle SQLite schema; TypeSpec openapi with packages/controller/agent/worker specs; generated proto) and the end-to-end workflow for changing it. Use whenever adding a new feature or endpoint, changing a table/column, editing an API contract, regenerating code, running `task` commands (gen, migrate, lint, test, build, dev, dev:seed), or when unsure where a file belongs or whether a file is generated, even if the user only names one layer ("add a field to runs", "new page for X", "add a driver", "run codegen"). Read it before touching migration/, openapi/, proto/, or any *_generated / gen / sqlc directory.
 ---
 
 # Project Pattern
@@ -26,15 +26,15 @@ parts that cross packages.
 ## Project map
 
 ```
-controller/  Go: Connect RPC server, sqlc on SQLite, embeds the built SPA (module backuperrr/controller)
-agent/       Go: agent core + drivers (files, vaultwarden), cron, on-disk state (backuperrr/agent)
-worker/      Go: first-seen retention, prune/check/copy jobs, reports (backuperrr/worker)
-backupctl/   Go: operator CLI, `app add` (backuperrr/backupctl)
-pkg/         Go: code shared by the binaries: restic wrapper, token hashing, bearer HTTP client (backuperrr/pkg)
-frontend/    Vite + React app for the controller UI
-migration/   Drizzle SQLite schema: source of truth for the controller's tables
-openapi/     TypeSpec: three specs (controller, agent, worker) -> *.openapi.json
-proto/       Generated .proto registry + Go module ("proto") + TS package ("proto")
+packages/controller/      Go: Connect RPC server, sqlc on SQLite, embeds the built SPA (module backuperrr/controller)
+packages/agent/           Go: agent core + drivers (files, vaultwarden), cron, on-disk state (backuperrr/agent)
+packages/worker/          Go: first-seen retention, prune/check/copy jobs, reports (backuperrr/worker)
+packages/backupctl/       Go: operator CLI, `app add` (backuperrr/backupctl)
+packages/pkg/             Go: code shared by the binaries: restic wrapper, token hashing, bearer HTTP client (backuperrr/pkg)
+packages/frontend/        Vite + React app for the controller UI
+packages/migration/       Drizzle SQLite schema: source of truth for the controller's tables
+packages/openapi/         TypeSpec: three specs (controller, agent, worker) -> *.openapi.json
+packages/proto/         Generated .proto registry + Go module ("proto") + TS package ("proto")
 deploy/      backup-box Caddyfile and secrets layout, k8s agent manifest example
 scripts/     protoforge shim, kill-orphans.sh
 ```
@@ -43,16 +43,16 @@ All Go modules are in `go.work` and share the root `.golangci.yml`.
 
 | Path | Purpose |
 |---|---|
-| `migration/src/schema/<table>.ts` | One `sqliteTable` per file; `_columns.ts` holds the shared `id` / `createdAt` columns |
-| `openapi/src/controller/<feature>/` | Controller feature `interface` (main.tsp) + models (model.tsp) |
-| `openapi/src/agent/`, `openapi/src/worker/` | Single-interface specs for the agent and worker |
-| `controller/internal/db/queries/<entity>.sql` | Hand-written sqlc queries (SQLite syntax, `sqlc.arg(name)`) |
-| `controller/internal/features/<feature>/` | Handler, service, repository, errors, access policy |
-| `controller/internal/app/handler.go` | `RegisterConnect`: Provide each feature, register its handler, merge access policies |
-| `controller/internal/helper/auth.go` | Access levels: admin (default), public, agent, worker |
-| `agent/internal/driver/` | `Driver` interface; one package per app type |
-| `worker/internal/retention/` | First-seen retention and skew detection (pure, unit-tested) |
-| `pkg/restic/` | `restic ... --json` runner used by agent, worker and backupctl |
+| `packages/migration/src/schema/<table>.ts` | One `sqliteTable` per file; `_columns.ts` holds the shared `id` / `createdAt` columns |
+| `packages/openapi/src/controller/<feature>/` | Controller feature `interface` (main.tsp) + models (model.tsp) |
+| `packages/openapi/src/agent/`, `packages/openapi/src/worker/` | Single-interface specs for the agent and worker |
+| `packages/controller/internal/db/queries/<entity>.sql` | Hand-written sqlc queries (SQLite syntax, `sqlc.arg(name)`) |
+| `packages/controller/internal/features/<feature>/` | Handler, service, repository, errors, access policy |
+| `packages/controller/internal/app/handler.go` | `RegisterConnect`: Provide each feature, register its handler, merge access policies |
+| `packages/controller/internal/helper/auth.go` | Access levels: admin (default), public, agent, worker |
+| `packages/agent/internal/driver/` | `Driver` interface; one package per app type |
+| `packages/worker/internal/retention/` | First-seen retention and skew detection (pure, unit-tested) |
+| `packages/pkg/restic/` | `restic ... --json` runner used by agent, worker and backupctl |
 
 ### Naming
 
@@ -62,7 +62,7 @@ Pick one singular feature name and use it in every layer:
 |---|---|---|
 | Table / Drizzle file | plural snake_case | `runs`, `schema/runs.ts` |
 | Query file | singular entity | `queries/run.sql` |
-| TypeSpec folder, Go package, frontend folder | feature name | `openapi/src/controller/run`, `features/run` |
+| TypeSpec folder, Go package, frontend folder | feature name | `packages/openapi/src/controller/run`, `features/run` |
 | Connect service | `<Feature>Service` | `RunService` |
 | RPC / route | `<Feature><Op>` (feature first) | `RunList`, `AppPolicyUpdate` |
 
@@ -70,7 +70,7 @@ Query names in `.sql` are verb-first (`ListRunsByApp`, `InsertRunIgnoringDuplica
 
 Root tooling: `Taskfile.yml` (+ one per package, Go modules share `.task/go-common.yml`),
 `protoforge.yaml` (generation pipeline), `.task/protoforge.yml` (vendored protoforge tasks),
-`devbox.jsonc` (runtimes, restic, rclone and CLIs), `tools/go.mod` (Go codegen tools, run with
+`devbox.jsonc` (runtimes, restic, rclone and CLIs), `packages/tools/go.mod` (Go codegen tools, run with
 `go tool`), `.lefthook.yml`, `.github/workflows/ci.yml`, `Dockerfile` (targets `controller`,
 `worker`, `agent`), `compose.yaml` (the backup box), `zellij-dev.kdl`.
 
@@ -84,11 +84,11 @@ Drizzle schema ─► SQL migrations ─► sqlc Go (controller)
 
 | Source (edit this) | Generated (do not edit) |
 |---|---|
-| `migration/src/schema/` | `migration/drizzle/`, `migration/schema.dbml`, `controller/internal/db/migration/migrations/`, `openapi/src/_generated/db.tsp` |
-| `openapi/src/` | `openapi/*.openapi.json`, `proto/registry/`, `proto/gen/` |
-| `controller/internal/db/queries/` + migrations | `controller/internal/db/sqlc/` |
-| `openapi/controller.openapi.json` | `frontend/src/api/schemas/` |
-| `frontend/src/routes/` | `frontend/src/routeTree.gen.ts` |
+| `packages/migration/src/schema/` | `packages/migration/drizzle/`, `packages/migration/schema.dbml`, `packages/controller/internal/db/migration/migrations/`, `packages/openapi/src/_generated/db.tsp` |
+| `packages/openapi/src/` | `packages/openapi/*.openapi.json`, `packages/proto/registry/`, `packages/proto/gen/` |
+| `packages/controller/internal/db/queries/` + migrations | `packages/controller/internal/db/sqlc/` |
+| `packages/openapi/controller.openapi.json` | `packages/frontend/src/api/schemas/` |
+| `packages/frontend/src/routes/` | `packages/frontend/src/routeTree.gen.ts` |
 
 Generated files are committed. Fix the source or generator config and regenerate; a hand
 edit is overwritten next run and fails CI drift checks. Never hand-write a migration.
@@ -136,29 +136,29 @@ Root shortcuts: `task lint`, `task test`, `task build`.
 
 ## Adding a controller feature (end to end)
 
-1. **Table**: `migration/src/schema/<table>.ts` (`...id()`, `...createdAt()` from
+1. **Table**: `packages/migration/src/schema/<table>.ts` (`...id()`, `...createdAt()` from
    `_columns.ts`, snake_case names, a `//` doc per column, `// @format uuid` on uuid text
    columns, `text({ enum: [...] })` for enums, `integer({ mode: "timestamp" })` for times).
-2. **API contract**: `openapi/src/controller/<feature>/` per typespec-pattern; import it
-   from `openapi/src/controller/main.tsp`.
+2. **API contract**: `packages/openapi/src/controller/<feature>/` per typespec-pattern; import it
+   from `packages/openapi/src/controller/main.tsp`.
 3. **Generate**: `task gen:all`.
-4. **Queries**: `controller/internal/db/queries/<entity>.sql`, then `task controller:gen-sql`.
-5. **Backend**: `controller/internal/features/<feature>/` per core-pattern, then
+4. **Queries**: `packages/controller/internal/db/queries/<entity>.sql`, then `task controller:gen-sql`.
+5. **Backend**: `packages/controller/internal/features/<feature>/` per core-pattern, then
    `<feature>.Provide(...)` and `controllerv1connect.Register<Feature>ServiceHandler` in
-   `controller/internal/app/handler.go`. Procedures are admin-only by default.
-6. **Frontend**: `frontend/src/features/<feature>/` per frontend-pattern, importing services
+   `packages/controller/internal/app/handler.go`. Procedures are admin-only by default.
+6. **Frontend**: `packages/frontend/src/features/<feature>/` per frontend-pattern, importing services
    from `proto/servicesControllerV1`.
 7. **Verify**: checklist below.
 
-Agent- or worker-facing endpoints go in `openapi/src/agent` or `openapi/src/worker`, get an
+Agent- or worker-facing endpoints go in `packages/openapi/src/agent` or `packages/openapi/src/worker`, get an
 `Access` entry (`helper.AccessAgent` / `helper.AccessWorker`) in their feature package, and
-their client side lives in `agent/internal/syncer` or `worker/internal/report`.
+their client side lives in `packages/agent/internal/syncer` or `packages/worker/internal/report`.
 
 ## Adding an agent driver
 
-Implement `driver.Driver` in `agent/internal/driver/<name>/` (Prepare writes a consistent
+Implement `driver.Driver` in `packages/agent/internal/driver/<name>/` (Prepare writes a consistent
 copy to staging, Verify proves it, Restore is for the restore Job), add a manifest section in
-`agent/internal/manifest`, wire it in `agent/cmd/main.go` `newDriver`, and add a Dockerfile
+`packages/agent/internal/manifest`, wire it in `packages/agent/cmd/main.go` `newDriver`, and add a Dockerfile
 target if the driver needs extra tools (e.g. `pg_dump` matching the server's major version).
 
 ## Before finishing
@@ -174,5 +174,5 @@ target if the driver needs extra tools (e.g. `pg_dump` matching the server's maj
 (`DATABASE_URL`, `SECRET`, `ADMIN_PASSWORD`, `ADMIN_TOKEN`, `WORKER_TOKEN`), and the dev
 agent's (`AGENT_*`, `RESTIC_*`) and dev worker's (`WORKER_*`) variables. `APP_ENV=production`
 enforces strong distinct secrets. New controller config goes in
-`controller/internal/config/` and `.env.example`; agent and worker config live in their own
+`packages/controller/internal/config/` and `.env.example`; agent and worker config live in their own
 `internal/config` packages.

@@ -1,12 +1,12 @@
 ---
 name: typespec-pattern
-description: Conventions for writing the TypeSpec API contract in openapi/src for this Connect RPC project — feature folders with main.tsp (routes) and model.tsp (models), POST-only operations, `/<package>.<Feature>Service/<Feature><Op>` route paths, and the Id/Base/CreateRequest/UpdateRequest model naming. Use whenever adding or changing an endpoint, RPC, interface, operation, request/response model, or feature folder under openapi/src, even if the user only says "add an API for X", "expose a list endpoint", or "add a field to the request".
+description: Conventions for writing the TypeSpec API contract in packages/openapi/src for this Connect RPC project — feature folders with main.tsp (routes) and model.tsp (models), POST-only operations, `/<package>.<Feature>Service/<Feature><Op>` route paths, and the Id/Base/CreateRequest/UpdateRequest model naming. Use whenever adding or changing an endpoint, RPC, interface, operation, request/response model, or feature folder under packages/openapi/src, even if the user only says "add an API for X", "expose a list endpoint", or "add a field to the request".
 ---
 
-# TypeSpec Pattern (`openapi/src/`)
+# TypeSpec Pattern (`packages/openapi/src/`)
 
-The TypeSpec in `openapi/src/` is the source of the API contract. It is compiled to
-`openapi/controller.openapi.json`, which is then converted to `.proto` and generated into Go and
+The TypeSpec in `packages/openapi/src/` is the source of the API contract. It is compiled to
+`packages/openapi/controller.openapi.json`, which is then converted to `.proto` and generated into Go and
 TS Connect RPC clients (`task gen:api`, see the `project-pattern` skill). Because the
 consumer is **Connect RPC**, not a REST client, the HTTP shape is fixed: every
 operation is a POST to a path that encodes `package.Service/Method`. Getting the path
@@ -25,7 +25,7 @@ frontend expect, so follow these rules exactly.
 | `worker` | `src/worker/main.tsp` | `worker.openapi.json` | `services.worker.v1` | the maintenance worker (`AccessWorker`) |
 
 Put a new endpoint in the spec of the caller that uses it. Models are shared across specs
-in `proto/registry/models/v1`, so namespace names (`AppModel`, `SyncModel`, `ReportModel`)
+in `packages/proto/registry/models/v1`, so namespace names (`AppModel`, `SyncModel`, `ReportModel`)
 must be unique across all three. Only the controller spec feeds the frontend (orval).
 
 ## Layout
@@ -54,7 +54,7 @@ openapi/
   models grow large you may split them into more files next to `model.tsp`, but
   `model.tsp` stays the entry point that `main.tsp` imports.
 - Register a new controller feature by adding `import "./<feature>";` to
-  `openapi/src/controller/main.tsp` (importing a folder loads its `main.tsp`).
+  `packages/openapi/src/controller/main.tsp` (importing a folder loads its `main.tsp`).
 - Request fields that are lists must be optional (`runs?: Run[]`): protoforge tags
   required lists `validate:"required"`, and an empty JSON array arrives as a nil slice.
 - A read-only DB column the client must send (e.g. the agent-chosen run `id`) has to be
@@ -100,7 +100,7 @@ The examples use the same `note` feature as `core-pattern` and `frontend-pattern
 consume. The `notes` table has `id`, `userId`, `title`, `body`, `createdAt`, generated
 as `DbSchema.NoteRow`.
 
-### `openapi/src/note/main.tsp`
+### `packages/openapi/src/note/main.tsp`
 
 ```tsp
 import "@typespec/http";
@@ -164,7 +164,7 @@ Notes:
   If none fit, add a new alias in `common/error.tsp` following the same naming
   (`<Kind>CommonError<Variant>`) rather than inlining a union in the feature.
 
-### `openapi/src/note/model.tsp`
+### `packages/openapi/src/note/model.tsp`
 
 ```tsp
 import "@typespec/openapi";
@@ -261,15 +261,15 @@ Guidelines behind these:
 
 ## Checklist for a new feature
 
-1. Make sure the table exists in `migration/src/schema` and `DbSchema.<Entity>Row` is
+1. Make sure the table exists in `packages/migration/src/schema` and `DbSchema.<Entity>Row` is
    in `_generated/db.tsp` (run `task gen:preview` if not).
-2. Create `openapi/src/controller/<feature>/model.tsp` with `namespace <Feature>Model;` and the
+2. Create `packages/openapi/src/controller/<feature>/model.tsp` with `namespace <Feature>Model;` and the
    models you need (`Id`, `Base`, `CreateRequest`, `UpdateRequest`, ...).
-3. Create `openapi/src/controller/<feature>/main.tsp` with `interface <Feature>` in
+3. Create `packages/openapi/src/controller/<feature>/main.tsp` with `interface <Feature>` in
    `namespace ControllerServices;`, one `@post` + `@route` + `@doc` per operation.
 4. Check every route: `/<package>.<Feature>Service/<Feature><Op>`, same service
    segment throughout, no GET/path/query params.
-5. Add `import "./<feature>";` to `openapi/src/controller/main.tsp`.
+5. Add `import "./<feature>";` to `packages/openapi/src/controller/main.tsp`.
 6. Compile: `pnpm --dir openapi exec tsp compile src/controller/main.tsp` (or `task gen:api` to run the
    full pipeline to proto + clients). Fix any diagnostics before moving on to the
    Go handler (`core-pattern`) and frontend (`frontend-pattern`).

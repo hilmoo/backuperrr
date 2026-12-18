@@ -25,15 +25,15 @@ date. Restic's format is untouched, so plain `restic` restores everything if thi
 ## Project map
 
 ```
-controller/  Go: Connect RPC API + embedded web UI, SQLite via sqlc
-agent/       Go: agent core, drivers (files, vaultwarden), cron, on-disk report queue
-worker/      Go: first-seen retention, prune, check, second copy, freshness alerts
-backupctl/   Go: operator CLI (`app add <name>`)
-pkg/         Go: shared restic wrapper, token hashing, bearer HTTP client
-frontend/    React UI for the controller (Vite, TanStack, Mantine)
-migration/   Drizzle SQLite schema, the source of truth for the controller's tables
-openapi/     TypeSpec contracts: controller, agent and worker specs
-proto/       Generated protobuf + Go/TS clients
+packages/controller/      Go: Connect RPC API + embedded web UI, SQLite via sqlc
+packages/agent/           Go: agent core, drivers (files, vaultwarden), cron, on-disk report queue
+packages/worker/          Go: first-seen retention, prune, check, second copy, freshness alerts
+packages/backupctl/       Go: operator CLI (`app add <name>`)
+packages/pkg/             Go: shared restic wrapper, token hashing, bearer HTTP client
+packages/frontend/        React UI for the controller (Vite, TanStack, Mantine)
+packages/migration/       Drizzle SQLite schema, the source of truth for the controller's tables
+packages/openapi/         TypeSpec contracts: controller, agent and worker specs
+packages/proto/           Generated protobuf + Go/TS clients
 deploy/      Backup-box Caddyfile and secrets layout, k8s agent manifest
 ```
 
@@ -49,9 +49,9 @@ Edit the source and regenerate; never edit the output.
 
 | Source | Generated | Command |
 |---|---|---|
-| `migration/src/schema` | `migration/drizzle`, `controller/internal/db/migration/migrations`, `migration/schema.dbml`, `openapi/src/_generated/db.tsp` | `task gen:sql` |
-| `openapi/src` | `openapi/*.openapi.json`, `proto/registry`, `proto/gen`, `frontend/src/api` | `task gen:api` |
-| `controller/internal/db/queries` | `controller/internal/db/sqlc` | `task controller:gen-sql` |
+| `packages/migration/src/schema` | `packages/migration/drizzle`, `packages/controller/internal/db/migration/migrations`, `packages/migration/schema.dbml`, `packages/openapi/src/_generated/db.tsp` | `task gen:sql` |
+| `packages/openapi/src` | `packages/openapi/*.openapi.json`, `packages/proto/registry`, `packages/proto/gen`, `packages/frontend/src/api` | `task gen:api` |
+| `packages/controller/internal/db/queries` | `packages/controller/internal/db/sqlc` | `task controller:gen-sql` |
 
 `task gen:all` runs both pipelines; `task gen:verify` checks for drift.
 
@@ -90,8 +90,8 @@ Deleting through the gateway login fails with 403, which is the point.
 | `ADMIN_TOKEN`, `WORKER_TOKEN` | controller, backupctl, worker | bearer tokens |
 | `APP_ENV=production` | controller | secure cookies, panic recovery, enforces 32+ char distinct tokens |
 | `MIGRATE_ON_START` | controller | `migrate up` before serving (on in the image) |
-| `AGENT_*`, `RESTIC_*` | dev agent | see `agent/internal/config`; manifest in `agent/manifest.example.yaml` |
-| `WORKER_*` | dev worker | config file in `worker/config.example.yaml` |
+| `AGENT_*`, `RESTIC_*` | dev agent | see `packages/agent/internal/config`; manifest in `packages/agent/manifest.example.yaml` |
+| `WORKER_*` | dev worker | config file in `packages/worker/config.example.yaml` |
 
 ## Tests and checks
 

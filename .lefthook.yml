@@ -7,36 +7,36 @@ pre-commit:
   jobs:
     - name: go lint + format (controller)
       glob: "controller/**/*.go"
-      root: controller/
+      root: packages/controller/
       run: golangci-lint run --allow-parallel-runners && golangci-lint fmt --diff
 
     - name: go lint + format (agent)
       glob: "agent/**/*.go"
-      root: agent/
+      root: packages/agent/
       run: golangci-lint run --allow-parallel-runners && golangci-lint fmt --diff
 
     - name: go lint + format (worker)
       glob: "worker/**/*.go"
-      root: worker/
+      root: packages/worker/
       run: golangci-lint run --allow-parallel-runners && golangci-lint fmt --diff
 
     - name: go lint + format (backupctl)
       glob: "backupctl/**/*.go"
-      root: backupctl/
+      root: packages/backupctl/
       run: golangci-lint run --allow-parallel-runners && golangci-lint fmt --diff
 
     - name: go lint + format (pkg)
       glob: "pkg/**/*.go"
-      root: pkg/
+      root: packages/pkg/
       run: golangci-lint run --allow-parallel-runners && golangci-lint fmt --diff
 
 
     - name: oxlint
-      glob: "{frontend,migration}/**/*.{ts,tsx}"
+      glob: "packages/{frontend,migration}/**/*.{ts,tsx}"
       exclude: "**/*.gen.ts"
       run: pnpm exec oxlint {staged_files}
 
     - name: oxfmt
-      glob: "{frontend,migration}/**/*.{ts,tsx,json}"
+      glob: "packages/{frontend,migration}/**/*.{ts,tsx,json}"
       exclude: "**/*.gen.ts"
       run: pnpm exec oxfmt --check {staged_files}

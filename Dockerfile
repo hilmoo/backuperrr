@@ -17,49 +17,49 @@ RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
 WORKDIR /src
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY frontend/package.json frontend/
-COPY migration/package.json migration/
-COPY openapi/package.json openapi/
-COPY proto/gen/typescript/package.json proto/gen/typescript/
+COPY packages/frontend/package.json packages/frontend/
+COPY packages/migration/package.json packages/migration/
+COPY packages/openapi/package.json packages/openapi/
+COPY packages/proto/gen/typescript/package.json packages/proto/gen/typescript/
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm install --frozen-lockfile --filter frontend...
 
-COPY proto/gen/typescript proto/gen/typescript
-COPY frontend frontend
+COPY packages/proto/gen/typescript packages/proto/gen/typescript
+COPY packages/frontend packages/frontend
 RUN pnpm --filter proto build && pnpm --filter frontend build
 
 FROM golang:${GO_VERSION} AS go-src
 WORKDIR /src
 COPY go.work go.work.sum ./
 RUN go work edit -dropuse=./tools
-COPY pkg/go.mod pkg/
-COPY controller/go.mod controller/go.sum controller/
-COPY agent/go.mod agent/go.sum agent/
-COPY worker/go.mod worker/go.sum worker/
-COPY backupctl/go.mod backupctl/go.sum backupctl/
-COPY proto/gen/go proto/gen/go
+COPY packages/pkg/go.mod packages/pkg/
+COPY packages/controller/go.mod packages/controller/go.sum packages/controller/
+COPY packages/agent/go.mod packages/agent/go.sum packages/agent/
+COPY packages/worker/go.mod packages/worker/go.sum packages/worker/
+COPY packages/backupctl/go.mod packages/backupctl/go.sum packages/backupctl/
+COPY packages/proto/gen/go packages/proto/gen/go
 RUN --mount=type=cache,target=/go/pkg/mod go mod download all
-COPY pkg pkg
-COPY controller controller
-COPY agent agent
-COPY worker worker
-COPY backupctl backupctl
+COPY packages/pkg packages/pkg
+COPY packages/controller packages/controller
+COPY packages/agent packages/agent
+COPY packages/worker packages/worker
+COPY packages/backupctl packages/backupctl
 
 FROM go-src AS controller-build
 # The committed placeholder dist must not shadow the real build for go:embed.
-RUN rm -rf controller/internal/app/dist
-COPY --from=frontend /src/frontend/dist controller/internal/app/dist
+RUN rm -rf packages/controller/internal/app/dist
+COPY --from=frontend /src/packages/frontend/dist packages/controller/internal/app/dist
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/controller ./controller/cmd && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/controller ./packages/controller/cmd && \
     mkdir -p /out/data
 
 FROM go-src AS go-build
 ARG VERSION=dev
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/agent ./agent/cmd && \
-    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/worker ./worker/cmd
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/agent ./packages/agent/cmd && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/worker ./packages/worker/cmd
 
 FROM rclone/rclone:${RCLONE_VERSION} AS rclone
 FROM restic/restic:${RESTIC_VERSION} AS restic
