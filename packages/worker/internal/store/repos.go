@@ -16,7 +16,7 @@ const (
 	StepGateway  Step = "gateway"
 	StepSealed   Step = "sealed"
 	StepReported Step = "reported"
-	StepAdopted Step = "adopted"
+	StepAdopted  Step = "adopted"
 )
 
 var ErrRepoNotFound = errors.New("store: repo not found")

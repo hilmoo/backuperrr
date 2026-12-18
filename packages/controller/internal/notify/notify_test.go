@@ -68,7 +68,14 @@ func TestDiscordTruncatesLongMessage(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	e := notify.Event{Type: notify.EventTest, Agent: nil, Kind: "test", Message: strings.Repeat("x", 5000), URL: nil, At: time.Time{}}
+	e := notify.Event{
+		Type:    notify.EventTest,
+		Agent:   nil,
+		Kind:    "test",
+		Message: strings.Repeat("x", 5000),
+		URL:     nil,
+		At:      time.Time{},
+	}
 	if err := notify.New(notify.NewDiscord(srv.URL)).Send(t.Context(), e); err != nil {
 		t.Fatalf("Send() error = %v", err)
 	}

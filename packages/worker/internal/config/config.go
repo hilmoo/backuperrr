@@ -24,21 +24,21 @@ type Env struct {
 }
 
 type Config struct {
-	StateDB string `yaml:"state_db"`
-	IdentityFile string `yaml:"identity_file"`
-	RecoveryRecipients []string `yaml:"recovery_recipients"`
-	RecoveryRecipientsFile string `yaml:"recovery_recipients_file"`
-	StorageRoot string `yaml:"storage_root"`
+	StateDB                string   `yaml:"state_db"`
+	IdentityFile           string   `yaml:"identity_file"`
+	RecoveryRecipients     []string `yaml:"recovery_recipients"`
+	RecoveryRecipientsFile string   `yaml:"recovery_recipients_file"`
+	StorageRoot            string   `yaml:"storage_root"`
 	// CopyRoot empty turns copies off.
-	CopyRoot string `yaml:"copy_root"`
-	GatewayURL string `yaml:"gateway_url"`
+	CopyRoot        string           `yaml:"copy_root"`
+	GatewayURL      string           `yaml:"gateway_url"`
 	GatewayHtpasswd string           `yaml:"gateway_htpasswd"`
 	HealthcheckURL  string           `yaml:"healthcheck_url"`
 	MaxSnapshotSkew time.Duration    `yaml:"max_snapshot_skew"`
 	Retention       retention.Policy `yaml:"retention"`
 	Schedule        Schedule         `yaml:"schedule"`
 	Drill           Drill            `yaml:"drill"`
-	Repos []Repo `yaml:"repos"`
+	Repos           []Repo           `yaml:"repos"`
 }
 
 type Schedule struct {
@@ -51,7 +51,7 @@ type Schedule struct {
 
 type Drill struct {
 	FullRestoreMaxBytes int64 `yaml:"full_restore_max_bytes"`
-	SamplePercent int `yaml:"sample_percent"`
+	SamplePercent       int   `yaml:"sample_percent"`
 }
 
 type Repo struct {

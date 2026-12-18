@@ -23,7 +23,7 @@ type Target struct {
 type CopyTarget struct {
 	Repository string
 	Env        []string
-	FromEnv []string
+	FromEnv    []string
 }
 
 func (j *Jobs) targets(ctx context.Context) ([]Target, error) {

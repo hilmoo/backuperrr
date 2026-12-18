@@ -41,7 +41,7 @@ type Request struct {
 	PolicyVersion      int64
 	CredentialsVersion int64
 	ConfigHash         string
-	ConfigJSON *string
+	ConfigJSON         *string
 }
 
 type Result struct {
