@@ -1,11 +1,47 @@
-import type { ReactNode } from "react";
-import { Avatar, Box, Button, Container, Group, Text } from "@mantine/core";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Avatar, Badge, Box, Button, Container, Group, Text } from "@mantine/core";
+import { Link, Outlet, useNavigate } from "@tanstack/react-router";
+import { useAlertList } from "#/features/alert";
 import { useAuthLogout } from "#/features/auth";
+import { SystemBanner } from "#/features/system";
 
-export function AppShell({ children }: { children: ReactNode }) {
+function NavLink({
+  to,
+  label,
+  badge,
+}: {
+  to: "/" | "/alerts" | "/system";
+  label: string;
+  badge?: number;
+}) {
+  return (
+    <Button
+      component={Link}
+      to={to}
+      variant="subtle"
+      color="gray"
+      activeOptions={{ exact: to === "/" }}
+      activeProps={{
+        "data-active": true,
+        style: { color: "var(--mantine-color-text)", fontWeight: 700 },
+      }}
+      rightSection={
+        badge ? (
+          <Badge size="xs" color="red" circle>
+            {badge}
+          </Badge>
+        ) : undefined
+      }
+    >
+      {label}
+    </Button>
+  );
+}
+
+/** The signed-in chrome: navigation, the system banner and the current page. */
+export function AppShell() {
   const navigate = useNavigate();
   const logout = useAuthLogout();
+  const { data: openAlerts } = useAlertList(true);
 
   return (
     <Box mih="100vh">
@@ -23,16 +59,23 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <Container size="xl" h="100%" px={0}>
           <Group h="100%" justify="space-between">
-            <Link to="/" style={{ textDecoration: "none", color: "inherit" }}>
-              <Group gap="xs">
-                <Avatar radius="md" color="blue" variant="filled" size={30}>
-                  B
-                </Avatar>
-                <Text fw={700} size="lg">
-                  backuperrr
-                </Text>
+            <Group gap="lg">
+              <Link to="/" style={{ textDecoration: "none", color: "inherit" }}>
+                <Group gap="xs">
+                  <Avatar radius="md" color="blue" variant="filled" size={30}>
+                    B
+                  </Avatar>
+                  <Text fw={700} size="lg">
+                    backuperrr
+                  </Text>
+                </Group>
+              </Link>
+              <Group gap={4}>
+                <NavLink to="/" label="Agents" />
+                <NavLink to="/alerts" label="Alerts" badge={openAlerts?.length} />
+                <NavLink to="/system" label="System" />
               </Group>
-            </Link>
+            </Group>
             <Button
               variant="subtle"
               color="red"
@@ -44,7 +87,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Group>
         </Container>
       </Box>
-      <main>{children}</main>
+      <SystemBanner />
+      <main>
+        <Outlet />
+      </main>
     </Box>
   );
 }

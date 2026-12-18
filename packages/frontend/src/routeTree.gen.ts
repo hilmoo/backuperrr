@@ -9,12 +9,16 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
+import { Route as AuthedAlertsRouteImport } from './routes/_authed/alerts'
+import { Route as AuthedSystemRouteImport } from './routes/_authed/system'
+import { Route as AuthedAgentsAgentIdRouteImport } from './routes/_authed/agents.$agentId'
+import { Route as AuthedAgentsNewRouteImport } from './routes/_authed/agents.new'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const AuthedRoute = AuthedRouteImport.update({
+  id: '/_authed',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -22,40 +26,88 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthedIndexRoute = AuthedIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedAlertsRoute = AuthedAlertsRouteImport.update({
+  id: '/alerts',
+  path: '/alerts',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedSystemRoute = AuthedSystemRouteImport.update({
+  id: '/system',
+  path: '/system',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedAgentsAgentIdRoute = AuthedAgentsAgentIdRouteImport.update({
+  id: '/agents/$agentId',
+  path: '/agents/$agentId',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedAgentsNewRoute = AuthedAgentsNewRouteImport.update({
+  id: '/agents/new',
+  path: '/agents/new',
+  getParentRoute: () => AuthedRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/': typeof AuthedIndexRoute
   '/login': typeof LoginRoute
+  '/alerts': typeof AuthedAlertsRoute
+  '/system': typeof AuthedSystemRoute
+  '/agents/$agentId': typeof AuthedAgentsAgentIdRoute
+  '/agents/new': typeof AuthedAgentsNewRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/alerts': typeof AuthedAlertsRoute
+  '/system': typeof AuthedSystemRoute
+  '/': typeof AuthedIndexRoute
+  '/agents/$agentId': typeof AuthedAgentsAgentIdRoute
+  '/agents/new': typeof AuthedAgentsNewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
+  '/_authed': typeof AuthedRouteWithChildren
   '/login': typeof LoginRoute
+  '/_authed/alerts': typeof AuthedAlertsRoute
+  '/_authed/system': typeof AuthedSystemRoute
+  '/_authed/': typeof AuthedIndexRoute
+  '/_authed/agents/$agentId': typeof AuthedAgentsAgentIdRoute
+  '/_authed/agents/new': typeof AuthedAgentsNewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login'
+  fullPaths:
+    '/' | '/login' | '/alerts' | '/system' | '/agents/$agentId' | '/agents/new'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login'
-  id: '__root__' | '/' | '/login'
+  to:
+    '/login' | '/alerts' | '/system' | '/' | '/agents/$agentId' | '/agents/new'
+  id:
+    | '__root__'
+    | '/_authed'
+    | '/login'
+    | '/_authed/alerts'
+    | '/_authed/system'
+    | '/_authed/'
+    | '/_authed/agents/$agentId'
+    | '/_authed/agents/new'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
+  AuthedRoute: typeof AuthedRouteWithChildren
   LoginRoute: typeof LoginRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
+    '/_authed': {
+      id: '/_authed'
+      path: ''
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+      preLoaderRoute: typeof AuthedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -65,11 +117,65 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authed/': {
+      id: '/_authed/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof AuthedIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/alerts': {
+      id: '/_authed/alerts'
+      path: '/alerts'
+      fullPath: '/alerts'
+      preLoaderRoute: typeof AuthedAlertsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/system': {
+      id: '/_authed/system'
+      path: '/system'
+      fullPath: '/system'
+      preLoaderRoute: typeof AuthedSystemRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/agents/$agentId': {
+      id: '/_authed/agents/$agentId'
+      path: '/agents/$agentId'
+      fullPath: '/agents/$agentId'
+      preLoaderRoute: typeof AuthedAgentsAgentIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/agents/new': {
+      id: '/_authed/agents/new'
+      path: '/agents/new'
+      fullPath: '/agents/new'
+      preLoaderRoute: typeof AuthedAgentsNewRouteImport
+      parentRoute: typeof AuthedRoute
+    }
   }
 }
 
+interface AuthedRouteChildren {
+  AuthedAlertsRoute: typeof AuthedAlertsRoute
+  AuthedSystemRoute: typeof AuthedSystemRoute
+  AuthedIndexRoute: typeof AuthedIndexRoute
+  AuthedAgentsAgentIdRoute: typeof AuthedAgentsAgentIdRoute
+  AuthedAgentsNewRoute: typeof AuthedAgentsNewRoute
+}
+
+const AuthedRouteChildren: AuthedRouteChildren = {
+  AuthedAlertsRoute: AuthedAlertsRoute,
+  AuthedSystemRoute: AuthedSystemRoute,
+  AuthedIndexRoute: AuthedIndexRoute,
+  AuthedAgentsAgentIdRoute: AuthedAgentsAgentIdRoute,
+  AuthedAgentsNewRoute: AuthedAgentsNewRoute,
+}
+
+const AuthedRouteWithChildren =
+  AuthedRoute._addFileChildren(AuthedRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+  AuthedRoute: AuthedRouteWithChildren,
   LoginRoute: LoginRoute,
 }
 export const routeTree = rootRouteImport

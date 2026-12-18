@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	controllerv1 "proto/services/controller/v1"
@@ -13,106 +15,121 @@ import (
 	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/urfave/cli/v3"
 
-	"backuperrr/backupctl/internal/appadd"
 	"backuperrr/pkg/httpx"
-	"backuperrr/pkg/restic"
-	"backuperrr/pkg/token"
+	"backuperrr/pkg/seal"
 )
 
 const defaultMaxAge = 3 * time.Hour
 
 func main() {
+	os.Exit(run())
+}
+
+func run() int {
 	cmd := &cli.Command{
 		Name:  "backupctl",
-		Usage: "Operator tool for the backup system",
+		Usage: "Operator tool for the backup system, run on your own machine",
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "controller-url", Sources: cli.EnvVars("BACKUPCTL_CONTROLLER_URL"),
 				Value: "http://localhost:8080/api", Usage: "controller API base URL"},
 			&cli.StringFlag{Name: "admin-token", Sources: cli.EnvVars("ADMIN_TOKEN"), Usage: "controller ADMIN_TOKEN"},
 		},
-		Commands: []*cli.Command{{
-			Name:  "app",
-			Usage: "Manage apps",
-			Commands: []*cli.Command{{
-				Name:      "add",
-				Usage:     "Create secrets, repo and controller entry for a new app",
+		Commands: []*cli.Command{
+			{Name: "agent", Usage: "Manage agents", Commands: []*cli.Command{{
+				Name:      "create",
+				Usage:     "Create an agent and print its token once (the same as the UI wizard)",
 				ArgsUsage: "<name>",
 				Flags: []cli.Flag{
 					&cli.StringFlag{Name: "schedule", Value: "15 * * * *", Usage: "cron schedule"},
-					&cli.DurationFlag{Name: "max-age", Value: defaultMaxAge, Usage: "alert when no run is newer"},
-					&cli.StringFlag{Name: "out", Value: "./secrets", Usage: "where to write the secret files"},
-					&cli.StringFlag{Name: "repo", Usage: "restic repository to initialise; skipped when empty"},
-					&cli.StringFlag{
-						Name:  "gateway-url",
-						Value: "https://backup.example.com/restic",
-						Usage: "gateway URL for agents",
-					},
-					&cli.StringFlag{Name: "agent-controller-url", Value: "https://backup.example.com/api",
-						Usage: "controller URL as the agent reaches it"},
+					&cli.DurationFlag{Name: "max-age", Value: defaultMaxAge, Usage: "alert when no backup is newer"},
+					&cli.BoolFlag{Name: "token-only", Usage: "print only the token, for scripts"},
 				},
-				Action: appAdd,
-			}},
-		}},
+				Action: agentCreate,
+			}}},
+			{Name: "recovery", Usage: "Recovery kits", Commands: []*cli.Command{{
+				Name:      "open",
+				Usage:     "Decrypt a recovery kit with your operator key and print plain restic commands",
+				ArgsUsage: "<kit.age>",
+				Flags: []cli.Flag{&cli.StringFlag{
+					Name: "identity", Sources: cli.EnvVars("BACKUPCTL_IDENTITY"), Required: true,
+					Usage: "your operator age identity file",
+				}},
+				Action: recoveryOpen,
+			}}},
+		},
 	}
 	if err := cmd.Run(context.Background(), os.Args); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
-		os.Exit(1)
+		return 1
 	}
+	return 0
 }
 
-func appAdd(ctx context.Context, cmd *cli.Command) error {
+func agentCreate(ctx context.Context, cmd *cli.Command) error {
 	name := cmd.Args().First()
 	if name == "" {
-		return fmt.Errorf("usage: backupctl app add <name>")
+		return errors.New("usage: backupctl agent create <name>")
 	}
-	opts := appadd.Options{
-		Name:          name,
-		Schedule:      cmd.String("schedule"),
-		MaxAge:        cmd.Duration("max-age"),
-		OutDir:        cmd.String("out"),
-		Repository:    cmd.String("repo"),
-		GatewayURL:    cmd.String("gateway-url"),
-		ControllerURL: cmd.String("agent-controller-url"),
-		Restic:        restic.Runner{Binary: "", Env: nil, RetryLock: 0},
-	}
-
-	secrets, err := appadd.Generate()
-	if err != nil {
-		return err
-	}
-	dir, err := appadd.WriteFiles(opts, secrets)
-	if err != nil {
-		return err
-	}
-	fmt.Fprintln(cmd.Root().Writer, "wrote secrets to", dir)
-
-	if opts.Repository != "" {
-		if err = appadd.InitRepo(ctx, opts, secrets, dir); err != nil {
-			return fmt.Errorf("init repo: %w", err)
-		}
-		fmt.Fprintln(cmd.Root().Writer, "initialised", opts.Repository, "with recovery, agent and worker keys")
-	}
-
 	transport := connecthttp.NewTransport(
 		httpx.NewBearerClient(cmd.String("admin-token")),
 		cmd.String("controller-url"),
 	)
-	client := controllerv1connect.NewAppServiceClient(connect.NewClient(transport))
-	maxAge := int32(opts.MaxAge / time.Second) //nolint:gosec // CLI input, far below 2^31 seconds
-	res, err := client.AppCreate(ctx, &controllerv1.AppCreateRequest{
+	client := controllerv1connect.NewAgentServiceClient(connect.NewClient(transport))
+	maxAge := int32(cmd.Duration("max-age") / time.Second) //nolint:gosec // CLI input, far below 2^31 seconds
+	res, err := client.AgentCreate(ctx, &controllerv1.AgentCreateRequest{
 		Name:          name,
-		TokenHash:     token.Hash(secrets.ControllerToken),
-		Schedule:      opts.Schedule,
+		Schedule:      cmd.String("schedule"),
 		MaxAgeSeconds: &maxAge,
 	})
 	if err != nil {
-		return fmt.Errorf("register with controller: %w", err)
+		return fmt.Errorf("create agent: %w", err)
 	}
-	fmt.Fprintln(cmd.Root().Writer, "registered app", res.GetData().GetName(), "id", res.GetData().GetId())
-	fmt.Fprintln(
-		cmd.Root().Writer,
-		"next: append htpasswd.line to the gateway htpasswd, add the repo to the worker config,",
-	)
-	fmt.Fprintln(cmd.Root().Writer, "      apply agent-secret.yaml, and store recovery.password in the recovery kit")
+	w := cmd.Root().Writer
+	token := res.GetData().GetToken()
+	if cmd.Bool("token-only") {
+		fmt.Fprintln(w, token)
+		return nil
+	}
+	fmt.Fprintf(w, "created agent %s (%s)\n\n", res.GetData().GetAgent().GetName(), res.GetData().GetAgent().GetId())
+	fmt.Fprintln(w, "Start it with these variables; the token is not shown again:")
+	fmt.Fprintf(w, "  AGENT_CONTROLLER_URL=%s\n  AGENT_TOKEN=%s\n", cmd.String("controller-url"), token)
 	return nil
+}
+
+func recoveryOpen(_ context.Context, cmd *cli.Command) error {
+	path := cmd.Args().First()
+	if path == "" {
+		return errors.New("usage: backupctl recovery open <kit.age> --identity <operator.key>")
+	}
+	ids, err := seal.LoadIdentities(cmd.String("identity"))
+	if err != nil {
+		return err
+	}
+	armored, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var kit seal.RecoveryKit
+	if err = seal.Open(string(armored), &kit, ids...); err != nil {
+		return err
+	}
+	w := cmd.Root().Writer
+	fmt.Fprintf(w, "Recovery kit for %s (credentials version %d)\n\n", kit.Agent, kit.CredentialsVersion)
+	fmt.Fprintln(w, "These commands need only restic and, for rclone: repos, an rclone remote with read access.")
+	fmt.Fprintln(w, "The password opens the repos directly; keep it as safe as the kit.")
+	fmt.Fprintln(w)
+	fmt.Fprintf(w, "  export RESTIC_PASSWORD=%s\n", shellQuote(kit.RecoveryPassword))
+	for _, repo := range []string{kit.Repository, kit.CopyRepository} {
+		if repo == "" {
+			continue
+		}
+		fmt.Fprintf(w, "\n  export RESTIC_REPOSITORY=%s\n", shellQuote(repo))
+		fmt.Fprintln(w, "  restic snapshots")
+		fmt.Fprintln(w, "  restic restore latest --target ./restore")
+	}
+	return nil
+}
+
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
