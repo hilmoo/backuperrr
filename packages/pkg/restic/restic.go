@@ -52,6 +52,8 @@ type Snapshot struct {
 	Hostname string    `json:"hostname"`
 	Paths    []string  `json:"paths"`
 	Tags     []string  `json:"tags"`
+	// Original is the ID of the snapshot this one was copied from, set by restic copy.
+	Original string `json:"original,omitempty"`
 }
 
 const (
@@ -183,4 +185,92 @@ func (r Runner) Init(ctx context.Context) error {
 func (r Runner) AddKey(ctx context.Context, newPasswordFile string) error {
 	_, err := r.run(ctx, "key", "add", "--new-password-file", newPasswordFile)
 	return err
+}
+
+// InitCopyOf creates this repository with the chunker parameters of the repository in fromEnv
+// (RESTIC_FROM_REPOSITORY, RESTIC_FROM_PASSWORD_FILE), so restic copy deduplicates well.
+func (r Runner) InitCopyOf(ctx context.Context, fromEnv []string) error {
+	runner := r
+	runner.Env = append(append([]string{}, r.Env...), fromEnv...)
+	_, err := runner.run(ctx, "init", "--copy-chunker-params")
+	return err
+}
+
+// Exists reports whether a repository answers at RESTIC_REPOSITORY with the configured
+// password. Any failure, including a wrong password, reports false with the error.
+func (r Runner) Exists(ctx context.Context) (bool, error) {
+	if _, err := r.run(ctx, "cat", "config"); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// Restore restores snapshot (an ID or "latest") into target. Paths keep their absolute layout
+// below target, e.g. /data/x lands in <target>/data/x.
+func (r Runner) Restore(ctx context.Context, snapshot, target string, includes ...string) error {
+	args := []string{"restore", "--target", target}
+	for _, inc := range includes {
+		args = append(args, "--include", inc)
+	}
+	args = append(args, "--", snapshot)
+	_, err := r.run(ctx, args...)
+	return err
+}
+
+// Unlock removes stale locks only; it never passes --remove-all.
+func (r Runner) Unlock(ctx context.Context) error {
+	_, err := r.run(ctx, "unlock")
+	return err
+}
+
+// Lock is a repository lock as restic stores it.
+type Lock struct {
+	ID       string    `json:"-"`
+	Time     time.Time `json:"time"`
+	Hostname string    `json:"hostname"`
+	Username string    `json:"username"`
+	PID      int       `json:"pid"`
+	// Exclusive is true for locks held by prune, forget and similar.
+	Exclusive bool `json:"exclusive"`
+}
+
+// Locks lists the repository's locks with their holder.
+func (r Runner) Locks(ctx context.Context) ([]Lock, error) {
+	out, err := r.run(ctx, "list", "locks", "--no-lock")
+	if err != nil {
+		return nil, err
+	}
+	var locks []Lock
+	for id := range strings.FieldsSeq(string(out)) {
+		raw, catErr := r.run(ctx, "cat", "lock", id, "--no-lock")
+		if catErr != nil {
+			return nil, catErr
+		}
+		var l Lock
+		if err = json.Unmarshal(raw, &l); err != nil {
+			return nil, fmt.Errorf("restic: decode lock %s: %w", id, err)
+		}
+		l.ID = id
+		locks = append(locks, l)
+	}
+	return locks, nil
+}
+
+// Stats is the restore size of a snapshot.
+type Stats struct {
+	TotalSize      int64 `json:"total_size"`
+	TotalFileCount int64 `json:"total_file_count"`
+}
+
+// RestoreSize returns how many files and bytes restoring snapshot would write.
+func (r Runner) RestoreSize(ctx context.Context, snapshot string) (Stats, error) {
+	out, err := r.run(ctx, "stats", "--json", "--mode", "restore-size", "--", snapshot)
+	if err != nil {
+		return Stats{}, err
+	}
+	var s Stats
+	if err = json.Unmarshal(out, &s); err != nil {
+		return Stats{}, fmt.Errorf("restic: decode stats: %w", err)
+	}
+	return s, nil
 }

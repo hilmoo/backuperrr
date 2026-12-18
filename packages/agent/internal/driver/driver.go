@@ -1,26 +1,40 @@
-// Package driver defines the app-specific part of the agent. Scheduling, sync, restic calls,
-// locking and reporting live in the agent core and are the same for every app.
+// Package driver turns a source's section of agent.yaml into a lifecycle.Source.
 package driver
 
 import (
-	"context"
-	"errors"
+	"bytes"
+	"fmt"
+
+	"gopkg.in/yaml.v3"
+
+	"backuperrr/agent/internal/lifecycle"
 )
 
-var ErrNotImplemented = errors.New("driver: not implemented")
+// Factory builds a source from its decoded section. decode fills v strictly: unknown fields fail.
+type Factory func(decode func(v any) error) (lifecycle.Source, error)
 
-type Driver interface {
-	// Prepare writes a consistent copy to staging and returns what restic should read.
-	Prepare(ctx context.Context, staging string) (Plan, error)
-	// Verify checks the prepared copy before upload, e.g. PRAGMA integrity_check.
-	Verify(ctx context.Context, p Plan) error
-	// Restore puts restored files back in place. Used only by the restore Job.
-	Restore(ctx context.Context, from, target string) error
+// Registry maps a driver name, as written in agent.yaml, to its factory.
+type Registry map[string]Factory
+
+// Build decodes section with the named driver.
+func (r Registry) Build(driverName string, section *yaml.Node) (lifecycle.Source, error) {
+	f, ok := r[driverName]
+	if !ok {
+		return nil, fmt.Errorf("unknown driver %q", driverName)
+	}
+	if section == nil {
+		return nil, fmt.Errorf("driver %s needs a %q section", driverName, driverName)
+	}
+	return f(func(v any) error { return StrictDecode(section, v) })
 }
 
-type Plan struct {
-	// Paths are the staging folder plus live folders that are safe to read.
-	Paths    []string
-	Excludes []string
-	Tags     []string
+// StrictDecode decodes node into v and rejects fields v does not have.
+func StrictDecode(node *yaml.Node, v any) error {
+	b, err := yaml.Marshal(node)
+	if err != nil {
+		return err
+	}
+	dec := yaml.NewDecoder(bytes.NewReader(b))
+	dec.KnownFields(true)
+	return dec.Decode(v)
 }

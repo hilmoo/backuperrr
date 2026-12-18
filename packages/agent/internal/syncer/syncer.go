@@ -1,10 +1,11 @@
-// Package syncer talks to the controller: one AgentSync call carries queued run reports out
-// and brings policy changes and commands back.
+// Package syncer talks to the controller. AgentEnroll sends the agent's public key; AgentSync
+// carries queued reports out and brings policy, credentials and commands back.
 package syncer
 
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	modelsv1 "proto/models/v1"
@@ -22,104 +23,204 @@ import (
 type CommandType string
 
 const (
-	CommandRunNow        CommandType = "run_now"
-	CommandCancel        CommandType = "cancel"
-	CommandSendInventory CommandType = "send_inventory"
+	CommandRunNow  CommandType = "run_now"
+	CommandCancel  CommandType = "cancel"
+	CommandRestore CommandType = "restore"
 )
 
 type Command struct {
-	ID   string
-	Type CommandType
+	ID         string
+	Type       CommandType
+	SnapshotID string
+}
+
+type Credentials struct {
+	Version int64
+	Sealed  string
+}
+
+type Request struct {
+	Hostname           string
+	PolicyVersion      int64
+	CredentialsVersion int64
+	ConfigHash         string
+	// ConfigJSON is sent only when set.
+	ConfigJSON string
 }
 
 type Result struct {
-	// Policy is set when the controller sent a newer policy; it is already saved to state.
-	Policy   *state.Policy
-	Commands []Command
+	AgentName    string
+	Policy       *state.Policy
+	Credentials  *Credentials
+	ConfigWanted bool
+	Commands     []Command
+}
+
+type EnrollResult struct {
+	AgentName      string
+	KeyFingerprint string
+	Status         string
 }
 
 type Syncer struct {
-	app          string
 	agentVersion string
 	state        *state.Store
 	client       agentv1connect.AgentServiceClient
 }
 
 // New returns a syncer for controllerURL, the controller's API base (…/api).
-func New(controllerURL, token, app, agentVersion string, st *state.Store) *Syncer {
+func New(controllerURL, token, agentVersion string, st *state.Store) *Syncer {
 	transport := connecthttp.NewTransport(httpx.NewBearerClient(token), controllerURL)
 	return &Syncer{
-		app:          app,
 		agentVersion: agentVersion,
 		state:        st,
 		client:       agentv1connect.NewAgentServiceClient(connect.NewClient(transport)),
 	}
 }
 
-func (s *Syncer) Sync(ctx context.Context) (Result, error) {
+func (s *Syncer) Enroll(ctx context.Context, publicKey, hostname string) (EnrollResult, error) {
+	res, err := s.client.AgentEnroll(ctx, &agentv1.AgentEnrollRequest{
+		PublicKey:    publicKey,
+		Hostname:     hostname,
+		AgentVersion: s.agentVersion,
+	})
+	if err != nil {
+		return EnrollResult{}, fmt.Errorf("enroll: %w", err)
+	}
+	d := res.GetData()
+	return EnrollResult{
+		AgentName:      d.GetAgentName(),
+		KeyFingerprint: d.GetKeyFingerprint(),
+		Status:         statusName(d.GetStatus()),
+	}, nil
+}
+
+// Sync sends queued reports and results, and removes them once the controller has stored them.
+// The returned policy is not saved: the caller validates it first.
+func (s *Syncer) Sync(ctx context.Context, in Request) (Result, error) {
 	pending, err := s.state.Pending()
 	if err != nil {
 		return Result{}, err
 	}
-	cached, _, err := s.state.Policy()
+	results, err := s.state.PendingResults()
 	if err != nil {
 		return Result{}, err
 	}
-
 	req := &agentv1.AgentSyncRequest{
-		App:           s.app,
-		AgentVersion:  s.agentVersion,
-		PolicyVersion: &cached.Version,
-		Runs:          make([]*agentv1.AgentSyncRequest_SyncModelRun, 0, len(pending)),
+		AgentVersion:       s.agentVersion,
+		Hostname:           in.Hostname,
+		PolicyVersion:      &in.PolicyVersion,
+		CredentialsVersion: &in.CredentialsVersion,
+		ConfigHash:         in.ConfigHash,
+		ConfigJson:         nil,
+		Runs:               make([]*agentv1.AgentSyncRequest_SyncModelRun, 0, len(pending)),
+		CommandResults:     make([]*agentv1.AgentSyncRequest_SyncModelCommandResult, 0, len(results)),
 	}
-	ids := make([]string, 0, len(pending))
+	if in.ConfigJSON != "" {
+		req.ConfigJson = &in.ConfigJSON
+	}
+	runIDs := make([]string, 0, len(pending))
 	for _, r := range pending {
 		req.Runs = append(req.Runs, toProtoRun(r))
-		ids = append(ids, r.ID)
+		runIDs = append(runIDs, r.ID)
+	}
+	resultIDs := make([]string, 0, len(results))
+	for _, r := range results {
+		req.CommandResults = append(req.CommandResults, toProtoResult(r))
+		resultIDs = append(resultIDs, r.ID)
 	}
 
 	res, err := s.client.AgentSync(ctx, req)
 	if err != nil {
 		return Result{}, fmt.Errorf("sync: %w", err)
 	}
-	if err = s.state.Ack(ids...); err != nil {
+	if err = s.state.Ack(runIDs...); err != nil {
 		return Result{}, err
 	}
+	if err = s.state.AckResults(resultIDs...); err != nil {
+		return Result{}, err
+	}
+	return fromProto(res.GetData()), nil
+}
 
-	var out Result
-	if p := res.GetData().GetPolicy(); p != nil {
-		policy := state.Policy{
+func fromProto(d *modelsv1.SyncModelResponse) Result {
+	out := Result{
+		AgentName:    d.GetAgentName(),
+		Policy:       nil,
+		Credentials:  nil,
+		ConfigWanted: d.GetConfigWanted(),
+		Commands:     make([]Command, 0, len(d.GetCommands())),
+	}
+	if p := d.GetPolicy(); p != nil {
+		out.Policy = &state.Policy{
 			Version:  int64(p.GetVersion()),
 			Schedule: p.GetSchedule(),
 			MaxAge:   time.Duration(p.GetMaxAgeSeconds()) * time.Second,
+			Enabled:  p.GetEnabled(),
 		}
-		if err = s.state.SavePolicy(policy); err != nil {
-			return Result{}, err
-		}
-		out.Policy = &policy
 	}
-	for _, c := range res.GetData().GetCommands() {
-		out.Commands = append(out.Commands, Command{ID: c.GetId(), Type: commandType(c.GetType())})
+	if c := d.GetCredentials(); c != nil {
+		out.Credentials = &Credentials{Version: c.GetVersion(), Sealed: c.GetSealed()}
 	}
-	return out, nil
+	for _, c := range d.GetCommands() {
+		out.Commands = append(out.Commands, Command{
+			ID: c.GetId(), Type: commandType(c.GetType()), SnapshotID: c.GetSnapshotId(),
+		})
+	}
+	return out
 }
 
 func toProtoRun(r state.RunReport) *agentv1.AgentSyncRequest_SyncModelRun {
 	run := &agentv1.AgentSyncRequest_SyncModelRun{
-		Id:         r.ID,
-		Status:     modelsv1.DbSchemaRunStatus_DB_SCHEMA_RUN_STATUS_FAILED,
-		StartedAt:  timestamppb.New(r.StartedAt),
-		FinishedAt: timestamppb.New(r.FinishedAt),
+		Id:           r.ID,
+		BytesAdded:   &r.BytesAdded,
+		TotalBytes:   &r.TotalBytes,
+		DurationMs:   &r.DurationMs,
+		Kind:         modelsv1.DbSchemaRunKind_DB_SCHEMA_RUN_KIND_BACKUP,
+		Trigger:      trigger(r.Trigger),
+		CommandId:    optional(r.CommandID),
+		Status:       modelsv1.DbSchemaRunStatus_DB_SCHEMA_RUN_STATUS_FAILED,
+		FailedStep:   nil,
+		SnapshotId:   optional(r.SnapshotID),
+		FilesNew:     narrow(r.FilesNew),
+		FilesChanged: narrow(r.FilesChanged),
+		TotalFiles:   narrow(r.TotalFiles),
+		RestorePath:  optional(r.RestorePath),
+		Error:        optional(r.Error),
+		Warnings:     optional(r.Warnings),
+		StartedAt:    timestamppb.New(r.StartedAt),
+		FinishedAt:   timestamppb.New(r.FinishedAt),
 	}
-	if r.Status == state.RunStatusOK {
+	if r.Kind == "restore" {
+		run.Kind = modelsv1.DbSchemaRunKind_DB_SCHEMA_RUN_KIND_RESTORE
+	}
+	if r.Status == "ok" {
 		run.Status = modelsv1.DbSchemaRunStatus_DB_SCHEMA_RUN_STATUS_OK
-		run.SnapshotId = &r.SnapshotID
-		run.BytesAdded = &r.BytesAdded
 	}
-	if r.Error != "" {
-		run.Error = &r.Error
+	if r.FailedStep != "" {
+		name := "DB_SCHEMA_RUN_FAILED_STEP_" + strings.ToUpper(r.FailedStep)
+		run.FailedStep = new(modelsv1.DbSchemaRunFailedStep(modelsv1.DbSchemaRunFailedStep_value[name]))
 	}
 	return run
+}
+
+func toProtoResult(r state.CommandResult) *agentv1.AgentSyncRequest_SyncModelCommandResult {
+	status := modelsv1.DbSchemaCommandStatus_DB_SCHEMA_COMMAND_STATUS_FAILED
+	if r.Status == "done" {
+		status = modelsv1.DbSchemaCommandStatus_DB_SCHEMA_COMMAND_STATUS_DONE
+	}
+	return &agentv1.AgentSyncRequest_SyncModelCommandResult{Id: r.ID, Status: status, Result: optional(r.Result)}
+}
+
+func trigger(t string) modelsv1.DbSchemaRunTrigger {
+	switch t {
+	case "manual":
+		return modelsv1.DbSchemaRunTrigger_DB_SCHEMA_RUN_TRIGGER_MANUAL
+	case "retry":
+		return modelsv1.DbSchemaRunTrigger_DB_SCHEMA_RUN_TRIGGER_RETRY
+	default:
+		return modelsv1.DbSchemaRunTrigger_DB_SCHEMA_RUN_TRIGGER_SCHEDULE
+	}
 }
 
 func commandType(t modelsv1.DbSchemaCommandType) CommandType {
@@ -128,9 +229,35 @@ func commandType(t modelsv1.DbSchemaCommandType) CommandType {
 		return CommandRunNow
 	case modelsv1.DbSchemaCommandType_DB_SCHEMA_COMMAND_TYPE_CANCEL:
 		return CommandCancel
-	case modelsv1.DbSchemaCommandType_DB_SCHEMA_COMMAND_TYPE_SEND_INVENTORY:
-		return CommandSendInventory
+	case modelsv1.DbSchemaCommandType_DB_SCHEMA_COMMAND_TYPE_RESTORE:
+		return CommandRestore
 	case modelsv1.DbSchemaCommandType_DB_SCHEMA_COMMAND_TYPE_UNSPECIFIED:
 	}
 	return ""
+}
+
+func statusName(s modelsv1.DbSchemaAgentStatus) string {
+	switch s {
+	case modelsv1.DbSchemaAgentStatus_DB_SCHEMA_AGENT_STATUS_PENDING:
+		return "pending"
+	case modelsv1.DbSchemaAgentStatus_DB_SCHEMA_AGENT_STATUS_ENROLLED:
+		return "enrolled"
+	case modelsv1.DbSchemaAgentStatus_DB_SCHEMA_AGENT_STATUS_READY:
+		return "ready"
+	case modelsv1.DbSchemaAgentStatus_DB_SCHEMA_AGENT_STATUS_DISABLED:
+		return "disabled"
+	case modelsv1.DbSchemaAgentStatus_DB_SCHEMA_AGENT_STATUS_UNSPECIFIED:
+	}
+	return "unknown"
+}
+
+func optional(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func narrow(v int64) *int32 {
+	return new(int32(min(v, int64(^uint32(0)>>1)))) //nolint:gosec // clamped to int32 range
 }
