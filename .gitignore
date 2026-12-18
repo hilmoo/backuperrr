@@ -32,3 +32,13 @@ proto/gen/typescript/namespaces/
 
 # Taskfile remote
 .task/remote/
+
+# Local SQLite databases, agent state and dev backups
+data/
+
+# Backup box secrets
+deploy/backup-box/gateway/*
+deploy/backup-box/worker/*
+!deploy/backup-box/*/README.md
+# backupctl output
+secrets/

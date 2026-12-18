@@ -1,8 +1,14 @@
 # syntax=docker/dockerfile:1
+#
+# Targets: controller, worker, agent. Build one with `docker build --target <name> .`
+# Each app still ships its own agent image holding only the tools its driver needs; add a target
+# per driver (e.g. agent-postgres with pg_dump matching the server's major version).
 
 ARG NODE_VERSION=24
 ARG GO_VERSION=1.27
 ARG PNPM_VERSION=12.9.0
+ARG RESTIC_VERSION=0.19.1
+ARG RCLONE_VERSION=1.75.0
 
 FROM node:${NODE_VERSION}-slim AS frontend
 ARG PNPM_VERSION
@@ -22,34 +28,63 @@ COPY proto/gen/typescript proto/gen/typescript
 COPY frontend frontend
 RUN pnpm --filter proto build && pnpm --filter frontend build
 
-FROM golang:${GO_VERSION} AS core
+FROM golang:${GO_VERSION} AS go-src
 WORKDIR /src
-
 COPY go.work go.work.sum ./
 RUN go work edit -dropuse=./tools
-COPY core/go.mod core/
+COPY pkg/go.mod pkg/
+COPY controller/go.mod controller/go.sum controller/
+COPY agent/go.mod agent/go.sum agent/
+COPY worker/go.mod worker/go.sum worker/
+COPY backupctl/go.mod backupctl/go.sum backupctl/
 COPY proto/gen/go proto/gen/go
-RUN --mount=type=cache,target=/go/pkg/mod \
-    cd core && go mod download
+RUN --mount=type=cache,target=/go/pkg/mod go mod download all
+COPY pkg pkg
+COPY controller controller
+COPY agent agent
+COPY worker worker
+COPY backupctl backupctl
 
-COPY core core
+FROM go-src AS controller-build
 # The committed placeholder dist must not shadow the real build for go:embed.
-RUN rm -rf core/internal/app/dist
-COPY --from=frontend /src/frontend/dist core/internal/app/dist
-
+RUN rm -rf controller/internal/app/dist
+COPY --from=frontend /src/frontend/dist controller/internal/app/dist
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    cd core && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/main ./cmd
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/controller ./controller/cmd && \
+    mkdir -p /out/data
 
-FROM gcr.io/distroless/static-debian12:nonroot
-COPY --from=core /out/main /app/main
+FROM go-src AS go-build
+ARG VERSION=dev
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/agent ./agent/cmd && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/worker ./worker/cmd
 
+FROM rclone/rclone:${RCLONE_VERSION} AS rclone
+FROM restic/restic:${RESTIC_VERSION} AS restic
+
+FROM gcr.io/distroless/static-debian12:nonroot AS controller
+COPY --from=controller-build /out/controller /app/main
+COPY --from=controller-build --chown=65532:65532 /out/data /data
 ENV LISTEN_ADDR=0.0.0.0:8080 \
-    APP_ENV=production
+    APP_ENV=production \
+    MIGRATE_ON_START=true \
+    DATABASE_URL=file:/data/controller.db
 EXPOSE 8080
-
+VOLUME /data
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD ["/app/main", "healthcheck"]
-
 ENTRYPOINT ["/app/main"]
 CMD ["serve"]
+
+FROM restic AS worker
+COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/rclone
+COPY --from=go-build /out/worker /usr/local/bin/backup-worker
+USER 1000:1000
+ENTRYPOINT ["/usr/local/bin/backup-worker"]
+
+FROM restic AS agent
+COPY --from=go-build /out/agent /usr/local/bin/backup-agent
+USER 1000:1000
+ENTRYPOINT ["/usr/local/bin/backup-agent"]

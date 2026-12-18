@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Kill leftover dev processes: the watcher, the core binary it started, the Vite dev server and anything on the dev ports.
+# Kill leftover dev processes: the watcher, the binaries it started, the Vite dev server and anything on the dev ports.
 # Usage: scripts/kill-orphans.sh            (default ports: 8080 3000)
 #        scripts/kill-orphans.sh 3000 5000  (custom ports)
 
@@ -11,7 +11,9 @@ GRACE_SECONDS=5
 # Watchers first so they cannot respawn what we kill next.
 PATTERNS=(
   "watchexec .*go build -tags dev"
-  "$ROOT/core/.bin/main.bin"
+  "$ROOT/controller/.bin/main.bin"
+  "$ROOT/agent/.bin/agent"
+  "$ROOT/worker/.bin/worker"
   "$ROOT/frontend/node_modules/.*vite"
 )
 

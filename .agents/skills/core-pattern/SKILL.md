@@ -1,13 +1,20 @@
 ---
 name: core-pattern
-description: Architecture and coding pattern for the Go backend in core/ (Connect RPC + sqlc + pgx). Use whenever adding or changing a feature, RPC handler, service, repository, sqlc query, transaction, error mapping, access policy, interceptor, or wiring in core/internal — so every feature follows the same handler → service → repository layering, sentinel-error flow, and per-feature Deps/Provide wiring.
+description: Architecture and coding pattern for the Go backend in controller/ (Connect RPC + sqlc + SQLite (database/sql, modernc)). Use whenever adding or changing a feature, RPC handler, service, repository, sqlc query, transaction, error mapping, access policy, interceptor, or wiring in controller/internal — so every feature follows the same handler → service → repository layering, sentinel-error flow, and per-feature Deps/Provide wiring.
 ---
 
-# Core Pattern (`core/`)
+# Core Pattern (`controller/`)
 
-The Go backend in `core/` serves Connect RPC (protobuf) under `/api/`, a health
-endpoint, and the embedded frontend. Every feature under `core/internal/features/<feature>/`
+The Go backend in `controller/` serves Connect RPC (protobuf) under `/api/`, a health
+endpoint, and the embedded frontend. Every feature under `controller/internal/features/<feature>/`
 follows the same layering, error flow, and wiring described here.
+
+> **SQLite note.** The `references/` files were written for the Postgres template. When they
+> show pgx, read: `pgx.ErrNoRows` → `sql.ErrNoRows`, `pgxpool.Pool` → `*sql.DB` (`helper.HandlerParams.DB`),
+> `$1` → `sqlc.arg(name)`, `NOW()` → a `now` unix-seconds argument, `uuid.UUID` ids → `string`
+> UUIDv7 from `uuid.NewV7()`, and `UserIDFromContext` → `PrincipalFromContext` / `AgentAppIDFromContext`.
+> Features: `auth` (admin login), `app`, `run`, `alert` (controller spec), `agent` (agent spec),
+> `worker` (worker spec). `app` is the reference for a feature with transactions.
 
 ## Stack
 
@@ -16,16 +23,16 @@ follows the same layering, error flow, and wiring described here.
 | Transport | Connect RPC (`connectrpc.com/connect`) on `net/http` ServeMux — generated from `proto/` |
 | API contract | `openapi/` → proto (`proto/registry/...`) → generated Go in `proto/services/v1`, `proto/models/v1` |
 | Validation | `validate:"..."` tags injected into proto structs; `*validx.Validator.ValidatePayload`  |
-| DB | Postgres via `pgx/v5` `*pgxpool.Pool`; queries via `sqlc` (`internal/db/sqlc`, package `db`) |
+| DB | SQLite via `database/sql` + `modernc.org/sqlite` (pure Go, `CGO_ENABLED=0`), opened by `internal/db/conn` with WAL, foreign keys and `_txlock=immediate`; queries via `sqlc` engine `sqlite` (`internal/db/sqlc`, package `db`). Timestamps are unix seconds (`int64`); convert with `internal/x/timex`. Text enums convert to proto enums with `internal/x/enumx`. |
 | Schema | Migrations in `internal/db/migration/migrations` (authored from `migration/` with drizzle) |
 | Errors | Plain Go errors + feature sentinels → `*connectx.Error` → `connectx.ConnectError` |
 | Logging | `*slog.Logger`; request/error logging is done once by the `mlog.ConnectLogger` interceptor |
-| Auth | `helper.NewAuthInterceptor` + per-procedure `helper.AccessPolicy` |
+| Auth | `helper.NewAuthInterceptor` + per-procedure `helper.AccessPolicy`. Levels: `AccessAdmin` (default: admin session cookie or `ADMIN_TOKEN` bearer), `AccessPublic`, `AccessAgent` (per-app agent token, app id via `helper.AgentAppIDFromContext`), `AccessWorker` (`WORKER_TOKEN`). |
 
 ## Directory Layout
 
 ```
-core/
+controller/
 ├── cmd/main.go                    # → internal/cmd.RootCmd()
 └── internal/
     ├── cmd/                       # CLI: serve, migrate, healthcheck (urfave/cli)
@@ -46,7 +53,7 @@ core/
 ```
 internal/features/<feature>/
 ├── types.go        # domain model + service input structs (no proto, no sqlc types)
-├── repository.go   # Repository interface + postgresRepo (sqlc → domain, pgx errors → sentinels)
+├── repository.go   # Repository interface + sqliteRepo (sqlc → domain, database errors → sentinels)
 ├── service.go      # Service interface + service struct (business rules, ownership, quotas)
 ├── handler.go      # connectHandler: proto ⇄ domain, validation, user context, error dispatch
 ├── mapper.go       # domain → proto converters (toProto<Feature>)
@@ -70,20 +77,20 @@ service   ── semantic rules, ownership (→ NotFound), quotas; returns senti
    │          knows nothing about proto, Connect
    ▼
 repository── sqlc calls, transactions (helper.WithTx), row → domain;
-              pgx.ErrNoRows / unique violation → sentinels via helper.MapDBError;
+              sql.ErrNoRows / unique violation → sentinels via helper.MapDBError;
               other → fmt.Errorf("<feature>: <op>: %w")
 ```
 
 | Layer | May import | Must NOT import |
 |---|---|---|
-| handler | service iface, proto, connectx, helper | sqlc, pgx |
+| handler | service iface, proto, connectx, helper | sqlc, database/sql |
 | service | repository iface, domain types, slog | proto, connectx, connect, sqlc |
-| repository | sqlc `db`, pgx, helper.WithTx | proto, connectx, connect |
+| repository | sqlc `db`, database/sql, helper.WithTx | proto, connectx, connect |
 | feature ↔ feature | — | never import another feature; use consumer-side interfaces wired in `internal/app` |
 
-The import boundaries above are enforced by `depguard` in `core/.golangci.yml`, by file name:
-`handler*.go` (no sqlc, pgx), `service*.go` (no proto, connect, connectx, sqlc, pgx),
-`repository*.go` (no proto, connect, connectx), `types.go` (no proto, connect, connectx, sqlc, pgx),
+The import boundaries above are enforced by `depguard` in `.golangci.yml (repo root)`, by file name:
+`handler*.go` (no sqlc, database/sql), `service*.go` (no proto, connect, connectx, sqlc, database/sql),
+`repository*.go` (no proto, connect, connectx), `types.go` (no proto, connect, connectx, sqlc, database/sql),
 and any feature file importing another feature. Name files accordingly: service-side helpers go in
 `service*.go`, handler-side helpers in `handler*.go`. `depguard` only sees imports, so two rules
 stay a review matter because the layers share a package: the handler talks to the `Service`
@@ -100,7 +107,7 @@ the method might need later; do not "optimize" a pass-through away.
 ## Adding a Feature — Checklist
 
 1. **Contract:** add the service/RPCs in `openapi/`, regenerate proto. RPC names are `<Feature><Action>` (e.g. `AuthLogin`); responses wrap payload in `data` (+ `pagination` for lists).
-2. **Schema:** add the migration; write `internal/db/queries/<table>.sql`; run `task gen` in `core/`.
+2. **Schema:** add the migration; write `internal/db/queries/<table>.sql`; run `task gen` in `controller/`.
 3. **Feature package:** start from [references/reference-feature-note.md](references/reference-feature-note.md) (smallest complete CRUD feature, files in write order), then take the extras (pagination, partial update, transactions) from [references/feature-module-template.md](references/feature-module-template.md).
 4. **Errors:** declare sentinels and map them in `toAppError` — [references/error-flow.md](references/error-flow.md).
 5. **Access:** list non-default procedures in `access.go` (default = authenticated).
@@ -111,7 +118,7 @@ the method might need later; do not "optimize" a pass-through away.
 ## Core Rules (summary)
 
 - Services and repositories return plain `error`; only the handler turns errors into connectx errors.
-- Repositories map every sqlc error through `helper.MapDBError(err, "<feature>: <op>", notFound, conflict)`: `pgx.ErrNoRows` → feature sentinel, unique violation → conflict sentinel, else wrapped. No hand-rolled `ErrNoRows` / `ClassifyPgError` checks.
+- Repositories map every sqlc error through `helper.MapDBError(err, "<feature>: <op>", notFound, conflict)`: `sql.ErrNoRows` → feature sentinel, unique violation → conflict sentinel, else wrapped. No hand-rolled `ErrNoRows` checks.
 - Ownership failure → `NotFound` (never leak existence).
 - Never log **and** return an error. The `ConnectLogger` interceptor logs every failed call once; `connectx.ConnectError` attaches the reason/debug to that log line.
 - Handlers never use `errors.Is` — they call `toConnectError(ctx, err)` once.

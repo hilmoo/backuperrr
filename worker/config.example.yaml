@@ -1,0 +1,26 @@
+# Worker config. Minimum retention lives here, not on the controller: the controller may ask to
+# keep more, never less. The worker has no listening port; it only connects out.
+state_db: ../data/worker.db
+# Deadman's switch pinged after every freshness check, e.g. a Healthchecks.io URL.
+healthcheck_url: ""
+# A snapshot whose date and first-seen time differ by more than this stops pruning its repo.
+max_snapshot_skew: 24h
+retention:
+  keep_within: 336h
+  keep_daily: 7
+  keep_weekly: 4
+  keep_monthly: 12
+schedule:
+  freshness: "@hourly"
+  copy: "@daily"
+  prune: "@weekly"
+  check: "@weekly"
+repos:
+  - app: dev
+    # The worker opens the bucket directly (rclone:s3:my-backups/dev in production), never the gateway.
+    repository: ../data/gateway/dev
+    password_file: ../data/worker/dev.password
+    max_age: 3h
+    # copy:
+    #   repository: rclone:gdrive:backups/dev
+    #   password_file: ../data/worker/dev.copy.password

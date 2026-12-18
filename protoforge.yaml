@@ -1,21 +1,22 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/hilmoo/protoforge/refs/tags/v0.0.4/schema/protoforge.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/hilmoo/protoforge/refs/tags/v0.0.10/schema/protoforge.schema.json
 
 version: 1
 
 env_file: .env
 
-# drizzle schema -> SQL migrations (synced into core)
+# drizzle schema -> SQL migrations (synced into the controller)
 migration:
+  dialect: sqlite
   dir: migration
   generate: true
   push: true
   docs: {}
   sync:
-    to: ../core/internal/db/migration/migrations
+    to: ../controller/internal/db/migration/migrations
   run_after:
-    - sh -c 'cd .. && task core:gen-sql'
+    - sh -c 'cd .. && task controller:gen-sql'
 
-# drizzle schema -> TypeSpec models, TypeSpec -> OpenAPI
+# drizzle schema -> TypeSpec models, TypeSpec -> OpenAPI (one document per spec)
 typespec:
   dir: openapi
   from_drizzle:
@@ -38,7 +39,16 @@ proto:
     commands:
       - task
 
+# controller: web UI + backupctl (admin session or ADMIN_TOKEN)
+# agent: POST sync from each app's agent (per-app agent token)
+# worker: reports from the maintenance worker (WORKER_TOKEN)
 specs:
-  core:
-    entry: ./src
-    output: openapi.json
+  controller:
+    entry: ./src/controller/main.tsp
+    output: controller.openapi.json
+  agent:
+    entry: ./src/agent/main.tsp
+    output: agent.openapi.json
+  worker:
+    entry: ./src/worker/main.tsp
+    output: worker.openapi.json

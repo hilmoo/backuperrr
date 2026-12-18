@@ -1,30 +1,19 @@
-import { index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { users } from "./users";
+import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { createdAt, id } from "./_columns";
 
-export const sessions = pgTable(
+export const sessions = sqliteTable(
   "sessions",
   {
-    // Unique identifier.
-    id: uuid("id").primaryKey().defaultRandom(),
-    // ID of the user who owns this session.
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-
-    // Hash of the session token.
+    ...id(),
+    // Hash of the admin session token.
     tokenHash: text("token_hash").notNull().unique(),
     // User agent of the client that created the session.
     userAgent: text("user_agent"),
     // IP address of the client that created the session.
     ipAddress: text("ip_address"),
-
     // When the session expires.
-    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-    // When it was created.
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: integer("expires_at", { mode: "timestamp" }).notNull(),
+    ...createdAt(),
   },
-  (table) => [
-    index("idx_sessions_user_id").on(table.userId),
-    index("idx_sessions_expires_at").on(table.expiresAt),
-  ],
+  (table) => [index("idx_sessions_expires_at").on(table.expiresAt)],
 );

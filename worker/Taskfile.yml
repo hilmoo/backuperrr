@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: "3"
+
+includes:
+  go-common:
+    taskfile: ../.task/go-common.yml
+    flatten: true
+    dir: .
+
+tasks:
+  default:
+    desc: Rebuild and restart the worker on change (reads the WORKER_* variables from .env)
+    cmd: watchexec
+      -w internal -w cmd -w ../pkg
+      -r
+      --stop-signal SIGINT
+      --stop-timeout 15s
+      --shell sh
+      --
+      "go build -o ./.bin/worker ./cmd && exec ./.bin/worker"
+
+  build:
+    desc: Build the worker binary
+    cmds:
+      - go build -o ./.bin/worker ./cmd

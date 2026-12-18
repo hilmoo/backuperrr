@@ -1,0 +1,13 @@
+{$BACKUP_DOMAIN} {
+	# Agents: control traffic to the controller, backup data to the gateway. Backup data never
+	# passes through the controller.
+	handle /api/* {
+		reverse_proxy controller:8080
+	}
+	handle_path /restic/* {
+		reverse_proxy gateway:8321
+	}
+	handle {
+		reverse_proxy controller:8080
+	}
+}

@@ -2,16 +2,16 @@ import { create } from "@bufbuild/protobuf";
 import { ConnectError, Code, type Transport } from "@connectrpc/connect";
 import { createConnectQueryKey, createQueryOptions, useQuery } from "@connectrpc/connect-query";
 import type { QueryClient } from "@tanstack/react-query";
-import { AuthMeResponseSchema, AuthService } from "proto/servicesCoreV1";
-import type { AuthMeUser } from "proto/modelsV1";
+import { AuthMeResponseSchema, AuthService } from "proto/servicesControllerV1";
+import type { AuthModelSession } from "proto/modelsV1";
 
 const authMe = AuthService.method.authMe;
 
 export const authMeQueryKey = () =>
   createConnectQueryKey({ schema: authMe, input: {}, cardinality: "finite" });
 
-export function setAuthMe(queryClient: QueryClient, user: AuthMeUser | undefined) {
-  queryClient.setQueryData(authMeQueryKey(), create(AuthMeResponseSchema, { data: user }));
+export function setAuthMe(queryClient: QueryClient, session: AuthModelSession | undefined) {
+  queryClient.setQueryData(authMeQueryKey(), create(AuthMeResponseSchema, { data: session }));
 }
 
 export function useAuthMe() {

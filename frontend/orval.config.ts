@@ -3,7 +3,7 @@ import { defineConfig } from "orval";
 export default defineConfig({
   api: {
     input: {
-      target: "../openapi/openapi.json",
+      target: "../openapi/controller.openapi.json",
       override: { transformer: "./orval.transformer.ts" },
     },
     output: {

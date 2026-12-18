@@ -175,7 +175,7 @@ func thingNotFound(id uuid.UUID) error {
 New code expects:
 
 ```go
-func WithTx[T any](ctx context.Context, pool *pgxpool.Pool, queries *db.Queries,
+func WithTx[T any](ctx context.Context, pool *sql.DB, queries *db.Queries,
 	fn func(q *db.Queries) (T, error)) (T, error)
 // begin/commit failures: fmt.Errorf("begin transaction: %w", err) / ("commit transaction: %w", err)
 ```

@@ -9,14 +9,24 @@ layout {
         }
     }
 
-    tab name="core" {
+    tab name="controller" {
         pane command="task" start_suspended=false {
-            args "core"
+            args "controller"
         }
     }
     tab name="frontend" {
         pane command="task" start_suspended=false {
             args "frontend"
+        }
+    }
+    tab name="agent" {
+        pane command="task" start_suspended=false {
+            args "agent"
+        }
+    }
+    tab name="worker" {
+        pane command="task" start_suspended=false {
+            args "worker"
         }
     }
 }

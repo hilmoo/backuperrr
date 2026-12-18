@@ -5,10 +5,31 @@
 pre-commit:
   parallel: true
   jobs:
-    - name: go lint + format
-      glob: "core/**/*.go"
-      root: core/
-      run: golangci-lint run && golangci-lint fmt --diff
+    - name: go lint + format (controller)
+      glob: "controller/**/*.go"
+      root: controller/
+      run: golangci-lint run --allow-parallel-runners && golangci-lint fmt --diff
+
+    - name: go lint + format (agent)
+      glob: "agent/**/*.go"
+      root: agent/
+      run: golangci-lint run --allow-parallel-runners && golangci-lint fmt --diff
+
+    - name: go lint + format (worker)
+      glob: "worker/**/*.go"
+      root: worker/
+      run: golangci-lint run --allow-parallel-runners && golangci-lint fmt --diff
+
+    - name: go lint + format (backupctl)
+      glob: "backupctl/**/*.go"
+      root: backupctl/
+      run: golangci-lint run --allow-parallel-runners && golangci-lint fmt --diff
+
+    - name: go lint + format (pkg)
+      glob: "pkg/**/*.go"
+      root: pkg/
+      run: golangci-lint run --allow-parallel-runners && golangci-lint fmt --diff
+
 
     - name: oxlint
       glob: "{frontend,migration}/**/*.{ts,tsx}"

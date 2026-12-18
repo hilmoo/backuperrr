@@ -3,16 +3,16 @@ import type { RouterContext } from "#/routes/__root";
 import { fetchAuthMe } from "./api/use-auth-me";
 
 export async function requireAuth({ context }: { context: RouterContext }) {
-  const user = await fetchAuthMe(context.queryClient, context.transport);
-  if (!user) {
+  const session = await fetchAuthMe(context.queryClient, context.transport);
+  if (!session) {
     throw redirect({ to: "/login" });
   }
-  return { user };
+  return { session };
 }
 
 export async function redirectIfAuthed({ context }: { context: RouterContext }) {
-  const user = await fetchAuthMe(context.queryClient, context.transport);
-  if (user) {
+  const session = await fetchAuthMe(context.queryClient, context.transport);
+  if (session) {
     throw redirect({ to: "/" });
   }
 }

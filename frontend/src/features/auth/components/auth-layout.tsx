@@ -1,23 +1,18 @@
 import type { ReactNode } from "react";
-import { Anchor, Container, Paper, Text, Title } from "@mantine/core";
-import { Link } from "@tanstack/react-router";
+import { Container, Paper, Text, Title } from "@mantine/core";
 
 interface AuthLayoutProps {
   title: string;
-  footerText: string;
-  footerLink: { to: "/login" | "/register"; label: string };
+  subtitle: string;
   children: ReactNode;
 }
 
-export function AuthLayout({ title, footerText, footerLink, children }: AuthLayoutProps) {
+export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
   return (
     <Container size={420} my={80}>
       <Title ta="center">{title}</Title>
       <Text c="dimmed" size="sm" ta="center" mt={5}>
-        {footerText}{" "}
-        <Anchor size="sm" component={Link} to={footerLink.to}>
-          {footerLink.label}
-        </Anchor>
+        {subtitle}
       </Text>
       <Paper withBorder shadow="sm" p={30} mt={30} radius="md">
         {children}

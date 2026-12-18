@@ -37,7 +37,7 @@ component calls yet.
 
 ```ts
 import { createConnectQueryKey, useQuery } from "@connectrpc/connect-query";
-import { NoteService } from "proto/servicesCoreV1";
+import { NoteService } from "proto/servicesControllerV1";
 
 const noteList = NoteService.method.noteList;
 
@@ -57,7 +57,7 @@ what invalidation wants.
 ```ts
 import { useMutation } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
-import { NoteService } from "proto/servicesCoreV1";
+import { NoteService } from "proto/servicesControllerV1";
 import { noteListQueryKey } from "./use-note-list";
 
 export function useNoteCreate() {

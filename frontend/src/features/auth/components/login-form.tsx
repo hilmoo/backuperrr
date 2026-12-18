@@ -1,4 +1,4 @@
-import { Alert, Button, PasswordInput, Stack, TextInput } from "@mantine/core";
+import { Alert, Button, PasswordInput, Stack } from "@mantine/core";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { getErrorMessage } from "#/shared/lib/errors";
@@ -13,7 +13,7 @@ export function LoginForm({ onSuccess }: { onSuccess: () => void }) {
     formState: { errors },
   } = useForm<loginSchemaTypes>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: "", password: "" },
+    defaultValues: { password: "" },
   });
 
   const onSubmit = handleSubmit((values) => login.mutate(values, { onSuccess }));
@@ -26,13 +26,6 @@ export function LoginForm({ onSuccess }: { onSuccess: () => void }) {
             {getErrorMessage(login.error)}
           </Alert>
         )}
-        <TextInput
-          label="Email"
-          type="email"
-          autoComplete="email"
-          error={errors.email?.message}
-          {...register("email")}
-        />
         <PasswordInput
           label="Password"
           autoComplete="current-password"

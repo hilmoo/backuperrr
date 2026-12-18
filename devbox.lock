@@ -358,6 +358,107 @@
         }
       }
     },
+    "rclone@1.75.0": {
+      "last_modified": "2026-09-05T11:43:56Z",
+      "resolved": "github:NixOS/nixpkgs/0af3d1402dec3fc7e93635e511d1f7428c89cebf#rclone",
+      "source": "devbox-search",
+      "version": "1.75.0",
+      "systems": {
+        "aarch64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/ijpi2yi644mva0gppa6rapfb4qqkkr9y-rclone-1.75.0",
+              "default": true
+            },
+            {
+              "name": "man",
+              "path": "/nix/store/c9g34za13ssbglrsgyqr0l84fza95rk6-rclone-1.75.0-man",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/ijpi2yi644mva0gppa6rapfb4qqkkr9y-rclone-1.75.0"
+        },
+        "aarch64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/nl35ybag6v8i3jxg83lhw38gqhz6niq4-rclone-1.75.0",
+              "default": true
+            },
+            {
+              "name": "man",
+              "path": "/nix/store/b4gdh49zankz9aq4z9aq37ij80v25v5v-rclone-1.75.0-man",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/nl35ybag6v8i3jxg83lhw38gqhz6niq4-rclone-1.75.0"
+        },
+        "x86_64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/gjajpawbaz5dm83m5ajn8qcyyfpb5r3k-rclone-1.75.0",
+              "default": true
+            },
+            {
+              "name": "man",
+              "path": "/nix/store/h6skh221jcw2r8q10pfqbv7h0cxls47w-rclone-1.75.0-man",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/gjajpawbaz5dm83m5ajn8qcyyfpb5r3k-rclone-1.75.0"
+        }
+      }
+    },
+    "restic@0.19.1": {
+      "last_modified": "2026-11-19T13:46:25Z",
+      "resolved": "github:NixOS/nixpkgs/19cfded70b91ca0981373973c5b1efffdd4d6647#restic",
+      "source": "devbox-search",
+      "version": "0.19.1",
+      "systems": {
+        "aarch64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/8539vqi9qjfx7h0avx6dyz39n34wf846-restic-0.19.1",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/8539vqi9qjfx7h0avx6dyz39n34wf846-restic-0.19.1"
+        },
+        "aarch64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/j3v9v93gwllsmv97kwv3mvbdgzb3nbvj-restic-0.19.1",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/j3v9v93gwllsmv97kwv3mvbdgzb3nbvj-restic-0.19.1"
+        },
+        "x86_64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/vpzaazwbzg9fm09d0vnd44hal1p18k37-restic-0.19.1",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/vpzaazwbzg9fm09d0vnd44hal1p18k37-restic-0.19.1"
+        },
+        "x86_64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/4r5b2y8janvch4aclplj190gfhx92bif-restic-0.19.1",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/4r5b2y8janvch4aclplj190gfhx92bif-restic-0.19.1"
+        }
+      }
+    },
     "sqlc@1.31.1": {
       "last_modified": "2026-11-01T00:57:29Z",
       "resolved": "github:NixOS/nixpkgs/d357a2b54f0b6dc4aeb4e993190a52cf151b6f24#sqlc",

@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: "3"
+
+includes:
+  go-common:
+    taskfile: ../.task/go-common.yml
+    flatten: true
+    dir: .
+
+tasks:
+  default:
+    desc: Rebuild and restart the agent on change (reads the AGENT_* variables from .env)
+    cmd: watchexec
+      -w internal -w cmd -w ../pkg
+      -r
+      --stop-signal SIGINT
+      --stop-timeout 15s
+      --shell sh
+      --
+      "go build -o ./.bin/agent ./cmd && exec ./.bin/agent"
+
+  build:
+    desc: Build the agent binary
+    cmds:
+      - go build -o ./.bin/agent ./cmd

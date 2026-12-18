@@ -1,0 +1,83 @@
+# One agent per app, in the app's namespace, with the app's volume mounted read-only.
+# No Service, no Ingress, no Kubernetes API access. Apply the Secret from `backupctl app add` first.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backup-agent-manifest
+  namespace: vaultwarden
+data:
+  manifest.yaml: |
+    app: vaultwarden
+    driver: vaultwarden
+    schedule: "15 * * * *"
+    vaultwarden:
+      data_dir: /data
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: backup-agent-state
+  namespace: vaultwarden
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 1Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backup-agent
+  namespace: vaultwarden
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: backup-agent } }
+  template:
+    metadata: { labels: { app: backup-agent } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 1000 # the UID that owns the app's files
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: agent
+          image: registry.example.com/backup-agent:0.1.0
+          envFrom: [{ secretRef: { name: backup-agent } }]
+          env:
+            - { name: AGENT_MANIFEST, value: /etc/backup-agent/manifest.yaml }
+            # restic's cache lives on the state volume, since the root filesystem is read-only
+            - { name: RESTIC_CACHE_DIR, value: /state/restic-cache }
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: data, mountPath: /data, readOnly: true }
+            - { name: staging, mountPath: /staging }
+            - { name: state, mountPath: /state }
+            - { name: manifest, mountPath: /etc/backup-agent, readOnly: true }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: vaultwarden-data }
+        - name: staging
+          emptyDir: {}
+        - name: state
+          persistentVolumeClaim: { claimName: backup-agent-state }
+        - name: manifest
+          configMap: { name: backup-agent-manifest }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: backup-agent
+  namespace: vaultwarden
+spec:
+  podSelector: { matchLabels: { app: backup-agent } }
+  policyTypes: [Ingress, Egress]
+  ingress: [] # nothing may connect in
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+      ports: [{ protocol: UDP, port: 53 }, { protocol: TCP, port: 53 }]
+    - to: [{ ipBlock: { cidr: 203.0.113.10/32 } }] # backup box
+      ports: [{ protocol: TCP, port: 443 }]

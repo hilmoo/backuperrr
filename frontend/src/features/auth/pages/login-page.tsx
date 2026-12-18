@@ -5,11 +5,7 @@ import { LoginForm } from "../components/login-form";
 export function LoginPage() {
   const navigate = useNavigate();
   return (
-    <AuthLayout
-      title="Welcome back"
-      footerText="Don't have an account?"
-      footerLink={{ to: "/register", label: "Create account" }}
-    >
+    <AuthLayout title="backuperrr" subtitle="Sign in with the admin password">
       <LoginForm onSuccess={() => navigate({ to: "/" })} />
     </AuthLayout>
   );

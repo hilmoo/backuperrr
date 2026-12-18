@@ -1,190 +1,178 @@
 ---
 name: project-pattern
-description: Map of this monorepo (Go ConnectRPC core, React frontend, Drizzle migration, TypeSpec openapi, generated proto) and the end-to-end workflow for changing it. Use whenever adding a new feature or endpoint, changing a table/column, editing an API contract, regenerating code, running `task` commands (gen, migrate, lint, test, build, dev), or when unsure where a file belongs or whether a file is generated, even if the user only names one layer ("add a field to users", "new page for X", "run codegen"). Read it before touching migration/, openapi/, proto/, or any *_generated / gen / sqlc directory.
+description: Map of this monorepo (restic + rclone backup system: Go controller, agent, worker, backupctl and shared pkg modules; React frontend; Drizzle SQLite schema; TypeSpec openapi with controller/agent/worker specs; generated proto) and the end-to-end workflow for changing it. Use whenever adding a new feature or endpoint, changing a table/column, editing an API contract, regenerating code, running `task` commands (gen, migrate, lint, test, build, dev, dev:seed), or when unsure where a file belongs or whether a file is generated, even if the user only names one layer ("add a field to runs", "new page for X", "add a driver", "run codegen"). Read it before touching migration/, openapi/, proto/, or any *_generated / gen / sqlc directory.
 ---
 
 # Project Pattern
 
-Full-stack template: **Go** (ConnectRPC) backend in `core/`, **React** (Vite, Mantine,
-TanStack Query + Router, connect-query) in `frontend/`, **Postgres**. Ships with
-email/password auth only; `auth` is the reference feature for every layer.
+A backup system built on restic and rclone. The design doc is
+`Backup system architecture restic + rclone.pdf` at the repo root; read it before changing
+how the parts talk to each other. Short version:
 
-For the Go layering (handler → service → repository, errors, Deps/Provide wiring), load
-the **core-pattern** skill. For the React layering (route → page → component → api hook,
-`index.ts` public API, import boundaries), load the **frontend-pattern** skill. This skill
-covers the parts that cross packages.
+- Each app in k3s runs its own **agent** that can add backups but never delete them. It
+  owns its schedule, syncs with the controller every 30s (`AgentSync`), and sends restic
+  data to the **gateway** (`rclone serve restic --append-only`, no custom code).
+- The **controller** (web UI + API, SQLite) holds policies, run history and alerts. It
+  never sees repo passwords and cannot run code on agents (commands are a fixed enum).
+- The **worker** (no listening port) is the only part that deletes: first-seen retention,
+  prune, check, second copy. It reports to the controller (`WorkerReport`).
+- **backupctl** runs on the operator's laptop and creates secrets for a new app.
+
+For the controller's Go layering (handler → service → repository, errors, Deps/Provide
+wiring), load the **core-pattern** skill. For the React layering, load
+**frontend-pattern**. For API contracts, load **typespec-pattern**. This skill covers the
+parts that cross packages.
 
 ## Project map
 
 ```
-core/        Go server: ConnectRPC handlers, sqlc queries, embeds the built SPA
-frontend/    Vite + React app (pnpm workspace package "frontend")
-migration/   Drizzle schema: source of truth for tables
-openapi/     TypeSpec API definitions -> openapi.json
+controller/  Go: Connect RPC server, sqlc on SQLite, embeds the built SPA (module backuperrr/controller)
+agent/       Go: agent core + drivers (files, vaultwarden), cron, on-disk state (backuperrr/agent)
+worker/      Go: first-seen retention, prune/check/copy jobs, reports (backuperrr/worker)
+backupctl/   Go: operator CLI, `app add` (backuperrr/backupctl)
+pkg/         Go: code shared by the binaries: restic wrapper, token hashing, bearer HTTP client (backuperrr/pkg)
+frontend/    Vite + React app for the controller UI
+migration/   Drizzle SQLite schema: source of truth for the controller's tables
+openapi/     TypeSpec: three specs (controller, agent, worker) -> *.openapi.json
 proto/       Generated .proto registry + Go module ("proto") + TS package ("proto")
-scripts/     rename.sh (one-off placeholder rename), kill-orphans.sh
+deploy/      backup-box Caddyfile and secrets layout, k8s agent manifest example
+scripts/     protoforge shim, kill-orphans.sh
 ```
+
+All Go modules are in `go.work` and share the root `.golangci.yml`.
 
 | Path | Purpose |
 |---|---|
-| `migration/src/schema/<name>.ts` | One Drizzle table file per table (comment each column; comments flow into docs) |
-| `openapi/src/<feature>/main.tsp` | Feature `interface` with one op per RPC; models in sibling `.tsp` files |
-| `openapi/src/main.tsp` | Imports every feature folder |
-| `openapi/src/common/` | Shared `CommonError.*`, `CommonConnect.Empty`, response helpers |
-| `openapi/src/_generated/db.augmented.tsp` | **Hand-written** formats/visibility on top of generated `db.tsp` |
-| `core/internal/db/queries/<entity>.sql` | Hand-written sqlc queries, singular (`user.sql`, `session.sql`) |
-| `core/internal/features/<feature>/` | Handler, service, repository, errors, access policy |
-| `core/internal/app/handler.go` | `RegisterConnect`: Provide each feature and `register(...)` its handler |
-| `core/internal/config/` | Env config |
-| `frontend/src/features/<feature>/` | `api/` hooks, `components/`, `pages/`, `schemas.ts`, `index.ts` (public API) |
-| `frontend/src/routes/` | TanStack file routes (thin: import from `#/features/<x>`) |
-| `frontend/src/shared/` | Feature-agnostic components and lib (never imports a feature) |
+| `migration/src/schema/<table>.ts` | One `sqliteTable` per file; `_columns.ts` holds the shared `id` / `createdAt` columns |
+| `openapi/src/controller/<feature>/` | Controller feature `interface` (main.tsp) + models (model.tsp) |
+| `openapi/src/agent/`, `openapi/src/worker/` | Single-interface specs for the agent and worker |
+| `controller/internal/db/queries/<entity>.sql` | Hand-written sqlc queries (SQLite syntax, `sqlc.arg(name)`) |
+| `controller/internal/features/<feature>/` | Handler, service, repository, errors, access policy |
+| `controller/internal/app/handler.go` | `RegisterConnect`: Provide each feature, register its handler, merge access policies |
+| `controller/internal/helper/auth.go` | Access levels: admin (default), public, agent, worker |
+| `agent/internal/driver/` | `Driver` interface; one package per app type |
+| `worker/internal/retention/` | First-seen retention and skew detection (pure, unit-tested) |
+| `pkg/restic/` | `restic ... --json` runner used by agent, worker and backupctl |
 
 ### Naming
 
-Pick one singular feature name (e.g. `note`) and use it in every layer, so a feature is
-easy to find across packages:
+Pick one singular feature name and use it in every layer:
 
-| Layer | Convention | `auth` / `users` example | New `note` feature |
-|---|---|---|---|
-| Table / Drizzle file | plural snake_case | `users`, `schema/users.ts` | `notes`, `schema/notes.ts` |
-| Query file | singular entity | `queries/user.sql` | `queries/note.sql` |
-| TypeSpec folder, Go package, frontend folder | feature name | `openapi/src/auth`, `features/auth` | `openapi/src/note`, `features/note` |
-| Connect service | `<Feature>Service` | `AuthService` | `NoteService` |
-| RPC / route | `<Feature><Op>` (feature first) | `AuthLogin`, `AuthUpdateMe` | `NoteCreate`, `NoteList` |
+| Layer | Convention | Example |
+|---|---|---|
+| Table / Drizzle file | plural snake_case | `runs`, `schema/runs.ts` |
+| Query file | singular entity | `queries/run.sql` |
+| TypeSpec folder, Go package, frontend folder | feature name | `openapi/src/controller/run`, `features/run` |
+| Connect service | `<Feature>Service` | `RunService` |
+| RPC / route | `<Feature><Op>` (feature first) | `RunList`, `AppPolicyUpdate` |
 
-Follow the `<Feature><Op>` order even when the user names it differently ("GetStats" becomes
-`StatsGet`). Query names in `.sql` are verb-first (`GetUser`, `ListSessionsByUser`).
+Query names in `.sql` are verb-first (`ListRunsByApp`, `InsertRunIgnoringDuplicate`).
 
-Root tooling: `Taskfile.yml` (+ one per package), `protoforge.yaml` (generation pipeline),
-`devbox.jsonc` (runtimes and prebuilt CLIs), `tools/go.mod` (Go codegen tools, run with `go tool`), `.lefthook.yml`, `.github/workflows/ci.yml`, `Dockerfile`,
-`zellij-dev.kdl`.
+Root tooling: `Taskfile.yml` (+ one per package, Go modules share `.task/go-common.yml`),
+`protoforge.yaml` (generation pipeline), `.task/protoforge.yml` (vendored protoforge tasks),
+`devbox.jsonc` (runtimes, restic, rclone and CLIs), `tools/go.mod` (Go codegen tools, run with
+`go tool`), `.lefthook.yml`, `.github/workflows/ci.yml`, `Dockerfile` (targets `controller`,
+`worker`, `agent`), `compose.yaml` (the backup box), `zellij-dev.kdl`.
 
 ## Generated code: edit the source, never the output
 
-Pipeline (driven by protoforge, configured in `protoforge.yaml`):
-
 ```
-Drizzle schema ─► SQL migrations ─► sqlc Go
-      └────────► TypeSpec db.tsp ─► openapi.json ─► .proto ─► Go + TS clients
-                                         └────────► zod schemas (orval)
+Drizzle schema ─► SQL migrations ─► sqlc Go (controller)
+      └────────► TypeSpec db.tsp ─► {controller,agent,worker}.openapi.json ─► .proto ─► Go + TS clients
+                                         └── controller only ──► zod schemas (orval)
 ```
 
 | Source (edit this) | Generated (do not edit) |
 |---|---|
-| `migration/src/schema/` | `migration/drizzle/`, `migration/schema.dbml`, `core/internal/db/migration/migrations/`, `openapi/src/_generated/db.tsp` |
-| `openapi/src/` | `openapi/openapi.json`, `proto/registry/`, `proto/gen/` |
-| `core/internal/db/queries/` + migrations | `core/internal/db/sqlc/` |
-| `openapi/openapi.json` | `frontend/src/api/schemas/` |
-| `frontend/src/routes/` | `frontend/src/routeTree.gen.ts` (Vite plugin / `pnpm --filter frontend generate-routes`) |
+| `migration/src/schema/` | `migration/drizzle/`, `migration/schema.dbml`, `controller/internal/db/migration/migrations/`, `openapi/src/_generated/db.tsp` |
+| `openapi/src/` | `openapi/*.openapi.json`, `proto/registry/`, `proto/gen/` |
+| `controller/internal/db/queries/` + migrations | `controller/internal/db/sqlc/` |
+| `openapi/controller.openapi.json` | `frontend/src/api/schemas/` |
+| `frontend/src/routes/` | `frontend/src/routeTree.gen.ts` |
 
-Generated files are committed. If generated output looks wrong, fix the source or the
-generator config and regenerate; a hand edit is overwritten next run and fails CI drift checks.
-Never hand-write a migration SQL file: change the Drizzle schema and generate.
+Generated files are committed. Fix the source or generator config and regenerate; a hand
+edit is overwritten next run and fails CI drift checks. Never hand-write a migration.
+
+Known generator quirks (handle them in the source):
+- SQLite `integer` becomes `int32` in TypeSpec. Redeclare a field as `int64` in the model
+  when it can exceed 2^31 (bytes, sizes).
+- protoforge's `go_tags` emit `validate:"int32"` / `"int64"`; `validx` registers both as no-ops.
+- List fields in requests must be optional (`runs?: Run[]`), or an empty list fails `required`.
 
 ## `task` commands
 
-Run `task --list` for the full set. Namespaces: `gen:`, `core:`, `frontend:`, `migration:`,
-`openapi:`, `proto:`. The ones you will actually use:
+Run `task --list` for the full set. Namespaces: `gen:`, `controller:`, `agent:`, `worker:`,
+`backupctl:`, `pkg:`, `frontend:`, `migration:`, `openapi:`, `proto:`.
 
-**Codegen** (`gen:*` comes from the remote protoforge Taskfile):
+**Codegen** (`gen:*` from `.task/protoforge.yml`):
 
 | Command | Does | Needs DB? |
 |---|---|---|
-| `task gen:all` | Full pipeline: `gen:sql` then `gen:api` | yes |
-| `task gen:sql` | Drizzle generate + **push to the dev DB**, sync migrations into core, then `task core:gen-sql` | yes |
-| `task gen:api` | TypeSpec → openapi.json → .proto → buf (Go + TS, tag injection, TS build) → orval | no |
-| `task gen:preview` | Drizzle → DBML + OpenAPI only, never touches the DB (`:watch` variant too) | no |
-| `task gen:proto` | Schema → OpenAPI → .proto, no codegen | no |
-| `task gen:plan` | Dry run; prints what would happen | no |
-| `task gen:verify` | CI-style drift check on `openapi/` and `proto/` | no |
-| `task gen:doctor` | Checks required external tools are installed | no |
-| `task core:gen-sql` | pg_format the queries, then sqlc only (use after editing `.sql` files) | no |
-| `task frontend:orval` | Regenerate zod schemas only | no |
-| `task proto:build-typescript` | Build the TS `proto` package (needed before frontend typecheck/lint on a fresh clone) | no |
+| `task gen:all` | `gen:sql` then `gen:api` | yes (SQLite file) |
+| `task gen:sql` | Drizzle generate + **push to the dev SQLite DB**, sync migrations into the controller, then `task controller:gen-sql` | yes |
+| `task gen:api` | TypeSpec → 3 OpenAPI docs → .proto → buf (Go + TS) → orval | no |
+| `task gen:preview` | Drizzle → DBML + OpenAPI only | no |
+| `task gen:verify` | CI-style drift check | no |
+| `task controller:gen-sql` | format queries, then sqlc only | no |
 
-`gen:sql` / `gen:all` push schema to the database in `DATABASE_URL`, so Postgres must be
-running (devcontainer provides it). If the DB is unavailable, say so rather than skipping
-the step silently; `gen:api` alone is safe when only `openapi/src` changed.
+The dev database is `data/controller.db` (`DATABASE_URL=file:../data/controller.db`, relative
+to `migration/` and `controller/`). `push` keeps it in sync. `task controller:migrate-*` is
+for production databases only; the controller image runs `migrate up` on start
+(`MIGRATE_ON_START=true`).
 
-**Dev:** `task dev` (core on `:8080` serving `/api` and proxying Vite, frontend on
-`:3000`, in zellij), `task dev:kill`.
+**Dev:**
+- `task controller` (`:8080`, serves `/api` and proxies Vite), `task frontend` (`:3000`),
+  `task agent`, `task worker`. `task dev` runs all four in zellij.
+- The devcontainer runs an append-only rclone gateway on `:8321` (login `dev`/`dev`, repo
+  `/dev/`), storing into `data/gateway/`. The dev worker opens `data/gateway/dev` directly,
+  the way the real worker opens the bucket.
+- `task dev:seed` (controller running) pushes the schema, runs `restic init` on the dev repo
+  and registers app `dev` with `AGENT_TOKEN` from `.env`.
+- `task backupctl -- app add <name>` runs the operator CLI.
 
-**Dev database:** Drizzle `push` keeps it in sync. `task gen:sql` / `task gen:all` push
-automatically; `task migration:push` pushes without regenerating (e.g. a fresh dev DB).
+**Checks:** `task <module>:lint`, `:lint:check`, `:fmt`, `:fmt:check`, `:test`, `:compile`
+for every Go module; `task frontend:<x>`; `pnpm --filter frontend typecheck`.
+Root shortcuts: `task lint`, `task test`, `task build`.
 
-**`task core:migrate-*` is for production databases only** (`migrate-up`, `migrate-down`,
-`migrate-status`, `migrate-up-to:<v>`, `migrate-down-to:<v>`; in the image:
-`/app/main migrate up`). Never run these as part of the dev workflow: the dev DB already has
-the change from `push`, and these commands act on whatever `DATABASE_URL` points to. Run them
-only when the user explicitly asks to migrate a production database.
+## Adding a controller feature (end to end)
 
-**Checks:** per package `task core:<x>` / `task frontend:<x>` / `task migration:<x>`:
-
-| Task | core | frontend | migration |
-|---|:-:|:-:|:-:|
-| `lint` (fixes) / `lint:check` | ✓ | ✓ | ✓ |
-| `fmt` / `fmt:check` | ✓ | ✓ | ✓ |
-| `test` | ✓ | ✓ | |
-| `compile` | ✓ | | |
-| `build` | ✓ | ✓ | |
-
-Root shortcuts: `task lint`, `task build` (frontend build then embed into core binary).
-Frontend typecheck: `pnpm --filter frontend typecheck`. `task openapi:lint` runs spectral.
-
-## Adding a feature (end to end)
-
-Work top-down along the pipeline; each step consumes the previous step's output. Use
-`auth` as the copy source at every layer.
-
-1. **Table**: add `migration/src/schema/<table>.ts` (uuid `id` with `defaultRandom()`,
-   `timestamp(..., { withTimezone: true })`, snake_case column names, comment per column,
-   explicit indexes). Skip if the feature needs no new table.
-2. **API contract**: create `openapi/src/<feature>/main.tsp` with a `@tag`'d `interface`;
-   each op is `@post @route("/services.v1.<Feature>Service/<Feature><Op>")` and returns
-   `Model | CommonError.<...>`. Build models from `DbSchema.<Table>Row` (e.g.
-   `OmitProperties`, `FilterVisibility`) in sibling `.tsp` files; put extra formats or
-   visibility in `_generated/db.augmented.tsp`. Add `import "./<feature>";` to
-   `openapi/src/main.tsp`.
+1. **Table**: `migration/src/schema/<table>.ts` (`...id()`, `...createdAt()` from
+   `_columns.ts`, snake_case names, a `//` doc per column, `// @format uuid` on uuid text
+   columns, `text({ enum: [...] })` for enums, `integer({ mode: "timestamp" })` for times).
+2. **API contract**: `openapi/src/controller/<feature>/` per typespec-pattern; import it
+   from `openapi/src/controller/main.tsp`.
 3. **Generate**: `task gen:all`.
-4. **Queries**: write `core/internal/db/queries/<entity>.sql` (sqlc annotations; add to the
-   existing file when the table already has one), then `task core:gen-sql`.
-5. **Backend**: implement `core/internal/features/<feature>/` per the core-pattern skill,
-   then in `core/internal/app/handler.go` call `<feature>.Provide(...)` and
-   `register(servicesv1connect.New<Feature>ServiceHandler(bundle.Handler, opts...))`.
-   Procedures require auth by default; public ones go in the feature's `AccessPolicy`
-   (see `core/internal/features/auth/access.go`), internal-only ones in `AccessInternalOnly`.
-6. **Frontend**: in `frontend/src/features/<feature>/` per the frontend-pattern skill:
-   - `api/use-<feature>-<op>.ts` exporting `use<Feature><Op>`: `useQuery` / `useMutation` from
-     `@connectrpc/connect-query` with `<Feature>Service.method.<op>` imported from
-     `proto/servicesV1`; update or invalidate the query cache in `onSuccess`.
-   - `schemas.ts`: extend the orval zod body from `#/api/schemas/<tag>/...` with UI messages.
-   - `components/`, `pages/`, and `index.ts` exporting only what other code may use.
-   - Route in `frontend/src/routes/<path>.tsx`: `createFileRoute`, `component` from
-     `#/features/<feature>`, guards like `requireAuth` in `beforeLoad`.
-7. **Verify**: see checklist below.
+4. **Queries**: `controller/internal/db/queries/<entity>.sql`, then `task controller:gen-sql`.
+5. **Backend**: `controller/internal/features/<feature>/` per core-pattern, then
+   `<feature>.Provide(...)` and `controllerv1connect.Register<Feature>ServiceHandler` in
+   `controller/internal/app/handler.go`. Procedures are admin-only by default.
+6. **Frontend**: `frontend/src/features/<feature>/` per frontend-pattern, importing services
+   from `proto/servicesControllerV1`.
+7. **Verify**: checklist below.
 
-Changing an existing column or endpoint is the same flow starting at the layer you changed:
-schema change → step 1 onward; contract-only change → step 2 onward with `task gen:api`;
-query-only change → `task core:gen-sql`.
+Agent- or worker-facing endpoints go in `openapi/src/agent` or `openapi/src/worker`, get an
+`Access` entry (`helper.AccessAgent` / `helper.AccessWorker`) in their feature package, and
+their client side lives in `agent/internal/syncer` or `worker/internal/report`.
+
+## Adding an agent driver
+
+Implement `driver.Driver` in `agent/internal/driver/<name>/` (Prepare writes a consistent
+copy to staging, Verify proves it, Restore is for the restore Job), add a manifest section in
+`agent/internal/manifest`, wire it in `agent/cmd/main.go` `newDriver`, and add a Dockerfile
+target if the driver needs extra tools (e.g. `pg_dump` matching the server's major version).
 
 ## Before finishing
 
-- `task core:compile`, `task core:test`, `task core:lint:check`, `task core:fmt:check`
-- `pnpm --filter frontend typecheck`, `task frontend:test`, `task frontend:lint:check`, `task frontend:fmt:check`
+- `task lint` and `task test` (or per module), `task gen:verify` after contract changes
+- `pnpm --filter frontend typecheck`, `task frontend:lint:check`, `task frontend:fmt:check`
 - `task migration:lint:check` if the schema changed
-- Generated files committed alongside their sources (`git status` should show both)
-
-CI runs the same lint/format checks plus `sqlc diff`, Go tests, frontend typecheck/test/build,
-and a Docker build. Lefthook runs lint + format on staged Go/TS files at pre-commit.
-
-Go tests live next to the code (`*_test.go`); tests needing Postgres use
-`//go:build integration` and run with `go test -tags=integration ./...`. Frontend tests are
-`src/**/*.test.ts`.
+- Generated files committed alongside their sources
 
 ## Configuration
 
-`.env` (git-ignored, copy from `.env.example`): `DATABASE_URL`, `SECRET`, `SERVICE_SECRET`
-(required); `APP_ENV=production` enables secure cookies and panic recovery and enforces
-strong distinct secrets; optional `LISTEN_ADDR` (default `127.0.0.1:8080`), `LOG_LEVEL`
-(default `INFO`). New config goes in `core/internal/config/` and `.env.example`.
+`.env` (git-ignored, copy from `.env.example`) holds the controller's variables
+(`DATABASE_URL`, `SECRET`, `ADMIN_PASSWORD`, `ADMIN_TOKEN`, `WORKER_TOKEN`), and the dev
+agent's (`AGENT_*`, `RESTIC_*`) and dev worker's (`WORKER_*`) variables. `APP_ENV=production`
+enforces strong distinct secrets. New controller config goes in
+`controller/internal/config/` and `.env.example`; agent and worker config live in their own
+`internal/config` packages.

@@ -15,18 +15,26 @@ services:
       - ${NIX_MOUNT_SOURCE:-shared-nix-my-devcontainer-2026.12.01}:/nix
     command: sleep infinity
 
-  db:
-    image: postgres:18-trixie
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: backuperrr
+  # Append-only restic REST gateway, standing in for `rclone serve restic` on S3. Agents use the
+  # dev login (dev/dev), which reaches only /dev/: rest:http://dev:dev@localhost:8321/dev/
+  # The worker opens data/gateway/dev directly, as it opens the bucket in production.
+  gateway:
+    image: rclone/rclone:1.75.0
+    command:
+      - serve
+      - restic
+      - --append-only
+      - --private-repos
+      - --user=dev
+      - --pass=dev
+      - --addr=:8321
+      - /data
+    user: "1000:1000"
     volumes:
-      - backuperrr-postgres:/var/lib/postgresql/18/docker
+      - ../data/gateway:/data
     network_mode: service:workspace
 
 volumes:
-  backuperrr-postgres:
   shared-dev-cache:
     name: ${CACHE_VOLUME_NAME:-shared-dev-cache}
     external: true

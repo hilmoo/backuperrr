@@ -9,20 +9,37 @@ includes:
   openapi:
     taskfile: openapi/Taskfile.yml
     dir: openapi
-  core:
-    taskfile: core/Taskfile.yml
-    dir: core
+  controller:
+    taskfile: controller/Taskfile.yml
+    dir: controller
+  agent:
+    taskfile: agent/Taskfile.yml
+    dir: agent
+  worker:
+    taskfile: worker/Taskfile.yml
+    dir: worker
+  backupctl:
+    taskfile: backupctl/Taskfile.yml
+    dir: backupctl
+  pkg:
+    taskfile: pkg/Taskfile.yml
+    dir: pkg
   frontend:
     taskfile: frontend/Taskfile.yml
     dir: frontend
   proto:
     taskfile: proto/Taskfile.yml
     dir: proto
-  gen: https://raw.githubusercontent.com/hilmoo/protoforge/refs/tags/v0.0.3/Taskfile.yml
+  gen:
+    taskfile: .task/protoforge.yml
+    dir: .
+
+vars:
+  GO_MODULES: pkg controller agent worker backupctl
 
 tasks:
   dev:
-    desc: Start core + frontend in a zellij session
+    desc: Start controller, frontend, agent and worker in a zellij session (run `task dev:seed` once first)
     cmds:
       - task: proto:build-typescript
       - task: dev:kill
@@ -40,14 +57,34 @@ tasks:
     cmds:
       - zellij attach dev
 
-  lint:
-    desc: Lint core and frontend
+  dev:seed:
+    desc: Create the dev SQLite schema, the dev restic repo on the gateway and the `dev` app in the controller (controller must be running)
     cmds:
-      - task: core:lint
+      - mkdir -p data/sample data/worker data/gateway
+      - task: migration:push
+      - restic init 2>/dev/null || echo "repo already initialised"
+      - |
+        curl -sf -X POST "${AGENT_CONTROLLER_URL}/services.controller.v1.AppService/AppCreate" \
+          -H "Authorization: Bearer ${ADMIN_TOKEN}" -H 'Content-Type: application/json' \
+          -d "{\"name\":\"dev\",\"tokenHash\":\"$(printf %s "${AGENT_TOKEN}" | sha256sum | cut -d' ' -f1)\",\"schedule\":\"*/15 * * * *\",\"maxAgeSeconds\":3600}" \
+          || echo "app dev already exists (or the controller is not running: start it with 'task controller')"
+
+  lint:
+    desc: Lint every Go module and the frontend
+    cmds:
+      - for: { var: GO_MODULES }
+        task: "{{.ITEM}}:lint"
       - task: frontend:lint
 
+  test:
+    desc: Run unit tests in every Go module and the frontend
+    cmds:
+      - for: { var: GO_MODULES }
+        task: "{{.ITEM}}:test"
+      - task: frontend:test
+
   build:
-    desc: Build the frontend and embed it into the core binary
+    desc: Build the frontend and embed it into the controller binary
     cmds:
       - task: frontend:build
-      - task: core:build
+      - task: controller:build

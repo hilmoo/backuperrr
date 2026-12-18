@@ -2,11 +2,12 @@
 	"name": "backuperrr",
 	// compose.local.yaml is a gitignored per-developer override,
 	// created from compose.local.example.yaml on the host before compose runs.
+	// data/gateway is created here so docker does not create the gateway's bind mount as root.
 	"dockerComposeFile": [
 		"compose.yaml",
 		"compose.local.yaml"
 	],
-	"initializeCommand": "test -f .devcontainer/compose.local.yaml || cp .devcontainer/compose.local.example.yaml .devcontainer/compose.local.yaml",
+	"initializeCommand": "(test -f .devcontainer/compose.local.yaml || cp .devcontainer/compose.local.example.yaml .devcontainer/compose.local.yaml) && mkdir -p data/gateway",
 	"service": "workspace",
 	"workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
 	"remoteUser": "vscode",
@@ -15,9 +16,9 @@
 		"PATH": "${containerEnv:PATH}:/nix/var/nix/profiles/default/bin"
 	},
 	"forwardPorts": [
-		5432, // postgres
-		8080, // core (serves the API under /api and the frontend)
-		3000 // vite dev server (proxied by core)
+		8321, // restic gateway (rclone serve restic, append-only)
+		8080, // controller (serves the API under /api and the frontend)
+		3000 // vite dev server (proxied by the controller)
 	],
 	"postCreateCommand": ".devcontainer/post-create.sh",
 	"customizations": {
@@ -40,7 +41,8 @@
 				"bufbuild.vscode-buf",
 				"redhat.vscode-yaml",
 				// Database
-				"dbdiagram.dbdiagram-vscode"
+				"dbdiagram.dbdiagram-vscode",
+				"qwtel.sqlite-viewer"
 			],
 			"settings": {
 				// -- Devbox / direnv --

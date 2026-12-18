@@ -11,6 +11,11 @@ devbox install
 
 [ -f .env ] || cp .env.example .env
 
+# SQLite databases, agent and worker state, and a sample folder for the dev agent to back up
+mkdir -p data/sample data/worker data/gateway
+[ -f data/sample/hello.txt ] || echo "hello from backuperrr" > data/sample/hello.txt
+[ -f data/worker/dev.password ] || echo "dev-repo-password" > data/worker/dev.password
+
 # go stuff
 devbox run go work sync
 

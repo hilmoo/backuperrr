@@ -1,24 +1,97 @@
-Table "sessions" {
-  "id" uuid [primary key, not null, default: `gen_random_uuid()`, note: 'Unique identifier.']
-  "user_id" uuid [not null, note: 'ID of the user who owns this session.']
-  "token_hash" text [not null, unique, note: 'Hash of the session token.']
-  "user_agent" text [note: 'User agent of the client that created the session.']
-  "ip_address" text [note: 'IP address of the client that created the session.']
-  "expires_at" timestamptz [not null, note: 'When the session expires.']
-  "created_at" timestamptz [not null, default: `now()`, note: 'When it was created.']
+Table "alerts" {
+  "id" text [primary key, not null]
+  "app_id" text [note: 'App the alert is about. Null for system-wide alerts.']
+  "source" text [not null, note: 'Part of the system that raised the alert.']
+  "kind" text [not null, note: 'What went wrong.']
+  "message" text [not null, note: 'Human-readable details.']
+  "resolved_at" integer [note: 'When the alert was resolved. Null while open.']
+  "created_at" integer [not null, default: `(unixepoch())`]
 
   indexes {
-    ("user_id") [name: 'idx_sessions_user_id']
+    ("resolved_at") [name: 'idx_alerts_resolved_at']
+  }
+}
+
+Table "apps" {
+  "id" text [primary key, not null]
+  "name" text [not null, unique, note: 'App name. Also the restic repo folder and the gateway login.']
+  "token_hash" text [not null, unique, note: 'Hash of the token the app\'s agent presents on sync.']
+  "agent_version" text [note: 'Version the agent reported on its last sync.']
+  "last_sync_at" integer [note: 'When the agent last synced.']
+  "created_at" integer [not null, default: `(unixepoch())`]
+}
+
+Table "commands" {
+  "id" text [primary key, not null]
+  "app_id" text [not null, note: 'App whose agent receives the command.']
+  "type" text [not null, note: 'What the agent should do. The list is fixed so the controller can never run arbitrary code.']
+  "delivered_at" integer [note: 'When the command was handed to the agent in a sync reply. Null while pending.']
+  "created_at" integer [not null, default: `(unixepoch())`]
+
+  indexes {
+    ("app_id", "delivered_at") [name: 'idx_commands_app_id_delivered_at']
+  }
+}
+
+Table "policies" {
+  "id" text [primary key, not null]
+  "app_id" text [not null, note: 'App this policy belongs to.']
+  "version" integer [not null, note: 'Increases by one on every change. The newest version is the active policy.']
+  "schedule" text [not null, note: 'Cron expression the agent runs backups on.']
+  "max_age_seconds" integer [not null, note: 'A run older than this raises a missing-backup alert.']
+  "created_at" integer [not null, default: `(unixepoch())`]
+
+  indexes {
+    ("app_id", "version") [unique]
+    ("app_id") [name: 'idx_policies_app_id']
+  }
+}
+
+Table "runs" {
+  "id" text [primary key, not null, note: 'Run identifier chosen by the agent, so a resent report is a duplicate.']
+  "app_id" text [not null, note: 'App the run backed up.']
+  "status" text [not null, note: 'Outcome of the run.']
+  "snapshot_id" text [note: 'Restic snapshot the run created. Null when it failed.']
+  "bytes_added" integer [note: 'New data restic added to the repo.']
+  "error" text [note: 'Why the run failed. Null when it succeeded.']
+  "started_at" integer [not null, note: 'When the agent started the run.']
+  "finished_at" integer [not null, note: 'When the agent finished the run.']
+  "received_at" integer [not null, default: `(unixepoch())`, note: 'When the controller received the report.']
+
+  indexes {
+    ("app_id", "finished_at") [name: 'idx_runs_app_id_finished_at']
+  }
+}
+
+Table "sessions" {
+  "id" text [primary key, not null]
+  "token_hash" text [not null, unique, note: 'Hash of the admin session token.']
+  "user_agent" text [note: 'User agent of the client that created the session.']
+  "ip_address" text [note: 'IP address of the client that created the session.']
+  "expires_at" integer [not null, note: 'When the session expires.']
+  "created_at" integer [not null, default: `(unixepoch())`]
+
+  indexes {
     ("expires_at") [name: 'idx_sessions_expires_at']
   }
 }
 
-Table "users" {
-  "id" uuid [primary key, not null, default: `gen_random_uuid()`, note: 'Unique identifier.']
-  "email" text [not null, unique, note: 'Email address of the user.']
-  "password_hash" text [note: 'Hash of the user\'s password. Null for passwordless accounts.']
-  "full_name" text [not null, note: 'Full name of the user.']
-  "created_at" timestamptz [not null, default: `now()`, note: 'When it was created.']
+Table "snapshots" {
+  "id" text [primary key, not null]
+  "app_id" text [not null, note: 'App whose repo holds the snapshot.']
+  "snapshot_id" text [not null, note: 'Restic snapshot ID.']
+  "taken_at" integer [not null, note: 'Snapshot date as written by the client. Untrusted: an agent can backdate it.']
+  "first_seen_at" integer [not null, note: 'When the worker first listed the snapshot. Retention uses this, not taken_at.']
+  "created_at" integer [not null, default: `(unixepoch())`]
+
+  indexes {
+    ("app_id", "snapshot_id") [unique]
+    ("app_id", "first_seen_at") [name: 'idx_snapshots_app_id_first_seen_at']
+  }
 }
 
-Ref: "sessions"."user_id" > "users"."id" [delete: cascade]
+Ref: "alerts"."app_id" > "apps"."id" [delete: cascade]
+Ref: "commands"."app_id" > "apps"."id" [delete: cascade]
+Ref: "policies"."app_id" > "apps"."id" [delete: cascade]
+Ref: "runs"."app_id" > "apps"."id" [delete: cascade]
+Ref: "snapshots"."app_id" > "apps"."id" [delete: cascade]

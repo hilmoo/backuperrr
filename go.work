@@ -1,7 +1,11 @@
 go 1.27.4
 
 use (
-	./core
+	./agent
+	./backupctl
+	./controller
+	./pkg
 	./proto/gen/go
 	./tools
+	./worker
 )

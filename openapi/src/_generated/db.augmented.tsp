@@ -3,5 +3,3 @@
 import "./db.tsp";
 
 namespace DbSchema;
-
-@@format(DbSchema.UserRow.email, "email");

@@ -1,17 +1,15 @@
-import { Container, Text, Title } from "@mantine/core";
-import { useAuthMe } from "#/features/auth";
+import { Container, Title } from "@mantine/core";
+import { AppTable } from "#/features/app";
 import { AppShell } from "#/features/layout";
 
 export function HomePage() {
-  const { data: user } = useAuthMe();
-
   return (
     <AppShell>
-      <Container size="sm" py="xl">
-        <Title order={2} mb="xs">
-          Welcome{user?.fullName ? `, ${user.fullName}` : ""}
+      <Container size="lg" py="xl">
+        <Title order={2} mb="md">
+          Apps
         </Title>
-        <Text c="dimmed">Your app starts here.</Text>
+        <AppTable />
       </Container>
     </AppShell>
   );

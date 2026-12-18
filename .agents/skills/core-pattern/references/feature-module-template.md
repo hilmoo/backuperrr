@@ -1,6 +1,6 @@
 # Feature Module Template
 
-Copy-paste scaffolding for a new feature in `core/internal/features/<feature>/`.
+Copy-paste scaffolding for a new feature in `controller/internal/features/<feature>/`.
 Replace `<feature>` with the package name (e.g. `note`), `<Feature>` with PascalCase
 (e.g. `Note`), and `<FEATURE>` with SCREAMING_SNAKE (e.g. `NOTE`).
 
@@ -11,8 +11,8 @@ servicesv1 "proto/services/v1"
 "proto/services/v1/servicesv1connect"
 modelsv1 "proto/models/v1"
 
-db "backuperrr-core/internal/db/sqlc"
-"backuperrr-core/internal/helper"
+db "backuperrr/controller/internal/db/sqlc"
+"backuperrr/controller/internal/helper"
 ```
 
 ---
@@ -69,9 +69,9 @@ import (
 	"context"
 	"fmt"
 
-	db "backuperrr-core/internal/db/sqlc"
-	"backuperrr-core/internal/helper"
-	"backuperrr-core/internal/x/typex"
+	db "backuperrr/controller/internal/db/sqlc"
+	"backuperrr/controller/internal/helper"
+	"backuperrr/controller/internal/x/typex"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -87,11 +87,11 @@ type Repository interface {
 }
 
 type postgresRepo struct {
-	pool *pgxpool.Pool
+	pool *sql.DB
 	q    *db.Queries
 }
 
-func NewPostgresRepository(pool *pgxpool.Pool) Repository {
+func NewPostgresRepository(pool *sql.DB) Repository {
 	return &postgresRepo{pool: pool, q: db.New(pool)}
 }
 
@@ -185,7 +185,7 @@ Multi-write atomicity lives in the repository and uses `helper.WithTx`:
 // helper.WithTx (target signature)
 func WithTx[T any](
 	ctx context.Context,
-	pool *pgxpool.Pool,
+	pool *sql.DB,
 	queries *db.Queries,
 	fn func(q *db.Queries) (T, error),
 ) (T, error)
@@ -219,7 +219,7 @@ import (
 	"context"
 	"log/slog"
 
-	"backuperrr-core/internal/helper"
+	"backuperrr/controller/internal/helper"
 
 	"github.com/google/uuid"
 )
@@ -298,8 +298,8 @@ import (
 	servicesv1 "proto/services/v1"
 	"proto/services/v1/servicesv1connect"
 
-	"backuperrr-core/internal/helper"
-	"backuperrr-core/internal/x/typex"
+	"backuperrr/controller/internal/helper"
+	"backuperrr/controller/internal/x/typex"
 
 )
 
@@ -426,7 +426,7 @@ package <feature>
 import (
 	modelsv1 "proto/models/v1"
 
-	"backuperrr-core/internal/helper"
+	"backuperrr/controller/internal/helper"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -467,7 +467,7 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
-	"backuperrr-core/internal/x/connectx"
+	"backuperrr/controller/internal/x/connectx"
 )
 
 var (
@@ -512,7 +512,7 @@ import (
 )
 
 type Deps struct {
-	Pool     *pgxpool.Pool
+	Pool     *sql.DB
 	Validate *validx.Validator
 	Logger   *slog.Logger
 }
@@ -543,7 +543,7 @@ func Provide(d Deps) Bundle {
 
 ```go
 type Deps struct {
-	Pool     *pgxpool.Pool
+	Pool     *sql.DB
 	Validate *validx.Validator
 	Logger   *slog.Logger
 	Cache    *cache.Cache // may be nil
@@ -580,7 +580,7 @@ package <feature>
 import (
 	"proto/services/v1/servicesv1connect"
 
-	"backuperrr-core/internal/helper"
+	"backuperrr/controller/internal/helper"
 )
 
 // Access lists the <feature> procedures that differ from the default (authenticated).
@@ -643,7 +643,7 @@ WHERE "id" = $1;
 - Partial updates use `COALESCE(sqlc.narg('col'), "col")` so nil pointers keep the old value.
 - Lists are offset-paginated: `LIMIT $n OFFSET $m` plus a `Count...` query; default sort `ORDER BY "created_at" DESC`.
 - Quote identifiers (`"user_id"`), as the formatter (`pg_format`) keeps them.
-- Run `task gen` in `core/` (formats SQL, wipes and regenerates `internal/db/sqlc`). Never edit `internal/db/sqlc` by hand.
+- Run `task gen` in `controller/` (formats SQL, wipes and regenerates `internal/db/sqlc`). Never edit `internal/db/sqlc` by hand.
 
 ---
 

@@ -13,12 +13,11 @@
     "fmt:check": "oxfmt --check"
   },
   "dependencies": {
-    "drizzle-orm": "^1.0.0-rc.5-ab785fc",
-    "pg": "^8.23.1"
+    "@libsql/client": "^0.18.0",
+    "drizzle-orm": "^1.0.0-rc.5-ab785fc"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
-    "@types/pg": "^8.23.1",
     "drizzle-docs-generator": "^0.8.3",
     "drizzle-kit": "^1.0.0-rc.5-ab785fc",
     "tsx": "4.23.15"

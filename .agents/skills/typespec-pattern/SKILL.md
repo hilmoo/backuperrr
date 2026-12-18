@@ -6,37 +6,59 @@ description: Conventions for writing the TypeSpec API contract in openapi/src fo
 # TypeSpec Pattern (`openapi/src/`)
 
 The TypeSpec in `openapi/src/` is the source of the API contract. It is compiled to
-`openapi/openapi.json`, which is then converted to `.proto` and generated into Go and
+`openapi/controller.openapi.json`, which is then converted to `.proto` and generated into Go and
 TS Connect RPC clients (`task gen:api`, see the `project-pattern` skill). Because the
 consumer is **Connect RPC**, not a REST client, the HTTP shape is fixed: every
 operation is a POST to a path that encodes `package.Service/Method`. Getting the path
 or verb wrong produces a proto service that doesn't match what the Go handler and the
 frontend expect, so follow these rules exactly.
 
+## Specs: controller, agent, worker
+
+`protoforge.yaml` compiles three specs from one TypeSpec project. Each has its own
+`@service` root, OpenAPI document and proto package, and its own caller:
+
+| Spec | Entry | Output | Proto package | Caller and access level |
+|---|---|---|---|---|
+| `controller` | `src/controller/main.tsp` | `controller.openapi.json` | `services.controller.v1` | web UI and backupctl (`AccessAdmin`, the default) |
+| `agent` | `src/agent/main.tsp` | `agent.openapi.json` | `services.agent.v1` | each app's agent (`AccessAgent`) |
+| `worker` | `src/worker/main.tsp` | `worker.openapi.json` | `services.worker.v1` | the maintenance worker (`AccessWorker`) |
+
+Put a new endpoint in the spec of the caller that uses it. Models are shared across specs
+in `proto/registry/models/v1`, so namespace names (`AppModel`, `SyncModel`, `ReportModel`)
+must be unique across all three. Only the controller spec feeds the frontend (orval).
+
 ## Layout
 
 ```
-openapi/src/
-├── main.tsp                  # @service root; imports every feature folder
-├── common/
-│   ├── error.tsp             # CommonError.* error models + aliases
-│   ├── connect.tsp           # CommonConnect.Empty
-│   └── response.tsp          # misc response helpers (rarely needed for RPC)
-├── _generated/
-│   ├── db.tsp                # GENERATED from drizzle — never edit
-│   └── db.augmented.tsp      # hand-written @@format / visibility on DbSchema.*
-└── <feature>/
-    ├── main.tsp              # the interface: routes / operations
-    └── model.tsp             # the models used by those operations
+openapi/
+├── tspconfig.yaml
+└── src/
+    ├── common/                   # CommonError.*, CommonConnect.Empty, response helpers
+    ├── _generated/
+    │   ├── db.tsp                # GENERATED from drizzle — never edit
+    │   └── db.augmented.tsp      # hand-written @@format / visibility on DbSchema.*
+    ├── controller/
+    │   ├── main.tsp              # @service ControllerServices; imports every feature folder
+    │   └── <feature>/
+    │       ├── main.tsp          # the interface: routes / operations
+    │       └── model.tsp         # the models used by those operations
+    ├── agent/                    # @service AgentServices: main.tsp (interface) + model.tsp
+    └── worker/                   # @service WorkerServices: main.tsp (interface) + model.tsp
 ```
 
-- One folder per feature, lowercase, singular, same name as the Go feature package
-  and frontend folder (`note`, `auth`).
+- One folder per controller feature, lowercase, singular, same name as the Go feature
+  package and frontend folder (`app`, `auth`). The agent and worker specs have a single
+  interface each, declared in their `main.tsp`.
 - `main.tsp` defines routing only; `model.tsp` defines models only. If a feature's
   models grow large you may split them into more files next to `model.tsp`, but
   `model.tsp` stays the entry point that `main.tsp` imports.
-- Register a new feature by adding `import "./<feature>";` to `openapi/src/main.tsp`
-  (importing a folder loads its `main.tsp`).
+- Register a new controller feature by adding `import "./<feature>";` to
+  `openapi/src/controller/main.tsp` (importing a folder loads its `main.tsp`).
+- Request fields that are lists must be optional (`runs?: Run[]`): protoforge tags
+  required lists `validate:"required"`, and an empty JSON array arrives as a nil slice.
+- A read-only DB column the client must send (e.g. the agent-chosen run `id`) has to be
+  redeclared in the request model, because request bodies drop `Lifecycle.Read` fields.
 
 ## Rule 1: every operation is a POST with a body (or nothing)
 
@@ -55,15 +77,15 @@ Connect's route format is `/<Package>.<Service>/<Method>`. In TypeSpec this maps
 
 | Part | Value | Casing | Example |
 |---|---|---|---|
-| Package | the proto package of the service | as given by the user; default `services.v1` | `services.v1` |
+| Package | the proto package of the spec | `services.<spec>.v1` | `services.controller.v1` |
 | Service | `<InterfaceName>Service` | PascalCase | `NoteService` |
 | Method | `<InterfaceName><OperationName>` | PascalCase | `NoteCreate`, `AuthUpdateMe` |
 
-So `interface Note { create(...) }` → `@route("/services.v1.NoteService/NoteCreate")`.
+So `interface Note { create(...) }` → `@route("/services.controller.v1.NoteService/NoteCreate")`.
 
-- The package is the only part the user decides. Use `services.v1` (what every
-  existing feature uses) unless the user names a different package; if they do,
-  use theirs verbatim on every route in that interface.
+- The package is fixed by the spec the interface lives in (`services.controller.v1`,
+  `services.agent.v1`, `services.worker.v1`); protoforge derives the real proto
+  package from the spec name, so a mismatched route only misleads readers.
 - The interface name is the PascalCase feature name; the TypeSpec operation name is
   camelCase (`create`, `updateMe`), and the method segment is the interface name
   followed by that operation name in PascalCase (`updateMe` → `AuthUpdateMe`).
@@ -92,32 +114,32 @@ import "./model.tsp";
 using TypeSpec.Http;
 using TypeSpec.OpenAPI;
 
-namespace CoreServices;
+namespace ControllerServices;
 
 @tag("Note")
 interface Note {
   @doc("Create a new note for the current user.")
   @post
-  @route("/services.v1.NoteService/NoteCreate")
+  @route("/services.controller.v1.NoteService/NoteCreate")
   create(@body body: NoteModel.CreateRequest):
     | NoteModel.Base
     | CommonError.CreateCommonErrorAuth;
 
   @doc("Get one of the current user's notes by its ID.")
   @post
-  @route("/services.v1.NoteService/NoteGet")
+  @route("/services.controller.v1.NoteService/NoteGet")
   get(@body body: NoteModel.Id):
     | NoteModel.Base
     | CommonError.GetCommonErrorAuth;
 
   @doc("List the current user's notes, newest first.")
   @post
-  @route("/services.v1.NoteService/NoteList")
+  @route("/services.controller.v1.NoteService/NoteList")
   list(): NoteModel.Base[] | CommonError.ListCommonErrorAuth;
 
   @doc("Delete one of the current user's notes by its ID.")
   @post
-  @route("/services.v1.NoteService/NoteDelete")
+  @route("/services.controller.v1.NoteService/NoteDelete")
   delete(@body body: NoteModel.Id):
     | CommonConnect.Empty
     | CommonError.DeleteCommonErrorAuth;
@@ -125,7 +147,7 @@ interface Note {
 ```
 
 Notes:
-- The interface lives in `namespace CoreServices;` (the `@service` namespace from the
+- The interface lives in `namespace ControllerServices;` (the `@service` namespace from the
   root `main.tsp`), not in the model namespace.
 - `@tag("<Feature>")` matches the interface name.
 - Every operation has a `@doc` — one sentence, ends with a period.
@@ -192,7 +214,7 @@ model UpdateRequest {
 // main.tsp, inside interface Note
   @doc("Update one of the current user's notes by its ID.")
   @post
-  @route("/services.v1.NoteService/NoteUpdate")
+  @route("/services.controller.v1.NoteService/NoteUpdate")
   update(@body body: NoteModel.UpdateRequest):
     | NoteModel.Base
     | CommonError.UpdateCommonErrorAuth;
@@ -241,13 +263,13 @@ Guidelines behind these:
 
 1. Make sure the table exists in `migration/src/schema` and `DbSchema.<Entity>Row` is
    in `_generated/db.tsp` (run `task gen:preview` if not).
-2. Create `openapi/src/<feature>/model.tsp` with `namespace <Feature>Model;` and the
+2. Create `openapi/src/controller/<feature>/model.tsp` with `namespace <Feature>Model;` and the
    models you need (`Id`, `Base`, `CreateRequest`, `UpdateRequest`, ...).
-3. Create `openapi/src/<feature>/main.tsp` with `interface <Feature>` in
-   `namespace CoreServices;`, one `@post` + `@route` + `@doc` per operation.
+3. Create `openapi/src/controller/<feature>/main.tsp` with `interface <Feature>` in
+   `namespace ControllerServices;`, one `@post` + `@route` + `@doc` per operation.
 4. Check every route: `/<package>.<Feature>Service/<Feature><Op>`, same service
    segment throughout, no GET/path/query params.
-5. Add `import "./<feature>";` to `openapi/src/main.tsp`.
-6. Compile: `pnpm --dir openapi exec tsp compile src` (or `task gen:api` to run the
+5. Add `import "./<feature>";` to `openapi/src/controller/main.tsp`.
+6. Compile: `pnpm --dir openapi exec tsp compile src/controller/main.tsp` (or `task gen:api` to run the
    full pipeline to proto + clients). Fix any diagnostics before moving on to the
    Go handler (`core-pattern`) and frontend (`frontend-pattern`).

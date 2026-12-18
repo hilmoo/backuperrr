@@ -1,47 +1,66 @@
+# The backup box: controller, append-only gateway, maintenance worker and a TLS proxy.
+# Each service gets only its own secrets. The worker publishes no port.
+#
+#   cp deploy/backup-box/.env.example .env   # then fill it in
+#   docker compose up -d
 services:
-  db:
-    image: postgres:18-trixie
+  caddy:
+    image: caddy:2
+    ports:
+      - "443:443"
+      - "80:80"
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: ${POSTGRES_DB:-backuperrr}
+      BACKUP_DOMAIN: ${BACKUP_DOMAIN:?set BACKUP_DOMAIN in .env}
     volumes:
-      - postgres:/var/lib/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
+      - ./deploy/backup-box/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on: [controller, gateway]
     restart: unless-stopped
 
-  migrate:
-    build: .
-    image: backuperrr:latest
-    command: ["migrate", "up"]
-    environment: &app-env
-      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-backuperrr}
+  controller:
+    build: { context: ., target: controller }
+    image: backuperrr-controller:latest
+    environment:
       SECRET: ${SECRET:?set SECRET in .env}
-      SERVICE_SECRET: ${SERVICE_SECRET:?set SERVICE_SECRET in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?set ADMIN_TOKEN in .env}
+      WORKER_TOKEN: ${WORKER_TOKEN:?set WORKER_TOKEN in .env}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-    healthcheck:
-      disable: true
-    depends_on:
-      db:
-        condition: service_healthy
-    restart: "no"
+    volumes:
+      - controller-data:/data
+    restart: unless-stopped
 
-  app:
-    image: backuperrr:latest
-    command: ["serve"]
-    environment: *app-env
-    ports:
-      - "${APP_PORT:-8080}:8080"
-    depends_on:
-      db:
-        condition: service_healthy
-      migrate:
-        condition: service_completed_successfully
+  # No custom code: rclone serve restic in append-only mode, one login per app.
+  gateway:
+    image: rclone/rclone:1.75.0
+    command:
+      - serve
+      - restic
+      - --append-only
+      - --private-repos
+      - --htpasswd=/etc/gateway/htpasswd
+      - --addr=:8321
+      - ${GATEWAY_REMOTE:-s3:my-backups}
+    environment:
+      RCLONE_CONFIG: /etc/gateway/rclone.conf
+    volumes:
+      - ./deploy/backup-box/gateway:/etc/gateway:ro
+    restart: unless-stopped
+
+  worker:
+    build: { context: ., target: worker }
+    image: backuperrr-worker:latest
+    environment:
+      WORKER_CONFIG: /etc/worker/config.yaml
+      WORKER_CONTROLLER_URL: http://controller:8080/api
+      WORKER_TOKEN: ${WORKER_TOKEN:?set WORKER_TOKEN in .env}
+      RCLONE_CONFIG: /etc/worker/rclone.conf
+    volumes:
+      - ./deploy/backup-box/worker:/etc/worker:ro
+      - worker-state:/state
     restart: unless-stopped
 
 volumes:
-  postgres:
+  caddy-data:
+  controller-data:
+  worker-state:

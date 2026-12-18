@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: "3"
+
+includes:
+  go-common:
+    taskfile: ../.task/go-common.yml
+    flatten: true
+    dir: .

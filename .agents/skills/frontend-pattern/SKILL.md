@@ -12,7 +12,7 @@ lives and how codegen flows into `src/api/schemas` and the `proto` package is co
 
 The architecture deliberately **mirrors core-pattern**: same composition root, same
 one-folder-per-feature layout, same "every feature has every layer" rule, same single public
-wiring point, and lint-enforced import boundaries. If you know `core/`, use the map below to find
+wiring point, and lint-enforced import boundaries. If you know `controller/`, use the map below to find
 the matching place here. It is not a 1:1 port: there is no service layer, no domain/mapper layer,
 and no error-wrapping chain, because the browser has different jobs (rendering, caching, forms,
 navigation).
@@ -33,7 +33,7 @@ navigation).
 
 ## core ⇄ frontend map
 
-| core (`core/internal/`) | frontend (`frontend/src/`) | Role |
+| core (`controller/internal/`) | frontend (`frontend/src/`) | Role |
 |---|---|---|
 | `app/` (deps, server, mux) | `app/` (`providers.tsx`, `query-client.ts`, `transport.ts`) + `main.tsx`, `router.tsx` | Composition root: builds infra once |
 | `app/handler.go` `RegisterConnect` | `routes/<path>.tsx` | Thin registration: path → feature entry point + guard |
@@ -175,7 +175,7 @@ Cache rules:
 1. **Contract and codegen:** follow project-pattern (TypeSpec → `task gen:api`). This gives you
    `<Feature>Service` in `proto/servicesV1`, messages in `proto/modelsV1`, and zod bodies in
    `src/api/schemas/<tag>/`.
-2. **Folder:** `features/<feature>/` with the same singular name as `core/internal/features/<feature>`.
+2. **Folder:** `features/<feature>/` with the same singular name as `controller/internal/features/<feature>`.
 3. **api/:** one `use-<feature>-<op>.ts` per RPC the UI calls, with cache updates in `onSuccess`.
 4. **schemas.ts:** extend the orval body for each form with user-facing messages.
 5. **components/ and pages/:** forms follow

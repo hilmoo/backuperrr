@@ -88,7 +88,7 @@ import (
 	"context"
 	"errors"
 
-	"backuperrr-core/internal/x/connectx"
+	"backuperrr/controller/internal/x/connectx"
 )
 
 var ErrNoteNotFound = errors.New("note not found")
@@ -119,9 +119,9 @@ import (
 	"context"
 	"fmt"
 
-	db "backuperrr-core/internal/db/sqlc"
-	"backuperrr-core/internal/helper"
-	"backuperrr-core/internal/x/typex"
+	db "backuperrr/controller/internal/db/sqlc"
+	"backuperrr/controller/internal/helper"
+	"backuperrr/controller/internal/x/typex"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -139,7 +139,7 @@ type postgresRepo struct {
 	q *db.Queries
 }
 
-func NewPostgresRepository(pool *pgxpool.Pool) Repository {
+func NewPostgresRepository(pool *sql.DB) Repository {
 	return &postgresRepo{q: db.New(pool)}
 }
 
@@ -266,8 +266,8 @@ import (
 	servicesv1 "proto/services/v1"
 	"proto/services/v1/servicesv1connect"
 
-	"backuperrr-core/internal/helper"
-	"backuperrr-core/internal/x/typex"
+	"backuperrr/controller/internal/helper"
+	"backuperrr/controller/internal/x/typex"
 
 )
 
@@ -380,7 +380,7 @@ import (
 )
 
 type Deps struct {
-	Pool     *pgxpool.Pool
+	Pool     *sql.DB
 	Validate *validx.Validator
 }
 

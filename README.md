@@ -1,136 +1,140 @@
 # backuperrr
 
-Full-stack template: **Go** (ConnectRPC) backend, **React** frontend (TanStack Query + Router), **Postgres**.
-Ships with email/password auth (register, login, sessions, edit profile) and nothing else.
+Backups for a small k3s homelab, built on [restic](https://restic.net) and
+[rclone](https://rclone.org). The design is in
+[`Backup system architecture restic + rclone.pdf`](./Backup%20system%20architecture%20restic%20+%20rclone.pdf).
+
+```
+k3s                               backup box (outside k3s)
+┌──────────────┐  AgentSync   ┌──────────────────────────┐
+│ agent per app├─────────────►│ controller  (SQLite, UI) │◄── WorkerReport ──┐
+│ (cron, queue)│              └──────────────────────────┘                   │
+│              │  restic data ┌──────────────────────────┐  add only  ┌──────┴─────┐
+│              ├─────────────►│ gateway  rclone serve    ├──────────► │ S3 bucket  │
+└──────────────┘              │ restic --append-only     │            └──────▲─────┘
+                              └──────────────────────────┘   prune, verify   │
+                              ┌──────────────────────────┐───────────────────┘
+                              │ worker (no port)          │── restic copy ──► cloud drive
+                              └──────────────────────────┘
+```
+
+Agents can add backups but never delete them. Only the worker deletes, and it picks what
+to delete from the time it **first saw** each snapshot, not the client-chosen snapshot
+date. Restic's format is untouched, so plain `restic` restores everything if this system is gone.
 
 ## Project map
 
 ```
-core/         Go server: ConnectRPC handlers, sqlc queries, embeds the built SPA
-frontend/     Vite + React + Mantine, connect-query, TanStack Router
-migration/    Drizzle schema: source of truth for tables
-openapi/      TypeSpec API definitions (openapi.json is generated)
-proto/        Generated .proto registry + Go / TypeScript clients
-scripts/      rename.sh (one-off placeholder rename), kill-orphans.sh
+controller/  Go: Connect RPC API + embedded web UI, SQLite via sqlc
+agent/       Go: agent core, drivers (files, vaultwarden), cron, on-disk report queue
+worker/      Go: first-seen retention, prune, check, second copy, freshness alerts
+backupctl/   Go: operator CLI (`app add <name>`)
+pkg/         Go: shared restic wrapper, token hashing, bearer HTTP client
+frontend/    React UI for the controller (Vite, TanStack, Mantine)
+migration/   Drizzle SQLite schema, the source of truth for the controller's tables
+openapi/     TypeSpec contracts: controller, agent and worker specs
+proto/       Generated protobuf + Go/TS clients
+deploy/      Backup-box Caddyfile and secrets layout, k8s agent manifest
 ```
 
-Where things live:
+| Spec | Caller | Auth |
+|---|---|---|
+| `controller` (`AppService`, `RunService`, `AlertService`, `AuthService`) | web UI, backupctl | admin session cookie, or `ADMIN_TOKEN` bearer |
+| `agent` (`AgentService/AgentSync`) | each agent, every 30s | that app's agent token (the controller stores only its SHA-256) |
+| `worker` (`WorkerService/WorkerReport`) | the worker | `WORKER_TOKEN` bearer |
 
-| Path                             | Purpose                                    |
-| -------------------------------- | ------------------------------------------ |
-| `migration/src/schema/<name>.ts` | One Drizzle table file per feature         |
-| `openapi/src/<name>/`            | TypeSpec API per feature (`main.tsp`, ...) |
-| `openapi/src/main.tsp`           | Imports every feature's API                |
-| `core/internal/features/<name>/` | Handlers, services, helpers per feature    |
-| `core/internal/app/handler.go`   | Registers feature handlers                 |
-| `core/internal/db/queries/`      | Hand-written SQL queries (input to sqlc)   |
-| `core/internal/config/`          | Env config                                 |
-| `frontend/src/features/<name>/`  | API hooks, components, pages per feature   |
-| `frontend/src/routes/`           | File-based routes                          |
+## Generated code
 
-Root tooling: `Taskfile.yml` (run `task --list`; each package has its own Taskfile), `devbox.jsonc` (runtimes and prebuilt CLIs), `tools/go.mod` (Go codegen tools, run with `go tool`), `.devcontainer/`, `protoforge.yaml` (generation pipeline), `.lefthook.yml` (git hooks), `.github/workflows/ci.yml`, `Dockerfile`, `zellij-dev.kdl` (layout for `task dev`), `renovate.json`.
+Edit the source and regenerate; never edit the output.
 
-## Code generation
+| Source | Generated | Command |
+|---|---|---|
+| `migration/src/schema` | `migration/drizzle`, `controller/internal/db/migration/migrations`, `migration/schema.dbml`, `openapi/src/_generated/db.tsp` | `task gen:sql` |
+| `openapi/src` | `openapi/*.openapi.json`, `proto/registry`, `proto/gen`, `frontend/src/api` | `task gen:api` |
+| `controller/internal/db/queries` | `controller/internal/db/sqlc` | `task controller:gen-sql` |
 
-One pipeline, driven by [protoforge](https://github.com/hilmoo/protoforge):
-
-```
-Drizzle schema → SQL migrations + TypeSpec → openapi.json → .proto → Go / TS clients
-```
-
-Generated files are committed and marked `linguist-generated`. Edit the **source**, never the output. Exception: `openapi/src/_generated/db.augmented.tsp` is hand-written (formats and visibility layered on the generated `db.tsp`).
-
-| Source                     | Generated                                                                                                              |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `migration/src/schema`     | `migration/drizzle`, `core/internal/db/migration/migrations`, `migration/schema.dbml`, `openapi/src/_generated/db.tsp` |
-| `openapi/src`              | `openapi/openapi.json`, `proto/registry`, `proto/gen` (Go and TypeScript)                                              |
-| `core/internal/db/queries` | `core/internal/db/sqlc`                                                                                                |
-| `openapi/openapi.json`     | `frontend/src/api/schemas` (zod, via orval)                                                                            |
-| `frontend/src/routes`      | `frontend/src/routeTree.gen.ts`                                                                                        |
-
-| Command             | Does                                                                         |
-| ------------------- | ---------------------------------------------------------------------------- |
-| `task gen:all`      | `gen:sql` then `gen:api` (needs Postgres up, since Drizzle `push` runs)      |
-| `task gen:sql`      | Drizzle → SQL migrations (pushed to the dev DB, synced into core), then sqlc |
-| `task gen:api`      | TypeSpec → OpenAPI → proto → buf (also builds the TS proto package) → orval  |
-| `task gen:preview`  | Drizzle → DBML + OpenAPI only; never touches the database                    |
-| `task gen:verify`   | Regenerate `openapi` and `proto` and fail on drift                           |
-| `task core:gen-sql` | sqlc only (after editing `core/internal/db/queries`)                         |
-
-`gen:*` tasks come from the remote protoforge Taskfile; `task gen:plan` dry-runs and `task gen:doctor` checks required tools.
+`task gen:all` runs both pipelines; `task gen:verify` checks for drift.
 
 ## Getting started
 
-1. Scaffold (the script prompts for the project name, replaces the `backuperrr` placeholder everywhere, and sets up `.devcontainer/.env`). Use plain git rather than `degit`, which does not preserve the `.claude/skills` symlinks:
-   ```bash
-   git clone --depth 1 https://github.com/hilmoo/backuperrr my-new-app
-   cd my-new-app
-   rm -rf .git && git init
-   scripts/init.sh   # prompts for the project name and devcontainer nix setup, then deletes itself
-   git add -A && git commit -m "init"
-   ```
-   Alternatively, with the GitHub CLI (creates your own repo from the template):
-   ```bash
-   gh repo create my-new-app --template hilmoo/backuperrr --private --clone
-   cd my-new-app
-   scripts/init.sh
-   git add -A && git commit -m "init"
-   ```
-2. Open in the devcontainer (installs devbox, pnpm deps, git hooks, protoforge and creates `.env`). Without it: `devbox shell`, `pnpm install`, `cp .env.example .env`.
-3. `task proto:build-typescript` once, so the frontend can import the TS proto package (`task gen:all` does this too).
-4. `task migration:push` creates the schema in the dev database (`task gen:sql` pushes too). `task core:migrate-*` is for production databases only.
-5. `task dev` starts core (`:8080`, serves `/api` and proxies Vite) and frontend (`:3000`) in zellij.
+1. Open in the devcontainer. It installs devbox (Go, Node, restic 0.19.1, rclone 1.75.0, …),
+   pnpm deps and git hooks, creates `.env` and `data/`, and starts an **append-only rclone
+   gateway** on `:8321` (login `dev`/`dev`) that stores into `data/gateway/`.
+   If your `.env` predates the SQLite switch, recreate it from `.env.example`.
+2. `task proto:build-typescript` once.
+3. `task controller` (`:8080`), then in another terminal `task dev:seed`: it pushes the SQLite
+   schema, runs `restic init` on the dev repo and registers app `dev`.
+4. `task dev` runs controller, frontend, agent and worker together in zellij.
 
-Open <http://localhost:8080> and register an account.
+Open <http://localhost:8080> and sign in with `ADMIN_PASSWORD`. The dev agent backs up
+`data/sample` on its schedule. To trigger a backup now:
 
-## Adding a feature
+```bash
+curl -X POST localhost:8080/api/services.controller.v1.AppService/AppRunNow \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"appId":"<id from AppList>"}'
+```
 
-Use `auth` as the reference (`core/internal/features/auth`, `frontend/src/features/auth`).
-
-1. Add a table: `migration/src/schema/<name>.ts`.
-2. Add `openapi/src/<name>/` (copy the shape of `openapi/src/auth/`) and import it in `openapi/src/main.tsp`.
-3. `task gen:all`, write `core/internal/db/queries/<name>.sql`, then `task core:gen-sql`.
-4. Implement `core/internal/features/<name>` and register it in `core/internal/app/handler.go`.
-5. Add `frontend/src/features/<name>` hooks (`useQuery` / `useMutation`) and a route in `frontend/src/routes`.
-
-Procedures require authentication by default. Opt out per procedure with an `AccessPolicy` (see `core/internal/features/auth/access.go`).
+Inspect the repo with plain restic: `restic snapshots` (uses `RESTIC_REPOSITORY` from `.env`).
+Deleting through the gateway login fails with 403, which is the point.
 
 ## Configuration
 
-Set in `.env` (git-ignored; see `.env.example`):
+`.env` (git-ignored; see `.env.example`):
 
-| Variable                   | Notes                                                                                                                                                         |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`             | Postgres connection string (required)                                                                                                                         |
-| `SECRET`                   | Hashes session tokens (required)                                                                                                                              |
-| `SERVICE_SECRET`           | Bearer token for trusted internal services (required)                                                                                                         |
-| `APP_ENV`                  | `production` enables secure cookies and panic recovery, and requires `SECRET` and `SERVICE_SECRET` to be distinct, 32+ chars, and not the example placeholder |
-| `LISTEN_ADDR`, `LOG_LEVEL` | Optional. Defaults: `127.0.0.1:8080`, `INFO`                                                                                                                  |
+| Variable | Used by | Notes |
+|---|---|---|
+| `DATABASE_URL` | controller, migration | `file:../data/controller.db` |
+| `SECRET` | controller | hashes admin session tokens |
+| `ADMIN_PASSWORD` | controller | web UI login |
+| `ADMIN_TOKEN`, `WORKER_TOKEN` | controller, backupctl, worker | bearer tokens |
+| `APP_ENV=production` | controller | secure cookies, panic recovery, enforces 32+ char distinct tokens |
+| `MIGRATE_ON_START` | controller | `migrate up` before serving (on in the image) |
+| `AGENT_*`, `RESTIC_*` | dev agent | see `agent/internal/config`; manifest in `agent/manifest.example.yaml` |
+| `WORKER_*` | dev worker | config file in `worker/config.example.yaml` |
 
 ## Tests and checks
 
-Run per package: `task core:<x>`, `task frontend:<x>` and `task migration:<x>`.
+| Task | Go modules (`controller`, `agent`, `worker`, `backupctl`, `pkg`) | frontend | migration |
+|---|:-:|:-:|:-:|
+| `test` | yes | yes | |
+| `lint` / `lint:check` | yes | yes | yes |
+| `fmt` / `fmt:check` | yes | yes | yes |
+| `compile` | yes | | |
 
-| Task                  | core | frontend | migration |
-| --------------------- | :--: | :------: | :-------: |
-| `test`                | yes  |   yes    |           |
-| `lint` / `lint:check` | yes  |   yes    |    yes    |
-| `fmt` / `fmt:check`   | yes  |   yes    |    yes    |
-| `compile`             | yes  |          |           |
-| `build`               | yes  |   yes    |           |
-
-Root shortcuts: `task lint`, `task build`. Frontend typecheck: `pnpm --filter frontend typecheck`.
-
-- Go tests sit next to the code (`*_test.go`). Tests needing Postgres use `//go:build integration`; run with `go test -tags=integration ./...`.
-- Frontend tests are `src/**/*.test.ts`.
-- CI (`.github/workflows/ci.yml`) runs lint, format check, `sqlc diff`, tests, typecheck and builds.
-- [lefthook](https://github.com/evilmartians/lefthook) pre-commit lints and format-checks staged Go and TypeScript files. Skip once with `--no-verify`.
+Run as `task <package>:<task>`. Root shortcuts: `task lint`, `task test`, `task build`.
+Frontend typecheck: `pnpm --filter frontend typecheck`. CI runs all of these plus `sqlc diff`
+and the three Docker builds. lefthook lints staged files on commit.
 
 ## Production
 
+The backup box runs `compose.yaml`: Caddy (TLS) in front of the controller (`/`, `/api`)
+and the gateway (`/restic`), plus the worker with no published port. Each gets only its own
+secrets. See `deploy/backup-box/*/README.md` for the files to provide.
+
 ```bash
-docker build -t my-new-app .
-docker run --env-file .env -e APP_ENV=production -p 8080:8080 my-new-app
+cp deploy/backup-box/.env.example .env   # fill in
+docker compose up -d --build
 ```
 
-The image embeds the built frontend, runs as non-root, and has a healthcheck (`/app/main healthcheck`). It needs an external Postgres. Apply migrations with `/app/main migrate up` (or `task core:migrate-up` with `DATABASE_URL` pointing at the production database).
+For each app:
+
+```bash
+task backupctl -- --controller-url https://backup.example.com/api --admin-token "$ADMIN_TOKEN" \
+  app add vaultwarden --repo rclone:s3:my-backups/vaultwarden
+```
+
+It writes `secrets/vaultwarden/` (the agent Secret, an htpasswd line, the worker and recovery
+passwords), initialises the repo with three separate keys, and registers the app. Then build
+the agent image (`docker build --target agent .`) and apply something like
+`deploy/k8s/agent-vaultwarden.yaml`.
+
+## Build order and status
+
+The steps follow the design doc.
+
+1. Gateway and storage: works (devcontainer gateway; verified that agents back up and a delete gets 403).
+2. Agent core and Vaultwarden driver: core, files driver and Vaultwarden online backup are done. TODO: stopped-app fallback and `Restore`.
+3. Worker: freshness, first-seen records, skew alerts, retention, prune, check and copy are written. TODO: first-listing baseline, retention on the second repo, restore drills, encrypted secrets.
+4. Controller: sync, run history, alerts, policies and run-now are done. TODO: `run_missing` / `sync_missing` checks, UI pages beyond the app list, `send_inventory`.
+5–7. Postgres dump driver, point-in-time mode and monthly restore drills: not started.
