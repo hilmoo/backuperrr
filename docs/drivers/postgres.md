@@ -56,7 +56,7 @@ services:
       - db-data:/var/lib/postgresql
 
   backup-agent:
-    image: backuperrr-agent-postgres:latest
+    image: ghcr.io/hilmoo/backuperrr-agent-postgres:1.0.0
     command: [run]
     environment:
       AGENT_CONTROLLER_URL: https://backup.example.com/api
@@ -114,7 +114,7 @@ docker compose stop app backup-agent
 docker run --rm -it --network myapp_default \
   -e PGHOST=db -e PGPASSWORD \
   -v "$PWD/<agent>-recovery.age:/in/kit.age:ro" -v "$PWD/operator.key:/in/operator.key:ro" \
-  backuperrr-agent-postgres:latest recover --kit /in/kit.age --identity /in/operator.key \
+  ghcr.io/hilmoo/backuperrr-agent-postgres:1.0.0 recover --kit /in/kit.age --identity /in/operator.key \
     --snapshot <id> --source db
 docker compose start app backup-agent
 ```

@@ -13,8 +13,11 @@ shown once. If you lose it, rotate it in the agent's settings.
 
 | Image | Drivers |
 |---|---|
-| `backuperrr-agent` | [`files`](../drivers/files.md), [`sqlite`](../drivers/sqlite.md), [`vaultwarden`](../drivers/vaultwarden.md) |
-| `backuperrr-agent-postgres` | the above and [`postgres`](../drivers/postgres.md) |
+| `ghcr.io/hilmoo/backuperrr-agent` | [`files`](../drivers/files.md), [`sqlite`](../drivers/sqlite.md), [`vaultwarden`](../drivers/vaultwarden.md) |
+| `ghcr.io/hilmoo/backuperrr-agent-postgres` | the above and [`postgres`](../drivers/postgres.md) |
+
+Both are multi-arch (`linux/amd64`, `linux/arm64`). Tag them with the backup box's version (the
+`BACKUPERRR_VERSION` in its `.env`), never `latest`, so agent and controller stay in step.
 
 ## 3. Write `agent.yaml`
 
@@ -47,7 +50,7 @@ services:
       - app-data:/data
 
   backup-agent:
-    image: backuperrr-agent:latest
+    image: ghcr.io/hilmoo/backuperrr-agent:1.0.0
     command: [run]
     environment:
       AGENT_CONTROLLER_URL: https://backup.example.com/api
@@ -137,7 +140,7 @@ docker run --rm -it --user 0:0 \
   -v myapp_app-data:/data \
   -v "$PWD/<agent>-recovery.age:/in/kit.age:ro" \
   -v "$PWD/operator.key:/in/operator.key:ro" \
-  backuperrr-agent:latest recover --kit /in/kit.age --identity /in/operator.key --snapshot <id>
+  ghcr.io/hilmoo/backuperrr-agent:1.0.0 recover --kit /in/kit.age --identity /in/operator.key --snapshot <id>
 docker compose start app backup-agent
 ```
 
@@ -168,7 +171,7 @@ docker run --rm -it --user 0:0 \
   -v "$HOME/.config/rclone:/config/rclone:ro" -e RCLONE_CONFIG=/config/rclone/rclone.conf \
   -v "$PWD/<agent>-recovery.age:/in/kit.age:ro" \
   -v "$PWD/operator.key:/in/operator.key:ro" \
-  backuperrr-agent:latest recover --kit /in/kit.age --identity /in/operator.key \
+  ghcr.io/hilmoo/backuperrr-agent:1.0.0 recover --kit /in/kit.age --identity /in/operator.key \
     --snapshot <id> --repo storage
 ```
 

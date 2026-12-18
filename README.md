@@ -113,9 +113,32 @@ provision over it) and `AGENT_TOKEN` in `.env`, then run `task dev:seed` again.
 
 ## Running it for real
 
+Each `v*` tag publishes multi-arch images to `ghcr.io/hilmoo/backuperrr-{controller,worker,agent,agent-postgres}`
+and a GitHub release with `compose.yaml` and the binaries (`backupctl` for Linux, macOS and Windows).
+Nothing needs this repo on the box.
+
 - Backup box: [`docs/deploy/backup-box.md`](docs/deploy/backup-box.md).
 - Agents: create one in the UI, then start the `agent` image with `AGENT_CONTROLLER_URL`,
   `AGENT_TOKEN`, a private persistent `/state` volume and an `agent.yaml`
   ([`docs/deploy/agent.md`](docs/deploy/agent.md), one page per driver in
   [`docs/drivers/`](docs/drivers/README.md)). `backup-agent check-config` validates the file;
   `backup-agent restore --snapshot <id> --in-place` restores over live data from the host.
+
+## Releasing
+
+From an up-to-date, clean `main`:
+
+```sh
+task release -- minor --dry-run   # show the next version
+task release:patch                # or release:minor, release:major: bump, commit, tag, push
+task release -- 1.2.0-rc.1        # an exact version; tags locally, prints the push command
+```
+
+`scripts/release.sh` bumps from the latest stable tag. For a stable release it first points the
+image tags in `docs/` at the new version and commits that. `task release:check` validates
+`.goreleaser.yaml`; `task release:snapshot` builds the binaries into `dist/` without publishing.
+
+[`release.yml`](.github/workflows/release.yml) pushes the four images (`linux/amd64`,
+`linux/arm64`, with SBOM and provenance), then GoReleaser ([`.goreleaser.yaml`](.goreleaser.yaml))
+publishes the release. A tag with a suffix (`v1.1.0-rc.1`) is a pre-release and does not move
+`latest`.

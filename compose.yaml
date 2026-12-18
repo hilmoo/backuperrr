@@ -14,15 +14,14 @@ services:
     restart: unless-stopped
 
   controller:
-    build: { context: ., target: controller }
-    image: backuperrr-controller:latest
+    image: ghcr.io/hilmoo/backuperrr-controller:${BACKUPERRR_VERSION:?set BACKUPERRR_VERSION in .env}
     environment:
       SECRET: ${SECRET:?set SECRET in .env}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
       ADMIN_TOKEN: ${ADMIN_TOKEN:?set ADMIN_TOKEN in .env}
       WORKER_TOKEN: ${WORKER_TOKEN:?set WORKER_TOKEN in .env}
       PUBLIC_URL: https://${BACKUP_DOMAIN}
-      AGENT_IMAGE: ${AGENT_IMAGE:-backuperrr-agent:latest}
+      AGENT_IMAGE: ${AGENT_IMAGE:-ghcr.io/hilmoo/backuperrr-agent:${BACKUPERRR_VERSION}}
       NOTIFY_DISCORD_WEBHOOK_URL: ${NOTIFY_DISCORD_WEBHOOK_URL:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     volumes:
@@ -49,8 +48,7 @@ services:
     restart: unless-stopped
 
   worker:
-    build: { context: ., target: worker }
-    image: backuperrr-worker:latest
+    image: ghcr.io/hilmoo/backuperrr-worker:${BACKUPERRR_VERSION:?set BACKUPERRR_VERSION in .env}
     environment:
       WORKER_CONFIG: /etc/worker/config.yaml
       WORKER_CONTROLLER_URL: http://controller:8080/api

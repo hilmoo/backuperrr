@@ -10,7 +10,7 @@ ARG RCLONE_VERSION=1.75.0
 ARG POSTGRES_CLIENT=postgresql19-client
 ARG POSTGRES_CLIENT_REPO=https://dl-cdn.alpinelinux.org/alpine/v3.25/main
 
-FROM node:${NODE_VERSION}-slim AS frontend
+FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-slim AS frontend
 ARG PNPM_VERSION
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
 RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
@@ -28,7 +28,7 @@ COPY packages/proto/gen/typescript packages/proto/gen/typescript
 COPY packages/frontend packages/frontend
 RUN pnpm --filter proto build && pnpm --filter frontend build
 
-FROM golang:${GO_VERSION} AS go-src
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION} AS go-src
 WORKDIR /src
 COPY go.work go.work.sum ./
 RUN go work edit -dropuse=./tools -dropuse=./packages/e2e
@@ -47,23 +47,27 @@ COPY packages/backupctl packages/backupctl
 
 FROM go-src AS controller-build
 ARG VERSION=dev
+ARG TARGETOS TARGETARCH
+ENV CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH
 # The committed placeholder dist must not shadow the real build for go:embed.
 RUN rm -rf packages/controller/internal/app/dist
 COPY --from=frontend /src/packages/frontend/dist packages/controller/internal/app/dist
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 go build -trimpath \
+    go build -trimpath \
       -ldflags="-s -w -X backuperrr/controller/internal/buildinfo.Version=${VERSION}" \
       -o /out/controller ./packages/controller/cmd && \
     mkdir -p /out/data
 
 FROM go-src AS go-build
 ARG VERSION=dev
+ARG TARGETOS TARGETARCH
+ENV CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/agent ./packages/agent/cmd && \
-    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/worker ./packages/worker/cmd && \
-    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/backupctl ./packages/backupctl/cmd
+    go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/agent ./packages/agent/cmd && \
+    go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/worker ./packages/worker/cmd && \
+    go build -trimpath -ldflags="-s -w" -o /out/backupctl ./packages/backupctl/cmd
 
 FROM rclone/rclone:${RCLONE_VERSION} AS rclone
 FROM restic/restic:${RESTIC_VERSION} AS restic

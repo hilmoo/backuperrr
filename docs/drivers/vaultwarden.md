@@ -48,7 +48,7 @@ services:
     restart: unless-stopped
 
   backup-agent:
-    image: backuperrr-agent:latest
+    image: ghcr.io/hilmoo/backuperrr-agent:1.0.0
     command: [run]
     user: "0:0"
     environment:
@@ -109,7 +109,7 @@ its data mounted read-write. Run it as Vaultwarden's user, which then owns the r
 docker compose stop vaultwarden backup-agent
 docker run --rm -it --user 0:0 -v <project>_vaultwarden-data:/data \
   -v "$PWD/<agent>-recovery.age:/in/kit.age:ro" -v "$PWD/operator.key:/in/operator.key:ro" \
-  backuperrr-agent:latest recover --kit /in/kit.age --identity /in/operator.key --snapshot <id>
+  ghcr.io/hilmoo/backuperrr-agent:1.0.0 recover --kit /in/kit.age --identity /in/operator.key --snapshot <id>
 docker compose start vaultwarden backup-agent
 ```
 

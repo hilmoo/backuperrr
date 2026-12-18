@@ -107,3 +107,34 @@ tasks:
     cmds:
       - task: frontend:build
       - task: controller:build
+
+  release:
+    desc: "Bump, commit the docs and tag a release (args: patch|minor|major|X.Y.Z[-pre], --dry-run, --push, --yes)"
+    cmds:
+      - ./scripts/release.sh {{.CLI_ARGS}}
+
+  release:patch:
+    desc: Tag the next patch release and push it
+    cmds:
+      - ./scripts/release.sh patch --push
+
+  release:minor:
+    desc: Tag the next minor release and push it
+    cmds:
+      - ./scripts/release.sh minor --push
+
+  release:major:
+    desc: Tag the next major release and push it
+    cmds:
+      - ./scripts/release.sh major --push
+
+  release:check:
+    desc: Validate .goreleaser.yaml
+    cmds:
+      - goreleaser check
+
+  release:snapshot:
+    desc: Build the release binaries into dist/ without publishing
+    cmds:
+      - defer: git checkout -- packages/controller/internal/app/dist && git clean -fdq -- packages/controller/internal/app/dist
+      - goreleaser release --snapshot --clean

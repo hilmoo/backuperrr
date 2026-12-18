@@ -1,0 +1,111 @@
+# yaml-language-server: $schema=https://goreleaser.com/static/schema.json
+# Binaries and release assets. Images are built from Dockerfile by .github/workflows/release.yml.
+version: 2
+
+project_name: backuperrr
+
+before:
+  hooks:
+    - pnpm install --frozen-lockfile --filter frontend...
+    - pnpm --filter proto build
+    - pnpm --filter frontend build
+    # The committed placeholder dist must not shadow the real build for go:embed.
+    - rm -rf packages/controller/internal/app/dist
+    - cp -r packages/frontend/dist packages/controller/internal/app/dist
+
+builds:
+  - id: backupctl
+    binary: backupctl
+    dir: packages/backupctl
+    main: ./cmd
+    env: [CGO_ENABLED=0]
+    flags: [-trimpath]
+    ldflags: [-s -w]
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+
+  - id: backup-agent
+    binary: backup-agent
+    dir: packages/agent
+    main: ./cmd
+    env: [CGO_ENABLED=0]
+    flags: [-trimpath]
+    ldflags: ["-s -w -X main.version={{ .Version }}"]
+    goos: [linux]
+    goarch: [amd64, arm64]
+
+  - id: backup-worker
+    binary: backup-worker
+    dir: packages/worker
+    main: ./cmd
+    env: [CGO_ENABLED=0]
+    flags: [-trimpath]
+    ldflags: ["-s -w -X main.version={{ .Version }}"]
+    goos: [linux]
+    goarch: [amd64, arm64]
+
+  - id: controller
+    binary: controller
+    dir: packages/controller
+    main: ./cmd
+    env: [CGO_ENABLED=0]
+    flags: [-trimpath]
+    ldflags: ["-s -w -X backuperrr/controller/internal/buildinfo.Version={{ .Version }}"]
+    goos: [linux]
+    goarch: [amd64, arm64]
+
+archives:
+  - id: backupctl
+    ids: [backupctl]
+    name_template: "backupctl_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files: [README.md]
+  - id: backup-agent
+    ids: [backup-agent]
+    name_template: "backup-agent_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    files: [README.md]
+  - id: backup-worker
+    ids: [backup-worker]
+    name_template: "backup-worker_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    files: [README.md]
+  - id: controller
+    ids: [controller]
+    name_template: "controller_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    files: [README.md]
+
+checksum:
+  name_template: checksums.txt
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+changelog:
+  use: github
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore"
+
+release:
+  prerelease: auto
+  extra_files:
+    - glob: compose.yaml
+  footer: |
+    ## Images
+
+    ```
+    ghcr.io/hilmoo/backuperrr-controller:{{ .Version }}
+    ghcr.io/hilmoo/backuperrr-worker:{{ .Version }}
+    ghcr.io/hilmoo/backuperrr-agent:{{ .Version }}
+    ghcr.io/hilmoo/backuperrr-agent-postgres:{{ .Version }}
+    ```
+
+    Set up the backup box with `compose.yaml` above: [docs/deploy/backup-box.md](https://github.com/hilmoo/backuperrr/blob/{{ .Tag }}/docs/deploy/backup-box.md).

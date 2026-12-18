@@ -1,13 +1,15 @@
 # Run the backup box with Docker Compose
 
-The backup box is four containers from the root [`compose.yaml`](../../compose.yaml):
+The backup box is four containers from [`compose.yaml`](../../compose.yaml). Every
+[release](https://github.com/hilmoo/backuperrr/releases) attaches that file and publishes its
+images to `ghcr.io/hilmoo`, for `linux/amd64` and `linux/arm64`:
 
 | Service | Image | Does |
 |---|---|---|
 | `caddy` | `caddy:2` | TLS on 80/443. Routes `/api/*` and the UI to the controller and `/restic/*` to the gateway |
-| `controller` | built from `Dockerfile` (`controller`) | web UI and API, SQLite in the `controller-data` volume |
+| `controller` | `ghcr.io/hilmoo/backuperrr-controller` | web UI and API, SQLite in the `controller-data` volume |
 | `gateway` | `rclone/rclone` | `rclone serve restic --append-only --private-repos`: agents can only add to their own repo |
-| `worker` | built from `Dockerfile` (`worker`) | creates repos and logins, retention, prune, check, copy, drills. No port |
+| `worker` | `ghcr.io/hilmoo/backuperrr-worker` | creates repos and logins, retention, prune, check, copy, drills. No port |
 
 Agents connect to the box; the box never connects to them. See [architecture.md](../architecture.md)
 for what each part holds.
@@ -24,13 +26,13 @@ for what each part holds.
     the backend has it, so a hacked gateway cannot destroy history. restic still writes and
     deletes under `locks/`.
 - Optionally a second storage location for the daily copy.
-- A clone of this repo on the box: `compose.yaml` builds the controller and worker images from it.
 
 ## Layout
 
-Everything secret lives in `secrets/` at the repo root, which git ignores:
+One folder on the box, say `/opt/backuperrr`:
 
 ```
+compose.yaml               from the release
 .env                       compose variables (below)
 secrets/
   gateway/rclone.conf      the append-only remote
@@ -43,42 +45,45 @@ secrets/
 The worker runs as uid 1000 and mounts `secrets/worker` read-only at `/etc/worker`, so those files
 must be readable by uid 1000.
 
-## 1. Build the images
+## 1. Get `compose.yaml`
+
+Pick a version from the [releases](https://github.com/hilmoo/backuperrr/releases) and use it for
+both the file and the images:
 
 ```sh
-docker compose build
-docker build --target agent          -t backuperrr-agent:latest .
-docker build --target agent-postgres -t backuperrr-agent-postgres:latest .
+VERSION=1.0.0
+mkdir -p /opt/backuperrr/secrets/gateway /opt/backuperrr/secrets/worker
+cd /opt/backuperrr
+curl -fsSLO "https://github.com/hilmoo/backuperrr/releases/download/v${VERSION}/compose.yaml"
+echo "BACKUPERRR_VERSION=${VERSION}" > .env
 ```
 
-The agent images run on the hosts you back up. Push them to a registry those hosts can pull from
-and set `AGENT_IMAGE` in `.env` to the base image's name there (for example
-`registry.example.com/backuperrr-agent:1.0`). The UI uses it in the commands it shows, and adds
-`-postgres` to the name for agents with a `postgres` source.
+The agents run `ghcr.io/hilmoo/backuperrr-agent` (or `-agent-postgres`) at the same version. The
+UI puts that image in the commands it shows. To serve the images from your own registry, set
+`AGENT_IMAGE` in `.env` and change the `image:` lines in `compose.yaml`.
 
 ## 2. Make the keys
 
 The **operator key** opens every recovery kit. Make it on your laptop and keep the private half
-offline, never on the box:
+offline, never on the box. Download `backupctl` for your OS from the release, then:
 
 ```sh
-go run ./packages/backupctl/cmd keygen --out operator.key --pub operator.pub
+backupctl keygen --out operator.key --pub operator.pub
 ```
 
-Without Go, use the worker image, which ships `backupctl`:
+Or with Docker, from the worker image, which ships `backupctl`:
 
 ```sh
 docker run --rm -v "$PWD:/out" --user "$(id -u):$(id -g)" --entrypoint backupctl \
-  backuperrr-worker:latest keygen --out /out/operator.key --pub /out/operator.pub
+  ghcr.io/hilmoo/backuperrr-worker:1.0.0 keygen --out /out/operator.key --pub /out/operator.pub
 ```
 
 Copy `operator.pub` to `secrets/worker/operator.pub` on the box. Then make the **worker key** on
 the box:
 
 ```sh
-mkdir -p secrets/gateway secrets/worker
 docker run --rm -v "$PWD/secrets/worker:/out" --user 1000:1000 --entrypoint backupctl \
-  backuperrr-worker:latest keygen --out /out/identity.age
+  "ghcr.io/hilmoo/backuperrr-worker:${VERSION}" keygen --out /out/identity.age
 ```
 
 The worker encrypts every repo password in its state with `identity.age`. Without it, a copy of
@@ -114,9 +119,10 @@ access_key_id = AKIA...APPEND
 secret_access_key = ...
 ```
 
-## 4. Write `.env`
+## 4. Finish `.env`
 
 ```sh
+BACKUPERRR_VERSION=1.0.0
 BACKUP_DOMAIN=backup.example.com
 # The remote the gateway serves; the same location as storage_root without "rclone:".
 GATEWAY_REMOTE=main:backups
@@ -128,7 +134,8 @@ WORKER_TOKEN=
 ADMIN_PASSWORD=
 # Optional
 NOTIFY_DISCORD_WEBHOOK_URL=
-AGENT_IMAGE=backuperrr-agent:latest
+# Defaults to ghcr.io/hilmoo/backuperrr-agent:${BACKUPERRR_VERSION}
+AGENT_IMAGE=
 LOG_LEVEL=INFO
 ```
 
@@ -206,8 +213,10 @@ docker compose exec worker backup-worker repo delete <name> --confirm <name>
 Clearing a hold and deleting a repo only exist here, never in the UI. Alerts and what to do about
 them: [reference.md](../reference.md#alert-kinds).
 
-**Upgrade:** `git pull`, rebuild the images, then `docker compose up -d`. The controller migrates
-its database on start.
+**Upgrade:** read the release notes, download that release's `compose.yaml`, set `BACKUPERRR_VERSION`
+in `.env`, then `docker compose pull && docker compose up -d`. The controller migrates its database
+on start, so back up the `controller-data` volume first. Then move each agent to the same version
+(its image tag, then `docker compose up -d`).
 
 **If the box is lost:** the data is in storage. Rebuild the box with the same
 `secrets/worker/identity.age` and a copy of the `worker-state` volume, or restore any agent

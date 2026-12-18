@@ -10,3 +10,4 @@ packages/frontend/dist
 packages/controller/internal/app/dist
 packages/frontend/.tanstack
 data
+/dist

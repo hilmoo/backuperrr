@@ -75,8 +75,10 @@ Query names in `.sql` are verb-first (`ListRunsByAgent`, `InsertRunIgnoringDupli
 Root tooling: `Taskfile.yml` (+ one per package, Go modules share `.task/go-common.yml`),
 `protoforge.yaml` (generation pipeline), `.task/protoforge.yml` (vendored protoforge tasks),
 `devbox.jsonc` (runtimes, restic, rclone and CLIs), `tools/go.mod` (Go codegen tools, run with
-`go tool`), `.lefthook.yml`, `.github/workflows/ci.yml`, `Dockerfile` (targets `controller`,
-`worker`, `agent`, `agent-postgres`), `compose.yaml` (the backup box), `zellij-dev.kdl`.
+`go tool`), `.lefthook.yml`, `.github/workflows/ci.yml`, `.github/workflows/release.yml` (on `v*` tags:
+images to ghcr.io, then GoReleaser), `.goreleaser.yaml` (release binaries), `Dockerfile` (targets
+`controller`, `worker`, `agent`, `agent-postgres`), `compose.yaml` (the backup box, pulls the
+ghcr.io images at `BACKUPERRR_VERSION`; attached to each release), `zellij-dev.kdl`.
 
 ## Generated code: edit the source, never the output
 
@@ -183,7 +185,7 @@ New-driver checklist:
 1. Package `packages/agent/internal/driver/<name>` with unit tests; registered in `drivers()`.
 2. If it needs tools the base image lacks (a database client, …): an `agent-<name>` target in the
    `Dockerfile` (`FROM agent`, install as root, back to `USER 1000:1000`), the same target in
-   `packages/e2e/docker-bake.hcl`, `TOOL_DRIVERS` in
+   `packages/e2e/docker-bake.hcl` and the `images` matrix in `.github/workflows/release.yml`, `TOOL_DRIVERS` in
    `packages/frontend/src/features/agent/recover-command.ts`, and the image table in
    `docs/reference.md`.
 3. `packages/e2e/<name>_test.go`: backup + UI restore, in-place restore, `recover` on a clean

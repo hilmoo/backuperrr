@@ -49,7 +49,7 @@ The driver does not stop the app. Stop it first, or it keeps writing to the old 
 docker compose stop app backup-agent
 docker run --rm -it --user 0:0 -v myapp_app-data:/data \
   -v "$PWD/<agent>-recovery.age:/in/kit.age:ro" -v "$PWD/operator.key:/in/operator.key:ro" \
-  backuperrr-agent:latest recover --kit /in/kit.age --identity /in/operator.key \
+  ghcr.io/hilmoo/backuperrr-agent:1.0.0 recover --kit /in/kit.age --identity /in/operator.key \
     --snapshot <id> --source db
 docker compose start app backup-agent
 ```

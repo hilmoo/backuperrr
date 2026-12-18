@@ -38,3 +38,6 @@ data/
 
 # Backup box secrets (compose.yaml) and backupctl output
 secrets/
+
+# goreleaser output
+/dist/

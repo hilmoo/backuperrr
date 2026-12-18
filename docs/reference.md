@@ -117,9 +117,9 @@ The agent wrote it, so `recover` treats it as untrusted: see the plan and `yes` 
 ## Configuration
 
 **Controller** (environment): `DATABASE_URL`, `SECRET`, `ADMIN_PASSWORD`, `ADMIN_TOKEN`,
-`WORKER_TOKEN`, `PUBLIC_URL`, `AGENT_IMAGE` (`backuperrr-agent:latest`; used in the UI's docker
-commands), `LISTEN_ADDR`, `APP_ENV=production` (enforces strong distinct
-secrets), `MIGRATE_ON_START`.
+`WORKER_TOKEN`, `PUBLIC_URL`, `AGENT_IMAGE` (used in the UI's docker commands;
+`compose.yaml` sets `ghcr.io/hilmoo/backuperrr-agent:${BACKUPERRR_VERSION}`), `LISTEN_ADDR`,
+`APP_ENV=production` (enforces strong distinct secrets), `MIGRATE_ON_START`.
 Notifications: `NOTIFY_DISCORD_WEBHOOK_URL`.
 Checker: `CHECK_INTERVAL` (1m), `CHECK_SYNC_MISSING_AFTER` (5m),
 `CHECK_ENROLLMENT_PENDING_AFTER` (15m), `CHECK_WORKER_MISSING_AFTER` (2h),
@@ -180,9 +180,9 @@ the variables the manifest needs with `docker run -e`.
 
 The agent image runs as `1000:1000`. Restoring into a host bind mount needs `--user 0:0`, which
 the UI command adds. The image has restic and rclone. A `postgres` source needs
-`backuperrr-agent-postgres`, which adds `pg_restore` and `psql`. Or copy the static binary out with
-`docker run --rm --entrypoint cat backuperrr-agent:latest /usr/local/bin/backup-agent > backup-agent`
-and run it on the host with restic installed.
+`backuperrr-agent-postgres`, which adds `pg_restore` and `psql`. Or download the static `backup-agent`
+binary from the [release](https://github.com/hilmoo/backuperrr/releases) and run it on the host with
+restic installed.
 
 The recovery kit (`backupctl recovery open`) holds `agent`, `repository` (storage),
 `gateway_repository` (the agent's append-only gateway login), `copy_repository`,
