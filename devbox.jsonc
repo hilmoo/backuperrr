@@ -20,14 +20,14 @@
     "zellij@0.45.1",
     "lefthook@2.1.15",
     "restic@0.19.1",
-    "rclone@1.75.0",
+    "rclone@1.75.0"
   ],
   "shell": {
     "init_hook": [
       "export GOROOT=$(go env GOROOT)",
       // puts the scripts/bin/protoforge shim on PATH
-      "export PATH=$DEVBOX_PROJECT_ROOT/scripts/bin:$PATH",
-    ],
+      "export PATH=$DEVBOX_PROJECT_ROOT/scripts/bin:$PATH"
+    ]
   },
-  "env_from": ".env",
+  "env_from": ".env"
 }
