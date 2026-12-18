@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Alert, Badge, Code, Drawer, Loader, Stack, Table, Text } from "@mantine/core";
 import {
   DbSchemaRunKind,
@@ -26,9 +25,19 @@ export function RunStatusBadge({ run }: { run: RunModelBase }) {
   );
 }
 
-export function RunTable({ agentId, kind }: { agentId: string; kind?: DbSchemaRunKind }) {
+export function RunTable({
+  agentId,
+  kind,
+  selectedId,
+  onSelect,
+}: {
+  agentId: string;
+  kind?: DbSchemaRunKind;
+  selectedId?: string;
+  onSelect: (runId?: string) => void;
+}) {
   const { data: runs, isPending, error } = useRunList(agentId, kind);
-  const [selected, setSelected] = useState<RunModelBase | undefined>();
+  const selected = runs?.find((run) => run.id === selectedId);
 
   if (isPending) {
     return <Loader />;
@@ -58,7 +67,7 @@ export function RunTable({ agentId, kind }: { agentId: string; kind?: DbSchemaRu
         </Table.Thead>
         <Table.Tbody>
           {runs.map((run) => (
-            <Table.Tr key={run.id} style={{ cursor: "pointer" }} onClick={() => setSelected(run)}>
+            <Table.Tr key={run.id} style={{ cursor: "pointer" }} onClick={() => onSelect(run.id)}>
               <Table.Td>
                 <RunStatusBadge run={run} />
               </Table.Td>
@@ -89,7 +98,7 @@ export function RunTable({ agentId, kind }: { agentId: string; kind?: DbSchemaRu
       </Table>
       <Drawer
         opened={!!selected}
-        onClose={() => setSelected(undefined)}
+        onClose={() => onSelect(undefined)}
         title="Run"
         position="right"
         size="lg"

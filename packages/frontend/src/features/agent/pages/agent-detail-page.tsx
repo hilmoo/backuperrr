@@ -13,7 +13,21 @@ import { PolicyForm } from "../components/policy-form";
 import { RestoreDialog } from "../components/restore-dialog";
 import { SettingsPanel } from "../components/settings-panel";
 
-export function AgentDetailPage({ agentId }: { agentId: string }) {
+const TABS = ["overview", "runs", "snapshots", "restores", "config", "policy", "settings"];
+
+export function AgentDetailPage({
+  agentId,
+  tab,
+  onTabChange,
+  runId,
+  onRunChange,
+}: {
+  agentId: string;
+  tab?: string;
+  onTabChange: (tab: string) => void;
+  runId?: string;
+  onRunChange: (runId?: string) => void;
+}) {
   const navigate = useNavigate();
   const { data: agent, isPending, error } = useAgentGet(agentId);
   const [restore, setRestore] = useState<{ opened: boolean; snapshot?: string }>({ opened: false });
@@ -36,7 +50,11 @@ export function AgentDetailPage({ agentId }: { agentId: string }) {
     <Container size="xl" py="xl">
       <Stack>
         <AgentHeader agent={agent} onRestore={() => setRestore({ opened: true })} />
-        <Tabs defaultValue="overview" keepMounted={false}>
+        <Tabs
+          value={tab && TABS.includes(tab) ? tab : "overview"}
+          onChange={(value) => value && onTabChange(value)}
+          keepMounted={false}
+        >
           <Tabs.List>
             <Tabs.Tab value="overview">Overview</Tabs.Tab>
             <Tabs.Tab value="runs">Runs</Tabs.Tab>
@@ -50,7 +68,7 @@ export function AgentDetailPage({ agentId }: { agentId: string }) {
             <OverviewPanel agent={agent} />
           </Tabs.Panel>
           <Tabs.Panel value="runs" pt="md">
-            <RunTable agentId={agent.id} />
+            <RunTable agentId={agent.id} selectedId={runId} onSelect={onRunChange} />
           </Tabs.Panel>
           <Tabs.Panel value="snapshots" pt="md">
             <SnapshotTable
@@ -59,7 +77,12 @@ export function AgentDetailPage({ agentId }: { agentId: string }) {
             />
           </Tabs.Panel>
           <Tabs.Panel value="restores" pt="md">
-            <RunTable agentId={agent.id} kind={DbSchemaRunKind.RESTORE} />
+            <RunTable
+              agentId={agent.id}
+              kind={DbSchemaRunKind.RESTORE}
+              selectedId={runId}
+              onSelect={onRunChange}
+            />
           </Tabs.Panel>
           <Tabs.Panel value="config" pt="md">
             <ConfigPanel agent={agent} />
