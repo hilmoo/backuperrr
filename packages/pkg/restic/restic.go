@@ -63,6 +63,21 @@ const (
 
 var ErrNoSummary = errors.New("restic: backup finished without a summary")
 
+// Exit codes restic documents for scripting.
+const (
+	ExitRepoNotFound  = 10
+	ExitRepoLocked    = 11
+	ExitWrongPassword = 12
+)
+
+// ExitCode returns restic's exit code from an error returned by a Runner method, or -1.
+func ExitCode(err error) int {
+	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
+		return exitErr.ExitCode()
+	}
+	return -1
+}
+
 func (r Runner) Backup(ctx context.Context, opts BackupOptions) (BackupSummary, error) {
 	args := []string{"backup", "--json"}
 	if r.RetryLock > 0 {
@@ -273,4 +288,37 @@ func (r Runner) RestoreSize(ctx context.Context, snapshot string) (Stats, error)
 		return Stats{}, fmt.Errorf("restic: decode stats: %w", err)
 	}
 	return s, nil
+}
+
+// Node is one entry of a snapshot listing.
+type Node struct {
+	Type string `json:"type"`
+	Path string `json:"path"`
+	Size int64  `json:"size"`
+}
+
+// Ls lists every file and directory in snapshot.
+func (r Runner) Ls(ctx context.Context, snapshot string) ([]Node, error) {
+	out, err := r.run(ctx, "ls", "--json", "--", snapshot)
+	if err != nil {
+		return nil, err
+	}
+	var nodes []Node
+	sc := bufio.NewScanner(bytes.NewReader(out))
+	sc.Buffer(make([]byte, 0, initialLineBuffer), maxLineBytes)
+	for sc.Scan() {
+		var line struct {
+			Node
+
+			StructType  string `json:"struct_type"`
+			MessageType string `json:"message_type"`
+		}
+		if json.Unmarshal(sc.Bytes(), &line) != nil {
+			continue
+		}
+		if line.StructType == "node" || line.MessageType == "node" {
+			nodes = append(nodes, line.Node)
+		}
+	}
+	return nodes, sc.Err()
 }

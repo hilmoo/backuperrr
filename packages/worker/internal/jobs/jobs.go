@@ -1,106 +1,204 @@
-// Package jobs holds the worker's scheduled jobs. Only the worker can delete: it holds the
-// repo passwords and the storage credentials, and has no listening port.
+// Package jobs holds the worker's scheduled jobs. Only the worker can delete: it holds the repo
+// passwords and the storage credentials, and has no listening port.
 package jobs
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
+	"strings"
 	"sync"
 	"time"
 
 	"backuperrr/pkg/restic"
+	"backuperrr/worker/internal/board"
 	"backuperrr/worker/internal/config"
-	"backuperrr/worker/internal/firstseen"
-	"backuperrr/worker/internal/report"
+	"backuperrr/worker/internal/fleet"
+	"backuperrr/worker/internal/provision"
 	"backuperrr/worker/internal/retention"
+	"backuperrr/worker/internal/store"
 )
 
 const (
 	checkSlices = 10
 	copyPackMiB = 64
+	pingTimeout = 10 * time.Second
 )
 
 type Jobs struct {
-	Config   config.Config
-	Restic   restic.Runner
-	Store    *firstseen.Store
-	Reporter *report.Reporter
-	Logger   *slog.Logger
-	Now      func() time.Time
+	Config  config.Config
+	Restic  restic.Runner
+	Store   *store.Store
+	Vault   provision.Vault
+	Board   *board.Board
+	Fleet   *fleet.Fleet
+	Logger  *slog.Logger
+	Scratch string
+	Now     func() time.Time
 
 	// mu serialises jobs: prune locks the repo, and copy or check must not race it.
 	mu sync.Mutex
-	// skewed holds apps whose snapshots have suspicious dates; they are never pruned.
-	skewed map[string]bool
 }
 
-// Freshness lists every repo, records first-seen times, flags backdated snapshots and stale
-// repos, reports to the controller and pings the deadman's switch.
+// Freshness lists every repo, records first-seen times, puts a hold on repos with backdated
+// snapshots, flags stale repos and pings the deadman's switch.
 func (j *Jobs) Freshness(ctx context.Context) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 
-	now := j.Now()
-	added := map[string][]retention.Snapshot{}
-	var alerts []report.Alert
-	skewed := map[string]bool{}
-
-	for _, repo := range j.Config.Repos {
-		listed, err := j.repoRunner(repo).Snapshots(ctx)
-		if err != nil {
-			alerts = append(alerts, report.Alert{App: repo.App, Kind: report.AlertRepoStale,
-				Message: fmt.Sprintf("cannot list snapshots: %v", err)})
-			continue
-		}
-		all, newSnaps, err := j.Store.Observe(ctx, repo.App, listed, now)
-		if err != nil {
-			j.Logger.ErrorContext(ctx, "record first-seen failed", "app", repo.App, "error", err)
-			continue
-		}
-		added[repo.App] = newSnaps
-
-		if bad := retention.Skewed(all, j.Config.MaxSnapshotSkew); len(bad) > 0 {
-			skewed[repo.App] = true
-			alerts = append(alerts, report.Alert{App: repo.App, Kind: report.AlertSnapshotDateMismatch,
-				Message: fmt.Sprintf("%d snapshot(s) dated far from when they appeared, e.g. %s; pruning stopped",
-					len(bad), bad[0].ID)})
-		}
-		if newest := newestFirstSeen(all); repo.MaxAge > 0 && now.Sub(newest) > repo.MaxAge {
-			alerts = append(alerts, report.Alert{App: repo.App, Kind: report.AlertRepoStale,
-				Message: fmt.Sprintf("no new snapshot since %s", newest.Format(time.RFC3339))})
-		}
+	targets, err := j.targets(ctx)
+	if err != nil {
+		j.Logger.ErrorContext(ctx, "freshness: list repos", "error", err)
+		return
 	}
-	j.skewed = skewed
-
-	if err := j.Reporter.Send(ctx, added, alerts); err != nil {
-		j.Logger.WarnContext(ctx, "report to controller failed", "error", err)
+	for _, t := range targets {
+		j.freshness(ctx, t)
 	}
-	for _, a := range alerts {
-		j.Logger.WarnContext(ctx, "alert", "app", a.App, "kind", a.Kind.String(), "message", a.Message)
-	}
-	if err := j.Reporter.Ping(ctx); err != nil {
+	if err = j.ping(ctx); err != nil {
 		j.Logger.WarnContext(ctx, "healthcheck ping failed", "error", err)
 	}
 }
 
-// Prune forgets snapshots by ID from first-seen retention, then prunes. Repos with skewed
-// snapshots are skipped until a person has looked.
+func (j *Jobs) freshness(ctx context.Context, t Target) {
+	now := j.Now()
+	listed, err := j.runner(t.Env).Snapshots(ctx)
+	if err != nil {
+		j.Board.Open(t.Name, board.RepoStale, fmt.Sprintf("cannot list snapshots: %v", err))
+		return
+	}
+	obs, err := j.Store.Observe(ctx, t.Name, listed, now, j.Config.MaxSnapshotSkew, false)
+	if err != nil {
+		j.Logger.ErrorContext(ctx, "record first-seen failed", "repo", t.Name, "error", err)
+		return
+	}
+	if len(obs.Suspicious) > 0 {
+		reason := fmt.Sprintf("%d snapshot(s) appeared dated before the previous listing or in the future, e.g. %s",
+			len(obs.Suspicious), obs.Suspicious[0].ID)
+		if err = j.Store.AddHold(ctx, t.Name, reason, now); err != nil {
+			j.Logger.ErrorContext(ctx, "add hold failed", "repo", t.Name, "error", err)
+		}
+	}
+	j.reportHold(ctx, t.Name)
+	j.reportStale(t, obs.All, now)
+}
+
+func (j *Jobs) reportHold(ctx context.Context, name string) {
+	holds, err := j.Store.Holds(ctx)
+	if err != nil {
+		j.Logger.ErrorContext(ctx, "read holds", "error", err)
+		return
+	}
+	for _, h := range holds {
+		if h.Repo == name {
+			j.Board.Open(name, board.SnapshotDateMismatch, h.Reason+
+				". Pruning is stopped. Review the snapshots, then run `backup-worker hold clear "+name+"` on the backup box.")
+			return
+		}
+	}
+	j.Board.Close(name, board.SnapshotDateMismatch)
+}
+
+func (j *Jobs) reportStale(t Target, snaps []retention.Snapshot, now time.Time) {
+	if t.Disabled || t.MaxAge <= 0 {
+		j.Board.Close(t.Name, board.RepoStale)
+		return
+	}
+	newest := t.CreatedAt
+	for _, s := range snaps {
+		if s.FirstSeenAt.After(newest) {
+			newest = s.FirstSeenAt
+		}
+	}
+	if newest.IsZero() || now.Sub(newest) > t.MaxAge {
+		msg := "no snapshot in the repo yet"
+		if !newest.IsZero() {
+			msg = "no new snapshot since " + newest.Format(time.RFC3339)
+		}
+		j.Board.Open(t.Name, board.RepoStale, msg)
+		return
+	}
+	j.Board.Close(t.Name, board.RepoStale)
+}
+
+// Prune forgets snapshots by ID from first-seen retention, then prunes. Held repos are skipped
+// until someone clears the hold on the backup box.
 func (j *Jobs) Prune(ctx context.Context) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 
-	var alerts []report.Alert
-	for _, repo := range j.Config.Repos {
-		if j.skewed[repo.App] {
-			j.Logger.WarnContext(ctx, "skipping prune: skewed snapshot dates", "app", repo.App)
+	targets, err := j.targets(ctx)
+	if err != nil {
+		j.Logger.ErrorContext(ctx, "prune: list repos", "error", err)
+		return
+	}
+	for _, t := range targets {
+		held, holdErr := j.Store.Held(ctx, t.Name)
+		if holdErr != nil || held {
+			j.Logger.WarnContext(ctx, "skipping prune: repo is on hold", "repo", t.Name, "error", holdErr)
 			continue
 		}
-		if err := j.pruneRepo(ctx, repo); err != nil {
-			alerts = append(alerts, report.Alert{App: repo.App, Kind: report.AlertPruneFailed, Message: err.Error()})
+		if err = j.pruneRepo(ctx, t); err != nil {
+			j.Board.Open(t.Name, board.PruneFailed, err.Error())
+			continue
 		}
+		j.Board.Close(t.Name, board.PruneFailed)
 	}
-	j.send(ctx, alerts)
+}
+
+func (j *Jobs) policy(name string) retention.Policy {
+	return retention.Merge(j.Config.Retention, j.Fleet.Retention(name))
+}
+
+func (j *Jobs) pruneRepo(ctx context.Context, t Target) error {
+	r := j.runner(t.Env)
+	listed, err := r.Snapshots(ctx)
+	if err != nil {
+		return err
+	}
+	obs, err := j.Store.Observe(ctx, t.Name, listed, j.Now(), j.Config.MaxSnapshotSkew, false)
+	if err != nil {
+		return err
+	}
+	if len(obs.Suspicious) > 0 {
+		return errors.New("new suspicious snapshots appeared; pruning stopped")
+	}
+	return j.forgetAndPrune(ctx, r, t.Name, obs.All)
+}
+
+func (j *Jobs) forgetAndPrune(ctx context.Context, r restic.Runner, name string, snaps []retention.Snapshot) error {
+	forget := retention.Forget(snaps, j.Now(), j.policy(name))
+	if len(forget) == 0 {
+		return nil
+	}
+	j.Logger.InfoContext(ctx, "forgetting snapshots", "repo", name, "count", len(forget))
+	if err := r.Unlock(ctx); err != nil {
+		j.Logger.WarnContext(ctx, "unlock stale locks failed", "repo", name, "error", err)
+	}
+	if err := r.Forget(ctx, forget...); err != nil {
+		return describeLock(ctx, r, err)
+	}
+	if err := r.Prune(ctx); err != nil {
+		return describeLock(ctx, r, err)
+	}
+	return nil
+}
+
+// describeLock adds who holds the repo's locks to a failure caused by a lock.
+func describeLock(ctx context.Context, r restic.Runner, err error) error {
+	if restic.ExitCode(err) != restic.ExitRepoLocked && !strings.Contains(err.Error(), "lock") {
+		return err
+	}
+	locks, lockErr := r.Locks(ctx)
+	if lockErr != nil || len(locks) == 0 {
+		return err
+	}
+	var held []string
+	for _, l := range locks {
+		held = append(held, fmt.Sprintf("%s pid %d since %s", l.Hostname, l.PID, l.Time.Format(time.RFC3339)))
+	}
+	return fmt.Errorf("%w; locked by %s", err, strings.Join(held, ", "))
 }
 
 // Check reads a different tenth of the pack data each week.
@@ -110,91 +208,78 @@ func (j *Jobs) Check(ctx context.Context) {
 
 	_, week := j.Now().ISOWeek()
 	slice := week%checkSlices + 1
-	var alerts []report.Alert
-	for _, repo := range j.Config.Repos {
-		if err := j.repoRunner(repo).Check(ctx, slice, checkSlices); err != nil {
-			alerts = append(alerts, report.Alert{App: repo.App, Kind: report.AlertCheckFailed, Message: err.Error()})
-		}
+	targets, err := j.targets(ctx)
+	if err != nil {
+		j.Logger.ErrorContext(ctx, "check: list repos", "error", err)
+		return
 	}
-	j.send(ctx, alerts)
+	for _, t := range targets {
+		if err = j.runner(t.Env).Check(ctx, slice, checkSlices); err != nil {
+			j.Board.Open(t.Name, board.CheckFailed, err.Error())
+			continue
+		}
+		j.Board.Close(t.Name, board.CheckFailed)
+	}
 }
 
-// Copy adds new snapshots to the second repo with restic copy, never rclone sync, so damage
-// or deletion on the main copy is not repeated.
+// Copy adds new snapshots to the second repo with restic copy, never rclone sync, so damage or
+// deletion on the main copy is not repeated. The copy then gets the same first-seen retention.
 func (j *Jobs) Copy(ctx context.Context) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 
-	var alerts []report.Alert
-	for _, repo := range j.Config.Repos {
-		if repo.Copy == nil {
+	targets, err := j.targets(ctx)
+	if err != nil {
+		j.Logger.ErrorContext(ctx, "copy: list repos", "error", err)
+		return
+	}
+	for _, t := range targets {
+		if t.Copy == nil {
 			continue
 		}
-		target := j.Restic
-		target.Env = []string{
-			"RESTIC_REPOSITORY=" + repo.Copy.Repository,
-			"RESTIC_PASSWORD_FILE=" + repo.Copy.PasswordFile,
+		if err = j.copyRepo(ctx, t); err != nil {
+			j.Board.Open(t.Name, board.CopyFailed, err.Error())
+			continue
 		}
-		from := []string{
-			"RESTIC_FROM_REPOSITORY=" + repo.Repository,
-			"RESTIC_FROM_PASSWORD_FILE=" + repo.PasswordFile,
-		}
-		if err := target.Copy(ctx, from, copyPackMiB); err != nil {
-			alerts = append(alerts, report.Alert{App: repo.App, Kind: report.AlertCopyFailed, Message: err.Error()})
-		}
-		// TODO: apply the same first-seen retention to the second repo.
+		j.Board.Close(t.Name, board.CopyFailed)
 	}
-	j.send(ctx, alerts)
 }
 
-// TODO: monthly restore drill: restore into a scratch container and run the app's check.
+func (j *Jobs) copyRepo(ctx context.Context, t Target) error {
+	target := j.runner(t.Copy.Env)
+	if err := target.Copy(ctx, t.Copy.FromEnv, copyPackMiB); err != nil {
+		return err
+	}
+	if held, err := j.Store.Held(ctx, t.Name); err != nil || held {
+		return err
+	}
+	listed, err := target.Snapshots(ctx)
+	if err != nil {
+		return fmt.Errorf("list copy: %w", err)
+	}
+	snaps, err := j.Store.ObserveCopy(ctx, t.Name, listed, j.Now())
+	if err != nil {
+		return err
+	}
+	if err = j.forgetAndPrune(ctx, target, t.Name, snaps); err != nil {
+		return fmt.Errorf("copy retention: %w", err)
+	}
+	return nil
+}
 
-func (j *Jobs) pruneRepo(ctx context.Context, repo config.Repo) error {
-	r := j.repoRunner(repo)
-	listed, err := r.Snapshots(ctx)
-	if err != nil {
-		return err
-	}
-	all, _, err := j.Store.Observe(ctx, repo.App, listed, j.Now())
-	if err != nil {
-		return err
-	}
-	policy := j.Config.Retention
-	if repo.KeepWithin > 0 {
-		policy.KeepWithin = repo.KeepWithin
-	}
-	forget := retention.Forget(all, j.Now(), policy)
-	if len(forget) == 0 {
+func (j *Jobs) ping(ctx context.Context) error {
+	if j.Config.HealthcheckURL == "" {
 		return nil
 	}
-	j.Logger.InfoContext(ctx, "forgetting snapshots", "app", repo.App, "count", len(forget))
-	if err = r.Forget(ctx, forget...); err != nil {
+	ctx, cancel := context.WithTimeout(ctx, pingTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, j.Config.HealthcheckURL, nil)
+	if err != nil {
 		return err
 	}
-	return r.Prune(ctx)
-}
-
-func (j *Jobs) repoRunner(repo config.Repo) restic.Runner {
-	r := j.Restic
-	r.Env = repo.Env()
-	return r
-}
-
-func (j *Jobs) send(ctx context.Context, alerts []report.Alert) {
-	for _, a := range alerts {
-		j.Logger.ErrorContext(ctx, "alert", "app", a.App, "kind", a.Kind.String(), "message", a.Message)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return err
 	}
-	if err := j.Reporter.Send(ctx, nil, alerts); err != nil {
-		j.Logger.WarnContext(ctx, "report to controller failed", "error", err)
-	}
-}
-
-func newestFirstSeen(snaps []retention.Snapshot) time.Time {
-	var newest time.Time
-	for _, s := range snaps {
-		if s.FirstSeenAt.After(newest) {
-			newest = s.FirstSeenAt
-		}
-	}
-	return newest
+	return resp.Body.Close()
 }

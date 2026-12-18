@@ -22,14 +22,44 @@ type Snapshot struct {
 	FirstSeenAt time.Time
 }
 
-// Skewed returns the snapshots whose date and first-seen time differ by more than maxSkew.
-// Any result means the repo must not be pruned until a person has looked.
-func Skewed(snaps []Snapshot, maxSkew time.Duration) []Snapshot {
-	var out []Snapshot
-	for _, s := range snaps {
-		if d := s.FirstSeenAt.Sub(s.TakenAt).Abs(); d > maxSkew {
-			out = append(out, s)
-		}
+// Suspicious decides, when the worker first sees a snapshot, whether its client-chosen date is a
+// lie. A snapshot that claims to be older than the previous listing, yet was not in it, is
+// backdated; so is one dated in the future. Worker downtime does not cause false alarms: an old
+// lastListed only widens the window. Without a previous listing (a repo never adopted), every
+// snapshot older than maxSkew is suspicious.
+func Suspicious(takenAt, now time.Time, lastListed *time.Time, maxSkew time.Duration) bool {
+	if takenAt.After(now.Add(maxSkew)) {
+		return true
+	}
+	if lastListed == nil {
+		return takenAt.Before(now.Add(-maxSkew))
+	}
+	return takenAt.Before(lastListed.Add(-maxSkew))
+}
+
+// Request is the retention an agent's policy asks for. Nil fields ask for nothing.
+type Request struct {
+	KeepWithin  *time.Duration
+	KeepDaily   *int
+	KeepWeekly  *int
+	KeepMonthly *int
+}
+
+// Merge returns the minimum policy raised by the request, field by field. A request can never
+// lower the minimum.
+func Merge(minimum Policy, req Request) Policy {
+	out := minimum
+	if req.KeepWithin != nil {
+		out.KeepWithin = max(out.KeepWithin, *req.KeepWithin)
+	}
+	if req.KeepDaily != nil {
+		out.KeepDaily = max(out.KeepDaily, *req.KeepDaily)
+	}
+	if req.KeepWeekly != nil {
+		out.KeepWeekly = max(out.KeepWeekly, *req.KeepWeekly)
+	}
+	if req.KeepMonthly != nil {
+		out.KeepMonthly = max(out.KeepMonthly, *req.KeepMonthly)
 	}
 	return out
 }

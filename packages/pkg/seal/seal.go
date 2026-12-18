@@ -176,3 +176,23 @@ func writeFileAtomic(path string, content []byte) error {
 	}
 	return nil
 }
+
+// LoadIdentity reads an age identity file holding one X25519 or hybrid key and returns the key
+// with its public recipient, so the holder can encrypt to itself.
+func LoadIdentity(path string) (age.Identity, string, error) {
+	ids, err := LoadIdentities(path)
+	if err != nil {
+		return nil, "", err
+	}
+	if len(ids) != 1 {
+		return nil, "", fmt.Errorf("seal: %s: want one key, got %d", path, len(ids))
+	}
+	switch id := ids[0].(type) {
+	case *age.HybridIdentity:
+		return id, id.Recipient().String(), nil
+	case *age.X25519Identity:
+		return id, id.Recipient().String(), nil
+	default:
+		return nil, "", fmt.Errorf("seal: %s: unsupported key type %T", path, id)
+	}
+}
