@@ -74,6 +74,11 @@ tasks:
             && echo "created agent dev; AGENT_TOKEN written to .env"
         fi
 
+  dev:scenario:
+    desc: "Run a scenario against the running dev stack: restore, ransomware or tamper"
+    cmds:
+      - ./scripts/dev-scenario.sh {{.CLI_ARGS}}
+
   e2e:
     desc: End-to-end check on this machine (controller, gateway, worker, agent; needs restic, rclone, jq)
     cmds:

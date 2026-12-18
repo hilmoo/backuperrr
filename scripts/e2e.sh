@@ -11,6 +11,8 @@ API="http://127.0.0.1:${CTRL_PORT}/api"
 ADMIN_TOKEN="e2e-admin-token"
 PIDS=()
 
+source "$ROOT/scripts/lib.sh"
+
 cleanup() {
   for pid in "${PIDS[@]}"; do kill "$pid" 2>/dev/null || true; done
   wait 2>/dev/null || true
@@ -18,21 +20,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-log() { printf '\n== %s\n' "$*"; }
-fail() { echo "FAIL: $*" >&2; for f in "$WORK"/*.log; do echo "--- $f"; tail -n 30 "$f"; done; exit 1; }
-
-rpc() { # rpc <Service/Method> <json>
-  curl -sf -X POST "${API}/services.controller.v1.$1" -H "Authorization: Bearer ${ADMIN_TOKEN}" \
-    -H 'Content-Type: application/json' -d "$2"
-}
-
-wait_for() { # wait_for <seconds> <description> <command...>
-  local deadline=$((SECONDS + $1)) what=$2; shift 2
-  until "$@" >/dev/null 2>&1; do
-    [ $SECONDS -lt $deadline ] || fail "timed out waiting for: $what"
-    sleep 1
-  done
-}
+on_fail() { for f in "$WORK"/*.log; do echo "--- $f"; tail -n 30 "$f"; done; }
 
 log "build"
 mkdir -p "$WORK"/{bin,storage,auth,data,restore,agent,worker}
@@ -77,7 +65,7 @@ PIDS+=($!)
 log "create agent"
 TOKEN=$("$WORK/bin/backupctl" --controller-url "$API" --admin-token "$ADMIN_TOKEN" \
   agent create e2e --schedule "0 3 * * *" --max-age 1h --token-only)
-AGENT_ID=$(rpc AgentService/AgentList '{}' | jq -r '.data[] | select(.name=="e2e") | .id')
+AGENT_ID=$(agent_id_by_name e2e)
 [ -n "$AGENT_ID" ] || fail "agent not listed"
 
 log "start agent: it enrolls, the worker provisions"
@@ -91,60 +79,46 @@ AGENT_CONTROLLER_URL="$API" AGENT_TOKEN="$TOKEN" AGENT_CONFIG="$WORK/agent.yaml"
   AGENT_STATE_DIR="$WORK/agent/state" AGENT_STAGING_DIR="$WORK/agent/staging" AGENT_SYNC_INTERVAL=2s \
   "$WORK/bin/agent" run >"$WORK/agent.log" 2>&1 &
 PIDS+=($!)
-agent_status() { rpc AgentService/AgentGet "{\"agentId\":\"$AGENT_ID\"}" | jq -r .data.status; }
-wait_for 90 "agent ready" bash -c "[ \"\$($(declare -f rpc); API=$API ADMIN_TOKEN=$ADMIN_TOKEN rpc AgentService/AgentGet '{\"agentId\":\"$AGENT_ID\"}' | jq -r .data.status)\" = DB_SCHEMA_AGENT_STATUS_READY ]"
-[ -f "$WORK/agent/state/credentials.json" ] || wait_for 20 "credentials stored" test -f "$WORK/agent/state/credentials.json"
+CREDS="$WORK/agent/state/credentials.json"
+wait_for 90 "agent ready" agent_status_is DB_SCHEMA_AGENT_STATUS_READY
+wait_for 20 "credentials stored" test -f "$CREDS"
 grep -q "^e2e:" "$WORK/auth/htpasswd" || fail "no gateway login for e2e"
 rpc AgentService/AgentRecoveryKitGet "{\"agentId\":\"$AGENT_ID\"}" | jq -r .data.ciphertext >"$WORK/kit.age"
-"$WORK/bin/backupctl" recovery open "$WORK/kit.age" --identity "$WORK/operator.key" | grep -q "RESTIC_PASSWORD" \
+KIT=$("$WORK/bin/backupctl" recovery open "$WORK/kit.age" --identity "$WORK/operator.key")
+grep -q "RESTIC_PASSWORD" <<<"$KIT" \
   || fail "recovery kit does not open with the operator key"
-
-ok_backups() { rpc RunService/RunList "{\"agentId\":\"$AGENT_ID\",\"kind\":\"DB_SCHEMA_RUN_KIND_BACKUP\",\"limit\":50}" \
-  | jq '[.data[]? | select(.status=="DB_SCHEMA_RUN_STATUS_OK")] | length'; }
 
 log "run now x3 (each waits for the previous report)"
 for i in 1 2 3; do
   echo "change $i" >> "$WORK/data/hello.txt"
-  rpc AgentService/AgentRunNow "{\"agentId\":\"$AGENT_ID\"}" >/dev/null
-  wait_for 60 "backup $i reported" bash -c "[ \$($(declare -f rpc ok_backups); API=$API ADMIN_TOKEN=$ADMIN_TOKEN AGENT_ID=$AGENT_ID ok_backups) -ge $i ]"
+  run_now_and_wait
 done
 
 log "worker lists the snapshots"
-snap_count() { rpc SnapshotService/SnapshotList "{\"agentId\":\"$AGENT_ID\",\"limit\":100}" | jq '.data | length'; }
-wait_for 30 "snapshots listed" bash -c "[ \$($(declare -f rpc snap_count); API=$API ADMIN_TOKEN=$ADMIN_TOKEN AGENT_ID=$AGENT_ID snap_count) -ge 3 ]"
-SNAP=$(rpc SnapshotService/SnapshotList "{\"agentId\":\"$AGENT_ID\",\"limit\":1}" | jq -r '.data[0].snapshotId')
+wait_for 30 "snapshots listed" snapshots_at_least 3
+SNAP=$(latest_snapshot_id)
 
 log "restore from the UI into the restore dir"
-CMD=$(rpc AgentService/AgentRestore "{\"agentId\":\"$AGENT_ID\",\"snapshotId\":\"$SNAP\"}" | jq -r .data.commandId)
-cmd_status() { rpc CommandService/CommandList "{\"agentId\":\"$AGENT_ID\",\"limit\":20}" | jq -r ".data[] | select(.id==\"$CMD\") | .status"; }
-wait_for 60 "restore command done" bash -c "[ \"\$($(declare -f rpc cmd_status); API=$API ADMIN_TOKEN=$ADMIN_TOKEN AGENT_ID=$AGENT_ID CMD=$CMD cmd_status)\" = DB_SCHEMA_COMMAND_STATUS_DONE ]"
+restore_and_wait "$SNAP"
 RESTORED=$(find "$WORK/restore" -path "*$WORK/data/hello.txt" | head -1)
 [ -n "$RESTORED" ] && grep -q "change 3" "$RESTORED" || fail "restored file missing or old"
 grep -q hello "$WORK/data/hello.txt" || fail "live data changed"
 
 log "ransomware: most files change at once"
 for i in $(seq 1 40); do echo "file $i" > "$WORK/data/f$i.txt"; done
-rpc AgentService/AgentRunNow "{\"agentId\":\"$AGENT_ID\"}" >/dev/null
-wait_for 60 "backup 4 reported" bash -c "[ \$($(declare -f rpc ok_backups); API=$API ADMIN_TOKEN=$ADMIN_TOKEN AGENT_ID=$AGENT_ID ok_backups) -ge 4 ]"
-open_kinds() { rpc AlertService/AlertList "{\"openOnly\":true,\"agentId\":\"$AGENT_ID\"}" | jq -r '.data[]?.kind'; }
-wait_for 20 "backup_anomaly alert" bash -c "$(declare -f rpc open_kinds); API=$API ADMIN_TOKEN=$ADMIN_TOKEN AGENT_ID=$AGENT_ID open_kinds | grep -q BACKUP_ANOMALY"
+run_now_and_wait
+wait_for 20 "backup_anomaly alert" has_open_alert BACKUP_ANOMALY
 
 log "attack: the agent's gateway login uploads junk dated in the past"
-REPO_URL=$(jq -r .repository "$WORK/agent/state/credentials.json")
-REPO_PW=$(jq -r .password "$WORK/agent/state/credentials.json")
 echo junk > "$WORK/junk.txt"
-for d in 2 3 4; do
-  RESTIC_REPOSITORY="$REPO_URL" RESTIC_PASSWORD="$REPO_PW" RESTIC_CACHE_DIR="$WORK/cache" \
-    restic backup --quiet --host e2e --time "$(date -d "-$d days" '+%Y-%m-%d 23:59:00')" "$WORK/junk.txt"
-done
-if RESTIC_REPOSITORY="$REPO_URL" RESTIC_PASSWORD="$REPO_PW" RESTIC_CACHE_DIR="$WORK/cache" \
-  restic forget --quiet "$SNAP" 2>/dev/null; then
+export RESTIC_CACHE_DIR="$WORK/cache"
+upload_backdated_junk "$CREDS" "$WORK/junk.txt" e2e
+if agent_can_forget "$CREDS" "$SNAP"; then
   fail "the agent's login could delete a snapshot"
 fi
-wait_for 30 "snapshot_date_mismatch alert" bash -c "$(declare -f rpc open_kinds); API=$API ADMIN_TOKEN=$ADMIN_TOKEN AGENT_ID=$AGENT_ID open_kinds | grep -q SNAPSHOT_DATE_MISMATCH"
+wait_for 30 "snapshot_date_mismatch alert" has_open_alert SNAPSHOT_DATE_MISMATCH
 sleep 8
-real=$(RESTIC_REPOSITORY="$REPO_URL" RESTIC_PASSWORD="$REPO_PW" RESTIC_CACHE_DIR="$WORK/cache" \
-  restic snapshots --json | jq '[.[] | select(.paths[0] | endswith("/data"))] | length')
+real=$(restic_as_agent "$CREDS" snapshots --json | jq '[.[] | select(.paths[0] | endswith("/data"))] | length')
 [ "$real" -ge 4 ] || fail "a real snapshot is gone ($real left)"
 grep -q "skipping prune: repo is on hold" "$WORK/worker.log" || fail "prune did not skip the held repo"
 

@@ -51,7 +51,9 @@ packages/openapi/     TypeSpec contracts: controller, agent and worker specs
 packages/proto/       Generated protobuf + Go/TS clients
 deploy/backup-box/    Backup-box secrets layout and setup guide
 deploy/agent/         Agent examples (Docker Compose, Kubernetes)
-scripts/e2e.sh        End-to-end check of the whole flow on one machine
+scripts/e2e.sh           End-to-end check of the whole flow on one machine
+scripts/dev-scenario.sh  Restore, ransomware and tamper scenarios against `task dev`
+scripts/lib.sh           Helpers shared by the two scripts above
 ```
 
 | Spec | Caller | Auth |
@@ -91,6 +93,21 @@ including a restore and the backdated-junk attack, on its own ports in a temp di
 The schema was reset by the agent rewrite. If your `data/` predates it, delete
 `data/controller.db`, `data/gateway/dev` (a repo the worker did not create, so it refuses to
 provision over it) and `AGENT_TOKEN` in `.env`, then run `task dev:seed` again.
+
+## Testing behavior
+
+- `task e2e`: automated, isolated check of the whole flow. Run it before committing.
+- `task dev:scenario -- <name>`: reproduces a case in the running `task dev` stack so you can watch
+  it in the UI. It uses agent `dev` and writes temporary `scenario-*` files into `data/sample`.
+
+| Scenario | What it does | Expect |
+| --- | --- | --- |
+| `restore` | Backs up a marked file, changes it, restores the snapshot | The original content in `data/agent/restore` |
+| `ransomware` | Changes 40 files at once, then backs up | Open `BACKUP_ANOMALY` alert |
+| `tamper` | Uploads backdated junk snapshots with the agent's gateway login | Open `SNAPSHOT_DATE_MISMATCH` alert; repo on hold; the login cannot delete snapshots |
+
+`scripts/lib.sh` holds the helpers both scripts share. Override the target with `DEV_AGENT_NAME`,
+`DEV_SAMPLE_DIR`, `DEV_CREDENTIALS` and `DEV_RESTORE_DIR`.
 
 ## Running it for real
 
