@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	db "web-app-template-core/internal/db/sqlc"
+	db "backuperrr-core/internal/db/sqlc"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )

@@ -20,13 +20,13 @@ services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: web-app-template
+      POSTGRES_DB: backuperrr
     volumes:
-      - web-app-template-postgres:/var/lib/postgresql/18/docker
+      - backuperrr-postgres:/var/lib/postgresql/18/docker
     network_mode: service:workspace
 
 volumes:
-  web-app-template-postgres:
+  backuperrr-postgres:
   shared-dev-cache:
     name: ${CACHE_VOLUME_NAME:-shared-dev-cache}
     external: true

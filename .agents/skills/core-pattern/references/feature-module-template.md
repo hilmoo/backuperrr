@@ -11,8 +11,8 @@ servicesv1 "proto/services/v1"
 "proto/services/v1/servicesv1connect"
 modelsv1 "proto/models/v1"
 
-db "web-app-template-core/internal/db/sqlc"
-"web-app-template-core/internal/helper"
+db "backuperrr-core/internal/db/sqlc"
+"backuperrr-core/internal/helper"
 ```
 
 ---
@@ -69,9 +69,9 @@ import (
 	"context"
 	"fmt"
 
-	db "web-app-template-core/internal/db/sqlc"
-	"web-app-template-core/internal/helper"
-	"web-app-template-core/internal/x/typex"
+	db "backuperrr-core/internal/db/sqlc"
+	"backuperrr-core/internal/helper"
+	"backuperrr-core/internal/x/typex"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -219,7 +219,7 @@ import (
 	"context"
 	"log/slog"
 
-	"web-app-template-core/internal/helper"
+	"backuperrr-core/internal/helper"
 
 	"github.com/google/uuid"
 )
@@ -298,8 +298,8 @@ import (
 	servicesv1 "proto/services/v1"
 	"proto/services/v1/servicesv1connect"
 
-	"web-app-template-core/internal/helper"
-	"web-app-template-core/internal/x/typex"
+	"backuperrr-core/internal/helper"
+	"backuperrr-core/internal/x/typex"
 
 )
 
@@ -426,7 +426,7 @@ package <feature>
 import (
 	modelsv1 "proto/models/v1"
 
-	"web-app-template-core/internal/helper"
+	"backuperrr-core/internal/helper"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -467,7 +467,7 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
-	"web-app-template-core/internal/x/connectx"
+	"backuperrr-core/internal/x/connectx"
 )
 
 var (
@@ -580,7 +580,7 @@ package <feature>
 import (
 	"proto/services/v1/servicesv1connect"
 
-	"web-app-template-core/internal/helper"
+	"backuperrr-core/internal/helper"
 )
 
 // Access lists the <feature> procedures that differ from the default (authenticated).

@@ -11,8 +11,8 @@ import (
 	"syscall"
 	"time"
 
-	"web-app-template-core/internal/config"
-	"web-app-template-core/internal/helper"
+	"backuperrr-core/internal/config"
+	"backuperrr-core/internal/helper"
 )
 
 const (

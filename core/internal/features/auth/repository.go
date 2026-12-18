@@ -3,8 +3,8 @@ package auth
 import (
 	"context"
 
-	db "web-app-template-core/internal/db/sqlc"
-	"web-app-template-core/internal/helper"
+	db "backuperrr-core/internal/db/sqlc"
+	"backuperrr-core/internal/helper"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"

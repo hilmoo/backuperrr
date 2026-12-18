@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"web-app-template-core/internal/x/connectx"
+	"backuperrr-core/internal/x/connectx"
 )
 
 var (

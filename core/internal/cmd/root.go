@@ -5,8 +5,8 @@ import (
 	"log/slog"
 	"os"
 
-	"web-app-template-core/internal/config"
-	"web-app-template-core/internal/x/logx"
+	"backuperrr-core/internal/config"
+	"backuperrr-core/internal/x/logx"
 
 	"github.com/urfave/cli/v3"
 )
@@ -27,7 +27,7 @@ func RootCmd() {
 	}
 
 	cmd := &cli.Command{
-		Name:  "web-app-template",
+		Name:  "backuperrr",
 		Usage: "Web app template server",
 		Commands: []*cli.Command{
 			serveCommand(cfg, logger),

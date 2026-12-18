@@ -3,7 +3,7 @@ package auth
 import (
 	"proto/services/core/v1/corev1connect"
 
-	"web-app-template-core/internal/helper"
+	"backuperrr-core/internal/helper"
 )
 
 //nolint:gochecknoglobals // static policy table

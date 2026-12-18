@@ -3,7 +3,7 @@ package auth
 import (
 	"proto/services/core/v1/corev1connect"
 
-	"web-app-template-core/internal/x/validx"
+	"backuperrr-core/internal/x/validx"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )

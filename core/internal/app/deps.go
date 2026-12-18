@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"log/slog"
 
-	"web-app-template-core/internal/config"
-	db "web-app-template-core/internal/db/sqlc"
-	"web-app-template-core/internal/helper"
-	"web-app-template-core/internal/x/validx"
+	"backuperrr-core/internal/config"
+	db "backuperrr-core/internal/db/sqlc"
+	"backuperrr-core/internal/helper"
+	"backuperrr-core/internal/x/validx"
 )
 
 func setupDependencies(

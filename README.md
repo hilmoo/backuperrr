@@ -1,4 +1,4 @@
-# web-app-template
+# backuperrr
 
 Full-stack template: **Go** (ConnectRPC) backend, **React** frontend (TanStack Query + Router), **Postgres**.
 Ships with email/password auth (register, login, sessions, edit profile) and nothing else.
@@ -61,9 +61,9 @@ Generated files are committed and marked `linguist-generated`. Edit the **source
 
 ## Getting started
 
-1. Scaffold (the script prompts for the project name, replaces the `web-app-template` placeholder everywhere, and sets up `.devcontainer/.env`). Use plain git rather than `degit`, which does not preserve the `.claude/skills` symlinks:
+1. Scaffold (the script prompts for the project name, replaces the `backuperrr` placeholder everywhere, and sets up `.devcontainer/.env`). Use plain git rather than `degit`, which does not preserve the `.claude/skills` symlinks:
    ```bash
-   git clone --depth 1 https://github.com/hilmoo/web-app-template my-new-app
+   git clone --depth 1 https://github.com/hilmoo/backuperrr my-new-app
    cd my-new-app
    rm -rf .git && git init
    scripts/init.sh   # prompts for the project name and devcontainer nix setup, then deletes itself
@@ -71,7 +71,7 @@ Generated files are committed and marked `linguist-generated`. Edit the **source
    ```
    Alternatively, with the GitHub CLI (creates your own repo from the template):
    ```bash
-   gh repo create my-new-app --template hilmoo/web-app-template --private --clone
+   gh repo create my-new-app --template hilmoo/backuperrr --private --clone
    cd my-new-app
    scripts/init.sh
    git add -A && git commit -m "init"

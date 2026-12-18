@@ -4,8 +4,8 @@ import (
 	"context"
 	"log/slog"
 
-	"web-app-template-core/internal/app"
-	"web-app-template-core/internal/config"
+	"backuperrr-core/internal/app"
+	"backuperrr-core/internal/config"
 
 	"github.com/urfave/cli/v3"
 )

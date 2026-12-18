@@ -88,7 +88,7 @@ import (
 	"context"
 	"errors"
 
-	"web-app-template-core/internal/x/connectx"
+	"backuperrr-core/internal/x/connectx"
 )
 
 var ErrNoteNotFound = errors.New("note not found")
@@ -119,9 +119,9 @@ import (
 	"context"
 	"fmt"
 
-	db "web-app-template-core/internal/db/sqlc"
-	"web-app-template-core/internal/helper"
-	"web-app-template-core/internal/x/typex"
+	db "backuperrr-core/internal/db/sqlc"
+	"backuperrr-core/internal/helper"
+	"backuperrr-core/internal/x/typex"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -266,8 +266,8 @@ import (
 	servicesv1 "proto/services/v1"
 	"proto/services/v1/servicesv1connect"
 
-	"web-app-template-core/internal/helper"
-	"web-app-template-core/internal/x/typex"
+	"backuperrr-core/internal/helper"
+	"backuperrr-core/internal/x/typex"
 
 )
 

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"web-app-template-core/internal/helper"
+	"backuperrr-core/internal/helper"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"

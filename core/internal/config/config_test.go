@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"web-app-template-core/internal/config"
+	"backuperrr-core/internal/config"
 )
 
 const (

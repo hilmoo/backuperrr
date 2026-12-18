@@ -8,10 +8,10 @@ import (
 
 	"proto/services/core/v1/corev1connect"
 
-	"web-app-template-core/internal/features/auth"
-	"web-app-template-core/internal/features/health"
-	"web-app-template-core/internal/helper"
-	"web-app-template-core/internal/x/connectx"
+	"backuperrr-core/internal/features/auth"
+	"backuperrr-core/internal/features/health"
+	"backuperrr-core/internal/helper"
+	"backuperrr-core/internal/x/connectx"
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"

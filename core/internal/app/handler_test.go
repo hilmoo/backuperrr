@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"web-app-template-core/internal/app"
-	"web-app-template-core/internal/config"
-	"web-app-template-core/internal/helper"
+	"backuperrr-core/internal/app"
+	"backuperrr-core/internal/config"
+	"backuperrr-core/internal/helper"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"

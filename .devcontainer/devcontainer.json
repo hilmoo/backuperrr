@@ -1,5 +1,5 @@
 {
-	"name": "web-app-template",
+	"name": "backuperrr",
 	// compose.local.yaml is a gitignored per-developer override,
 	// created from compose.local.example.yaml on the host before compose runs.
 	"dockerComposeFile": [

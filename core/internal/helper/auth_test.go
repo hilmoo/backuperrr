@@ -10,8 +10,8 @@ import (
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/emptypb"
 
-	"web-app-template-core/internal/config"
-	"web-app-template-core/internal/helper"
+	"backuperrr-core/internal/config"
+	"backuperrr-core/internal/helper"
 )
 
 const (

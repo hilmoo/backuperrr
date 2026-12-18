@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"strings"
 
-	"web-app-template-core/internal/x/connectx"
+	"backuperrr-core/internal/x/connectx"
 
 	"github.com/go-playground/validator/v10"
 )

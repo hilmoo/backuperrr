@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"web-app-template-core/internal/config"
+	"backuperrr-core/internal/config"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )

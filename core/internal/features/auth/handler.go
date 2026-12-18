@@ -5,9 +5,9 @@ import (
 	servicesv1 "proto/services/core/v1"
 	"proto/services/core/v1/corev1connect"
 
-	"web-app-template-core/internal/helper"
-	"web-app-template-core/internal/x/connectx"
-	"web-app-template-core/internal/x/validx"
+	"backuperrr-core/internal/helper"
+	"backuperrr-core/internal/x/connectx"
+	"backuperrr-core/internal/x/validx"
 
 	"connectrpc.com/connect/v2"
 )

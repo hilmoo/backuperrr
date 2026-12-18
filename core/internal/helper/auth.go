@@ -9,7 +9,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 
-	"web-app-template-core/internal/x/connectx"
+	"backuperrr-core/internal/x/connectx"
 
 	"github.com/google/uuid"
 )

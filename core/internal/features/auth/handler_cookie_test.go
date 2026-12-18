@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"web-app-template-core/internal/helper"
+	"backuperrr-core/internal/helper"
 
 	"connectrpc.com/connect/v2"
 )

@@ -1,4 +1,4 @@
-module web-app-template-core
+module backuperrr-core
 
 go 1.27.4
 

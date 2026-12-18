@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"web-app-template-core/internal/config"
+	"backuperrr-core/internal/config"
 
 	"github.com/urfave/cli/v3"
 )

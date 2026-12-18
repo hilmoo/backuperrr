@@ -3,10 +3,10 @@ package helper
 import (
 	"log/slog"
 
-	"web-app-template-core/internal/config"
-	db "web-app-template-core/internal/db/sqlc"
-	"web-app-template-core/internal/x/connectx"
-	"web-app-template-core/internal/x/validx"
+	"backuperrr-core/internal/config"
+	db "backuperrr-core/internal/db/sqlc"
+	"backuperrr-core/internal/x/connectx"
+	"backuperrr-core/internal/x/validx"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"

@@ -7,8 +7,8 @@ import (
 	"log/slog"
 	"strconv"
 
-	"web-app-template-core/internal/config"
-	"web-app-template-core/internal/db/migration"
+	"backuperrr-core/internal/config"
+	"backuperrr-core/internal/db/migration"
 
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/urfave/cli/v3"

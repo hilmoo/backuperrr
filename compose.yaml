@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: ${POSTGRES_DB:-web-app-template}
+      POSTGRES_DB: ${POSTGRES_DB:-backuperrr}
     volumes:
       - postgres:/var/lib/postgresql
     healthcheck:
@@ -16,10 +16,10 @@ services:
 
   migrate:
     build: .
-    image: web-app-template:latest
+    image: backuperrr:latest
     command: ["migrate", "up"]
     environment: &app-env
-      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-web-app-template}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-backuperrr}
       SECRET: ${SECRET:?set SECRET in .env}
       SERVICE_SECRET: ${SERVICE_SECRET:?set SERVICE_SECRET in .env}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
@@ -31,7 +31,7 @@ services:
     restart: "no"
 
   app:
-    image: web-app-template:latest
+    image: backuperrr:latest
     command: ["serve"]
     environment: *app-env
     ports:

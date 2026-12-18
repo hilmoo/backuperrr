@@ -36,7 +36,7 @@ formatters:
       # with the given prefixes are grouped after 3rd-party packages.
       # Default: []
       local-prefixes:
-        - web-app-template-core
+        - backuperrr-core
 
     golines:
       # Target maximum line length.
@@ -225,15 +225,15 @@ linters:
           files:
             - "**/internal/features/**"
           deny:
-            - pkg: web-app-template-core/internal/app
+            - pkg: backuperrr-core/internal/app
               desc: Features are wired by internal/app, never the reverse; see the core-pattern skill
-            - pkg: web-app-template-core/internal/cmd
+            - pkg: backuperrr-core/internal/cmd
               desc: Features must not depend on the CLI layer; see the core-pattern skill
         "features do not import features":
           files:
             - "**/internal/features/**"
           deny:
-            - pkg: web-app-template-core/internal/features
+            - pkg: backuperrr-core/internal/features
               desc: Never import another feature; use a consumer-side interface wired in internal/app
         # Layer boundaries inside a feature, matched by file name (handler*.go, service*.go,
         # repository*.go, types.go). depguard sees imports only, so "handler must not call the
@@ -243,7 +243,7 @@ linters:
           files:
             - "**/internal/features/**/handler*.go"
           deny:
-            - pkg: web-app-template-core/internal/db/sqlc
+            - pkg: backuperrr-core/internal/db/sqlc
               desc: Handlers must not use sqlc types or queries; go through the service
             - pkg: github.com/jackc/pgx
               desc: Handlers must not touch pgx; go through the service
@@ -255,9 +255,9 @@ linters:
               desc: Services must not use proto types; the handler maps proto to domain inputs
             - pkg: connectrpc.com/connect
               desc: Services know nothing about Connect; the handler owns transport
-            - pkg: web-app-template-core/internal/x/connectx
+            - pkg: backuperrr-core/internal/x/connectx
               desc: Services return plain errors and sentinels; toAppError in the handler layer maps them
-            - pkg: web-app-template-core/internal/db/sqlc
+            - pkg: backuperrr-core/internal/db/sqlc
               desc: Services must not use sqlc types or queries; go through the repository
             - pkg: github.com/jackc/pgx
               desc: Services must not touch pgx; go through the repository
@@ -269,7 +269,7 @@ linters:
               desc: Repositories return domain types, never proto types
             - pkg: connectrpc.com/connect
               desc: Repositories know nothing about Connect
-            - pkg: web-app-template-core/internal/x/connectx
+            - pkg: backuperrr-core/internal/x/connectx
               desc: Repositories return sentinels; error mapping to connectx errors belongs to the handler layer
         "domain types: no transport, no data access":
           files:
@@ -279,9 +279,9 @@ linters:
               desc: Domain types must not depend on proto
             - pkg: connectrpc.com/connect
               desc: Domain types must not depend on Connect
-            - pkg: web-app-template-core/internal/x/connectx
+            - pkg: backuperrr-core/internal/x/connectx
               desc: Domain types must not depend on connectx
-            - pkg: web-app-template-core/internal/db/sqlc
+            - pkg: backuperrr-core/internal/db/sqlc
               desc: Domain types must not depend on sqlc; map rows in the repository
             - pkg: github.com/jackc/pgx
               desc: Domain types must not depend on pgx; use plain pointers for nullable fields
@@ -292,7 +292,7 @@ linters:
             - "**/internal/config/**"
             - "**/internal/x/**"
           deny:
-            - pkg: web-app-template-core/internal/features
+            - pkg: backuperrr-core/internal/features
               desc: Shared packages must not import features; define a consumer-side interface and wire it in internal/app
 
     embeddedstructfieldcheck:
@@ -351,10 +351,10 @@ linters:
         - ^github.com/projectdiscovery/rawhttp.Options$
         - ^golang.org/x/net/http2.Transport$
         # empty stand-ins used by tests
-        - ^web-app-template-core/internal/config.Config$
-        - ^web-app-template-core/internal/infra/nats.Client$
+        - ^backuperrr-core/internal/config.Config$
+        - ^backuperrr-core/internal/infra/nats.Client$
         # local connect handlers embed generated Unimplemented*Handler
-        - ^web-app-template-core/internal/features/.+[hH]andler$
+        - ^backuperrr-core/internal/features/.+[hH]andler$
       # Allows empty structures in return statements.
       # Default: false
       allow-empty-returns: true
