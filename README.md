@@ -32,8 +32,8 @@ any host                              backup box
 - **The controller decides when, the host decides what.** Sources and hooks live in the agent's
   local `agent.yaml`; the UI shows them read-only. A UI restore writes only into the agent's
   restore directory; an in-place restore is a CLI command on the host.
-- **Failures are loud.** One alert per agent and condition, auto-resolved, sent through a webhook
-  and/or SMTP, with reminders. A silent agent, a silent worker, a failed run, a stale repo and a
+- **Failures are loud.** One alert per agent and condition, auto-resolved, sent to Discord
+  with reminders. A silent agent, a silent worker, a failed run, a stale repo and a
   sudden jump in changed files (ransomware) each raise one.
 - Restic's format is untouched, so plain `restic` restores everything if this system is gone.
 

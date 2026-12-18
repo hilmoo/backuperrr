@@ -44,18 +44,8 @@ func setupDependencies(
 
 func newNotifier(cfg config.Config) *notify.Notifier {
 	var channels []notify.Channel
-	if cfg.Notify.WebhookURL != "" {
-		channels = append(channels, notify.NewWebhook(cfg.Notify.WebhookURL))
-	}
-	if cfg.SMTP.Host != "" && len(cfg.SMTP.To) > 0 {
-		channels = append(channels, &notify.SMTP{
-			Host:     cfg.SMTP.Host,
-			Port:     cfg.SMTP.Port,
-			Username: cfg.SMTP.Username,
-			Password: cfg.SMTP.Password,
-			From:     cfg.SMTP.From,
-			To:       cfg.SMTP.To,
-		})
+	if cfg.Notify.DiscordWebhookURL != "" {
+		channels = append(channels, notify.NewDiscord(cfg.Notify.DiscordWebhookURL))
 	}
 	return notify.New(channels...)
 }

@@ -21,7 +21,7 @@ model Status {
   controllerVersion: string;
 
   @doc("Configured notification channels. Empty means failures go unnoticed.")
-  @example(#["webhook"])
+  @example(#["discord"])
   notifierChannels: string[];
 
   @doc("Controller URL as agents and people reach it, used in snippets and notifications.")

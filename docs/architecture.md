@@ -54,6 +54,6 @@ or to the worker.
 - **One agent = one repo = one gateway login = one name.**
 - **Deleting is local to the backup box.** Clearing a hold and deleting a repo are worker CLI
   commands. The controller can ask for *more* retention, never less.
-- **Generic notifications.** A JSON webhook and SMTP, configured by environment on the controller.
+- **Discord notifications.** A Discord webhook, configured by environment on the controller.
 - **Storage stays generic.** Every repo is an rclone remote or any restic repository string;
   immutable storage (object lock and similar) is a later, per-backend addition.

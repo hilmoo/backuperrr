@@ -3033,7 +3033,7 @@
               "type": "string"
             },
             "example": [
-              "webhook"
+              "discord"
             ],
             "x-protoforge-extra-tags": {
               "validate": "required"

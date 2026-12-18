@@ -177,7 +177,7 @@ Every minute the checker (`controller/internal/checker`) opens or resolves:
 
 It also queues a monthly **restore drill** per ready agent (a restore command for the newest
 snapshot; a failure opens `restore_failed`), deletes expired sessions, and sends notifications
-through the webhook and/or SMTP: when an alert opens, every 24 h while it stays open, and once
+to Discord: when an alert opens, every 24 h while it stays open, and once
 when it resolves. A failed send is retried on the next tick and never blocks a sync. The UI shows
 a banner when the worker is missing or no notifier is configured.
 

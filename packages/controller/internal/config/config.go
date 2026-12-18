@@ -30,22 +30,12 @@ type Config struct {
 	PublicURL string `env:"PUBLIC_URL" envDefault:"http://localhost:8080"`
 
 	Notify  Notify  `envPrefix:"NOTIFY_"`
-	SMTP    SMTP    `envPrefix:"SMTP_"`
 	Checker Checker `envPrefix:"CHECK_"`
 	Anomaly Anomaly `envPrefix:"ANOMALY_"`
 }
 
 type Notify struct {
-	WebhookURL string `env:"WEBHOOK_URL"`
-}
-
-type SMTP struct {
-	Host     string   `env:"HOST"`
-	Port     int      `env:"PORT"     envDefault:"587"`
-	Username string   `env:"USERNAME"`
-	Password string   `env:"PASSWORD"`
-	From     string   `env:"FROM"`
-	To       []string `env:"TO"                        envSeparator:","`
+	DiscordWebhookURL string `env:"DISCORD_WEBHOOK_URL"`
 }
 
 type Checker struct {

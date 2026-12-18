@@ -97,8 +97,7 @@ embedding `lifecycle.Base` for the methods it does not need, and is registered i
 **Controller** (environment): `DATABASE_URL`, `SECRET`, `ADMIN_PASSWORD`, `ADMIN_TOKEN`,
 `WORKER_TOKEN`, `PUBLIC_URL`, `LISTEN_ADDR`, `APP_ENV=production` (enforces strong distinct
 secrets), `MIGRATE_ON_START`.
-Notifications: `NOTIFY_WEBHOOK_URL`, `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_USERNAME`,
-`SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_TO` (comma separated).
+Notifications: `NOTIFY_DISCORD_WEBHOOK_URL`.
 Checker: `CHECK_INTERVAL` (1m), `CHECK_SYNC_MISSING_AFTER` (5m),
 `CHECK_ENROLLMENT_PENDING_AFTER` (15m), `CHECK_WORKER_MISSING_AFTER` (2h),
 `CHECK_REMINDER_INTERVAL` (24h), `CHECK_DRILL_INTERVAL` (720h; 0 turns drills off).

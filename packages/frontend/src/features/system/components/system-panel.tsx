@@ -41,7 +41,7 @@ export function SystemPanel() {
           </Badge>
         </Group>
         <Text size="sm" c="dimmed" mb="sm">
-          Configure NOTIFY_WEBHOOK_URL or SMTP_* on the controller.
+          Configure NOTIFY_DISCORD_WEBHOOK_URL on the controller.
         </Text>
         <Button
           variant="light"
