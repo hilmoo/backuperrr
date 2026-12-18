@@ -95,13 +95,19 @@ model AgentRow {
   @doc("pending: created, never seen. enrolled: sent its public key, waiting for the worker. ready: credentials delivered. disabled: syncs are rejected.")
   status: AgentStatus;
 
-  @doc("age X25519 recipient the agent sent on enroll.")
-  @example("age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p")
+  @doc("age public key the agent sent on enroll.")
+  @example("age1pq1...")
   publicKey?: string;
 
   @doc("Short hash of the public key, printed by the agent at start so the operator can compare.")
   @example("ab12cd34ef56")
   keyFingerprint?: string;
+
+  @doc("When the agent last enrolled with a new key. Null before the first enrollment.")
+  enrolledAt?: utcDateTime;
+
+  @doc("When the agent last received credentials. Null until provisioned.")
+  readyAt?: utcDateTime;
 
   @doc("When the operator allowed the agent to enroll once more with a new key. Null when not allowed.")
   enrollmentResetAt?: utcDateTime;

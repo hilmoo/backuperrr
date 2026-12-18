@@ -21,11 +21,11 @@ frontend expect, so follow these rules exactly.
 | Spec | Entry | Output | Proto package | Caller and access level |
 |---|---|---|---|---|
 | `controller` | `src/controller/main.tsp` | `controller.openapi.json` | `services.controller.v1` | web UI and backupctl (`AccessAdmin`, the default) |
-| `agent` | `src/agent/main.tsp` | `agent.openapi.json` | `services.agent.v1` | each app's agent (`AccessAgent`) |
+| `agent` | `src/agent/main.tsp` | `agent.openapi.json` | `services.agent.v1` | each agent (`AccessAgent`) |
 | `worker` | `src/worker/main.tsp` | `worker.openapi.json` | `services.worker.v1` | the maintenance worker (`AccessWorker`) |
 
 Put a new endpoint in the spec of the caller that uses it. Models are shared across specs
-in `packages/proto/registry/models/v1`, so namespace names (`AppModel`, `SyncModel`, `ReportModel`)
+in `packages/proto/registry/models/v1`, so namespace names (`AgentModel`, `SyncModel`, `EnrollModel`, `WorkerSyncModel`)
 must be unique across all three. Only the controller spec feeds the frontend (orval).
 
 ## Layout
@@ -48,7 +48,7 @@ openapi/
 ```
 
 - One folder per controller feature, lowercase, singular, same name as the Go feature
-  package and frontend folder (`app`, `auth`). The agent and worker specs have a single
+  package and frontend folder (`agent`, `auth`). The agent and worker specs have a single
   interface each, declared in their `main.tsp`.
 - `main.tsp` defines routing only; `model.tsp` defines models only. If a feature's
   models grow large you may split them into more files next to `model.tsp`, but

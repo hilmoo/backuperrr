@@ -1,7 +1,8 @@
 # The backup box: controller, append-only gateway, maintenance worker and a TLS proxy.
-# Each service gets only its own secrets. The worker publishes no port.
+# Each service gets only its own secrets. The worker publishes no port. The controller shares no
+# volume with the gateway or the worker: the only secrets it handles are ciphertext it cannot open.
 #
-#   cp deploy/backup-box/.env.example .env   # then fill it in
+#   cp deploy/backup-box/.env.example .env   # then fill it in; see deploy/backup-box/README.md
 #   docker compose up -d
 services:
   caddy:
@@ -25,12 +26,21 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
       ADMIN_TOKEN: ${ADMIN_TOKEN:?set ADMIN_TOKEN in .env}
       WORKER_TOKEN: ${WORKER_TOKEN:?set WORKER_TOKEN in .env}
+      PUBLIC_URL: https://${BACKUP_DOMAIN}
+      NOTIFY_WEBHOOK_URL: ${NOTIFY_WEBHOOK_URL:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_TO: ${SMTP_TO:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     volumes:
       - controller-data:/data
     restart: unless-stopped
 
-  # No custom code: rclone serve restic in append-only mode, one login per app.
+  # No custom code: rclone serve restic in append-only mode, one login per agent. The worker
+  # writes the logins; rclone reloads the file when it changes.
   gateway:
     image: rclone/rclone:1.75.0
     command:
@@ -38,13 +48,15 @@ services:
       - restic
       - --append-only
       - --private-repos
-      - --htpasswd=/etc/gateway/htpasswd
+      - --htpasswd=/etc/gateway/auth/htpasswd
       - --addr=:8321
       - ${GATEWAY_REMOTE:-s3:my-backups}
     environment:
       RCLONE_CONFIG: /etc/gateway/rclone.conf
     volumes:
-      - ./deploy/backup-box/gateway:/etc/gateway:ro
+      - ./deploy/backup-box/gateway/rclone.conf:/etc/gateway/rclone.conf:ro
+      - gateway-auth:/etc/gateway/auth:ro
+    depends_on: [worker]
     restart: unless-stopped
 
   worker:
@@ -58,9 +70,11 @@ services:
     volumes:
       - ./deploy/backup-box/worker:/etc/worker:ro
       - worker-state:/state
+      - gateway-auth:/gateway-auth
     restart: unless-stopped
 
 volumes:
   caddy-data:
   controller-data:
   worker-state:
+  gateway-auth:

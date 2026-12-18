@@ -40,6 +40,14 @@ jobs:
         working-directory: packages/${{ matrix.module }}
         run: golangci-lint fmt --diff
 
+      - name: Install restic
+        run: |
+          mkdir -p "$HOME/bin"
+          curl -fsSL "https://github.com/restic/restic/releases/download/v0.19.1/restic_0.19.1_linux_amd64.bz2" \
+            | bunzip2 > "$HOME/bin/restic"
+          chmod +x "$HOME/bin/restic"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
       - name: Test
         working-directory: packages/${{ matrix.module }}
         run: go test ./...
@@ -47,6 +55,32 @@ jobs:
       - name: Build
         working-directory: packages/${{ matrix.module }}
         run: go build ./...
+
+  e2e:
+    name: End to end
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: packages/controller/go.mod
+          cache-dependency-path: |
+            packages/*/go.sum
+            packages/proto/gen/go/go.sum
+
+      - name: Install restic and rclone
+        run: |
+          mkdir -p "$HOME/bin"
+          curl -fsSL "https://github.com/restic/restic/releases/download/v0.19.1/restic_0.19.1_linux_amd64.bz2" \
+            | bunzip2 > "$HOME/bin/restic"
+          chmod +x "$HOME/bin/restic"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          curl -fsSL -o rclone.zip "https://downloads.rclone.org/v1.75.0/rclone-v1.75.0-linux-amd64.zip"
+          unzip -j rclone.zip "*/rclone" -d "$HOME/bin"
+
+      - name: Run
+        run: ./scripts/e2e.sh
 
   sqlc:
     name: sqlc drift

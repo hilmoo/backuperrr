@@ -42,12 +42,18 @@ type AgentModelBase struct {
 	// pending: created, never seen. enrolled: sent its public key, waiting for the worker. ready: credentials delivered. disabled: syncs are rejected.
 	// @gotags: validate:"required"
 	Status DbSchemaAgentStatus `protobuf:"varint,355610639,opt,name=status,proto3,enum=models.v1.DbSchemaAgentStatus" json:"status,omitempty" validate:"required"`
-	// age X25519 recipient the agent sent on enroll.
+	// age public key the agent sent on enroll.
 	// @gotags: validate:"omitempty"
 	PublicKey *string `protobuf:"bytes,294200204,opt,name=public_key,json=publicKey,proto3,oneof" json:"public_key,omitempty" validate:"omitempty"`
 	// Short hash of the public key, printed by the agent at start so the operator can compare.
 	// @gotags: validate:"omitempty"
 	KeyFingerprint *string `protobuf:"bytes,267563260,opt,name=key_fingerprint,json=keyFingerprint,proto3,oneof" json:"key_fingerprint,omitempty" validate:"omitempty"`
+	// When the agent last enrolled with a new key. Null before the first enrollment.
+	// @gotags: validate:"omitempty"
+	EnrolledAt *timestamppb.Timestamp `protobuf:"bytes,166751508,opt,name=enrolled_at,json=enrolledAt,proto3,oneof" json:"enrolled_at,omitempty" validate:"omitempty"`
+	// When the agent last received credentials. Null until provisioned.
+	// @gotags: validate:"omitempty"
+	ReadyAt *timestamppb.Timestamp `protobuf:"bytes,329576370,opt,name=ready_at,json=readyAt,proto3,oneof" json:"ready_at,omitempty" validate:"omitempty"`
 	// When the operator allowed the agent to enroll once more with a new key. Null when not allowed.
 	// @gotags: validate:"omitempty"
 	EnrollmentResetAt *timestamppb.Timestamp `protobuf:"bytes,102952964,opt,name=enrollment_reset_at,json=enrollmentResetAt,proto3,oneof" json:"enrollment_reset_at,omitempty" validate:"omitempty"`
@@ -156,6 +162,20 @@ func (x *AgentModelBase) GetKeyFingerprint() string {
 	return ""
 }
 
+func (x *AgentModelBase) GetEnrolledAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EnrolledAt
+	}
+	return nil
+}
+
+func (x *AgentModelBase) GetReadyAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReadyAt
+	}
+	return nil
+}
+
 func (x *AgentModelBase) GetEnrollmentResetAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.EnrollmentResetAt
@@ -258,38 +278,43 @@ var File_models_v1_agent_model_base_proto protoreflect.FileDescriptor
 
 const file_models_v1_agent_model_base_proto_rawDesc = "" +
 	"\n" +
-	" models/v1/agent_model_base.proto\x12\tmodels.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a'models/v1/agent_model_last_backup.proto\x1a\"models/v1/agent_model_policy.proto\x1a&models/v1/db_schema_agent_status.proto\"\xe6\t\n" +
+	" models/v1/agent_model_base.proto\x12\tmodels.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a'models/v1/agent_model_last_backup.proto\x1a\"models/v1/agent_model_policy.proto\x1a&models/v1/db_schema_agent_status.proto\"\x88\v\n" +
 	"\x0eAgentModelBase\x12\x0f\n" +
 	"\x02id\x18\x9b\x1a \x01(\tR\x02id\x12\x15\n" +
 	"\x04name\x18\x8b\xf5\xcd\x01 \x01(\tR\x04name\x12:\n" +
 	"\x06status\x18\x8f\xe0ȩ\x01 \x01(\x0e2\x1e.models.v1.DbSchemaAgentStatusR\x06status\x12&\n" +
 	"\n" +
 	"public_key\x18\x8cǤ\x8c\x01 \x01(\tH\x00R\tpublicKey\x88\x01\x01\x12/\n" +
-	"\x0fkey_fingerprint\x18\xfc\xe1\xca\x7f \x01(\tH\x01R\x0ekeyFingerprint\x88\x01\x01\x12R\n" +
-	"\x13enrollment_reset_at\x18\x84\xe0\x8b1 \x01(\v2\x1a.google.protobuf.TimestampH\x02R\x11enrollmentResetAt\x88\x01\x01\x128\n" +
-	"\x13credentials_version\x18\x98\xd5\xe4\x9e\x01 \x01(\x05H\x03R\x12credentialsVersion\x88\x01\x01\x12#\n" +
-	"\bhostname\x18\xcd\xc7\xfa\x8e\x01 \x01(\tH\x04R\bhostname\x88\x01\x01\x12+\n" +
-	"\ragent_version\x18\xe2\x9c\xc3\f \x01(\tH\x05R\fagentVersion\x88\x01\x01\x12'\n" +
-	"\vconfig_json\x18ŷ\x9b\b \x01(\tH\x06R\n" +
+	"\x0fkey_fingerprint\x18\xfc\xe1\xca\x7f \x01(\tH\x01R\x0ekeyFingerprint\x88\x01\x01\x12C\n" +
+	"\venrolled_at\x18\x94\xda\xc1O \x01(\v2\x1a.google.protobuf.TimestampH\x02R\n" +
+	"enrolledAt\x88\x01\x01\x12>\n" +
+	"\bready_at\x18\xb2ߓ\x9d\x01 \x01(\v2\x1a.google.protobuf.TimestampH\x03R\areadyAt\x88\x01\x01\x12R\n" +
+	"\x13enrollment_reset_at\x18\x84\xe0\x8b1 \x01(\v2\x1a.google.protobuf.TimestampH\x04R\x11enrollmentResetAt\x88\x01\x01\x128\n" +
+	"\x13credentials_version\x18\x98\xd5\xe4\x9e\x01 \x01(\x05H\x05R\x12credentialsVersion\x88\x01\x01\x12#\n" +
+	"\bhostname\x18\xcd\xc7\xfa\x8e\x01 \x01(\tH\x06R\bhostname\x88\x01\x01\x12+\n" +
+	"\ragent_version\x18\xe2\x9c\xc3\f \x01(\tH\aR\fagentVersion\x88\x01\x01\x12'\n" +
+	"\vconfig_json\x18ŷ\x9b\b \x01(\tH\bR\n" +
 	"configJson\x88\x01\x01\x12'\n" +
-	"\vconfig_hash\x18\xebߖ\b \x01(\tH\aR\n" +
+	"\vconfig_hash\x18\xebߖ\b \x01(\tH\tR\n" +
 	"configHash\x88\x01\x01\x12N\n" +
-	"\x11config_changed_at\x18\xbd\xed\x80E \x01(\v2\x1a.google.protobuf.TimestampH\bR\x0fconfigChangedAt\x88\x01\x01\x12D\n" +
-	"\flast_sync_at\x18\xd4\xe0\xcc- \x01(\v2\x1a.google.protobuf.TimestampH\tR\n" +
+	"\x11config_changed_at\x18\xbd\xed\x80E \x01(\v2\x1a.google.protobuf.TimestampH\n" +
+	"R\x0fconfigChangedAt\x88\x01\x01\x12D\n" +
+	"\flast_sync_at\x18\xd4\xe0\xcc- \x01(\v2\x1a.google.protobuf.TimestampH\vR\n" +
 	"lastSyncAt\x88\x01\x01\x12D\n" +
-	"\vdisabled_at\x18ةŅ\x01 \x01(\v2\x1a.google.protobuf.TimestampH\n" +
-	"R\n" +
+	"\vdisabled_at\x18ةŅ\x01 \x01(\v2\x1a.google.protobuf.TimestampH\fR\n" +
 	"disabledAt\x88\x01\x01\x12=\n" +
 	"\n" +
 	"created_at\x18\xecю\x8d\x01 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x127\n" +
 	"\x06policy\x18ϵ\xc9\xd4\x01 \x01(\v2\x1b.models.v1.AgentModelPolicyR\x06policy\x12I\n" +
-	"\vlast_backup\x18\x8dח\xda\x01 \x01(\v2\x1f.models.v1.AgentModelLastBackupH\vR\n" +
+	"\vlast_backup\x18\x8dח\xda\x01 \x01(\v2\x1f.models.v1.AgentModelLastBackupH\rR\n" +
 	"lastBackup\x88\x01\x01\x12'\n" +
-	"\vopen_alerts\x18՛\xf1\x0e \x01(\x05H\fR\n" +
+	"\vopen_alerts\x18՛\xf1\x0e \x01(\x05H\x0eR\n" +
 	"openAlerts\x88\x01\x01\x124\n" +
 	"\x14recovery_kit_pending\x18\xfc\x80\x81\xf5\x01 \x01(\bR\x12recoveryKitPendingB\r\n" +
 	"\v_public_keyB\x12\n" +
-	"\x10_key_fingerprintB\x16\n" +
+	"\x10_key_fingerprintB\x0e\n" +
+	"\f_enrolled_atB\v\n" +
+	"\t_ready_atB\x16\n" +
 	"\x14_enrollment_reset_atB\x16\n" +
 	"\x14_credentials_versionB\v\n" +
 	"\t_hostnameB\x10\n" +
@@ -323,19 +348,21 @@ var file_models_v1_agent_model_base_proto_goTypes = []any{
 	(*AgentModelLastBackup)(nil),  // 4: models.v1.AgentModelLastBackup
 }
 var file_models_v1_agent_model_base_proto_depIdxs = []int32{
-	1, // 0: models.v1.AgentModelBase.status:type_name -> models.v1.DbSchemaAgentStatus
-	2, // 1: models.v1.AgentModelBase.enrollment_reset_at:type_name -> google.protobuf.Timestamp
-	2, // 2: models.v1.AgentModelBase.config_changed_at:type_name -> google.protobuf.Timestamp
-	2, // 3: models.v1.AgentModelBase.last_sync_at:type_name -> google.protobuf.Timestamp
-	2, // 4: models.v1.AgentModelBase.disabled_at:type_name -> google.protobuf.Timestamp
-	2, // 5: models.v1.AgentModelBase.created_at:type_name -> google.protobuf.Timestamp
-	3, // 6: models.v1.AgentModelBase.policy:type_name -> models.v1.AgentModelPolicy
-	4, // 7: models.v1.AgentModelBase.last_backup:type_name -> models.v1.AgentModelLastBackup
-	8, // [8:8] is the sub-list for method output_type
-	8, // [8:8] is the sub-list for method input_type
-	8, // [8:8] is the sub-list for extension type_name
-	8, // [8:8] is the sub-list for extension extendee
-	0, // [0:8] is the sub-list for field type_name
+	1,  // 0: models.v1.AgentModelBase.status:type_name -> models.v1.DbSchemaAgentStatus
+	2,  // 1: models.v1.AgentModelBase.enrolled_at:type_name -> google.protobuf.Timestamp
+	2,  // 2: models.v1.AgentModelBase.ready_at:type_name -> google.protobuf.Timestamp
+	2,  // 3: models.v1.AgentModelBase.enrollment_reset_at:type_name -> google.protobuf.Timestamp
+	2,  // 4: models.v1.AgentModelBase.config_changed_at:type_name -> google.protobuf.Timestamp
+	2,  // 5: models.v1.AgentModelBase.last_sync_at:type_name -> google.protobuf.Timestamp
+	2,  // 6: models.v1.AgentModelBase.disabled_at:type_name -> google.protobuf.Timestamp
+	2,  // 7: models.v1.AgentModelBase.created_at:type_name -> google.protobuf.Timestamp
+	3,  // 8: models.v1.AgentModelBase.policy:type_name -> models.v1.AgentModelPolicy
+	4,  // 9: models.v1.AgentModelBase.last_backup:type_name -> models.v1.AgentModelLastBackup
+	10, // [10:10] is the sub-list for method output_type
+	10, // [10:10] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_models_v1_agent_model_base_proto_init() }

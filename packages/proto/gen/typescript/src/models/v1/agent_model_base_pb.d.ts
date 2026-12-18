@@ -52,7 +52,7 @@ export declare type AgentModelBase = Message<"models.v1.AgentModelBase"> & {
   status: DbSchemaAgentStatus;
 
   /**
-   * age X25519 recipient the agent sent on enroll.
+   * age public key the agent sent on enroll.
    * @gotags: validate:"omitempty"
    *
    * @generated from field: optional string public_key = 294200204;
@@ -66,6 +66,22 @@ export declare type AgentModelBase = Message<"models.v1.AgentModelBase"> & {
    * @generated from field: optional string key_fingerprint = 267563260;
    */
   keyFingerprint?: string | undefined;
+
+  /**
+   * When the agent last enrolled with a new key. Null before the first enrollment.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: optional google.protobuf.Timestamp enrolled_at = 166751508;
+   */
+  enrolledAt?: Timestamp | undefined;
+
+  /**
+   * When the agent last received credentials. Null until provisioned.
+   * @gotags: validate:"omitempty"
+   *
+   * @generated from field: optional google.protobuf.Timestamp ready_at = 329576370;
+   */
+  readyAt?: Timestamp | undefined;
 
   /**
    * When the operator allowed the agent to enroll once more with a new key. Null when not allowed.

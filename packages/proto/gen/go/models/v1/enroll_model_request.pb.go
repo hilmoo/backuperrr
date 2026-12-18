@@ -32,7 +32,7 @@ const (
 
 type EnrollModelRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// age X25519 recipient of the agent's identity.
+	// age public key of the agent's identity.
 	// @gotags: validate:"required"
 	PublicKey string `protobuf:"bytes,294200204,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty" validate:"required"`
 	// Host name of the machine the agent runs on.

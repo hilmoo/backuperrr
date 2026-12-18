@@ -12,8 +12,8 @@ export const agents = sqliteTable("agents", {
   status: text("status", { enum: ["pending", "enrolled", "ready", "disabled"] })
     .notNull()
     .default("pending"),
-  // age X25519 recipient the agent sent on enroll.
-  // @example "age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p"
+  // age public key the agent sent on enroll.
+  // @example "age1pq1..."
   publicKey: text("public_key"),
   // Short hash of the public key, printed by the agent at start so the operator can compare.
   // @example "ab12cd34ef56"

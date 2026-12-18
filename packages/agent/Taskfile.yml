@@ -18,7 +18,7 @@ tasks:
       --stop-timeout 15s
       --shell sh
       --
-      "go build -o ./.bin/agent ./cmd && exec ./.bin/agent"
+      "go build -o ./.bin/agent ./cmd && exec ./.bin/agent run"
 
   build:
     desc: Build the agent binary

@@ -1,17 +1,27 @@
-# One agent per app, in the app's namespace, with the app's volume mounted read-only.
-# No Service, no Ingress, no Kubernetes API access. Apply the Secret from `backupctl app add` first.
+# Example: an agent for Vaultwarden in its own namespace, with the app's volume mounted read-only.
+# No Service, no Ingress, no Kubernetes API access. Create the agent in the UI first, then:
+#   kubectl -n vaultwarden create secret generic backup-agent \
+#     --from-literal=AGENT_CONTROLLER_URL=https://backup.example.com/api --from-literal=AGENT_TOKEN=...
+# The agent enrolls by itself; the worker provisions its repo and gateway login.
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: backup-agent-manifest
+  name: backup-agent-config
   namespace: vaultwarden
 data:
-  manifest.yaml: |
-    app: vaultwarden
-    driver: vaultwarden
+  agent.yaml: |
     schedule: "15 * * * *"
-    vaultwarden:
-      data_dir: /data
+    restore_dir: /restore
+    sources:
+      # Following Vaultwarden's backup guide: a consistent database copy first, then the files.
+      - name: db
+        driver: sqlite
+        sqlite: { path: /data/db.sqlite3 }
+      - name: files
+        driver: files
+        files:
+          paths: [/data/attachments, /data/sends, /data/config.json, /data/rsa_key.pem]
+          excludes: [/data/icon_cache]
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -41,12 +51,9 @@ spec:
         fsGroup: 1000
       containers:
         - name: agent
-          image: registry.example.com/backup-agent:0.1.0
+          image: registry.example.com/backuperrr-agent:0.1.0
+          args: [run]
           envFrom: [{ secretRef: { name: backup-agent } }]
-          env:
-            - { name: AGENT_MANIFEST, value: /etc/backup-agent/manifest.yaml }
-            # restic's cache lives on the state volume, since the root filesystem is read-only
-            - { name: RESTIC_CACHE_DIR, value: /state/restic-cache }
           securityContext:
             readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
@@ -55,7 +62,8 @@ spec:
             - { name: data, mountPath: /data, readOnly: true }
             - { name: staging, mountPath: /staging }
             - { name: state, mountPath: /state }
-            - { name: manifest, mountPath: /etc/backup-agent, readOnly: true }
+            - { name: restore, mountPath: /restore }
+            - { name: config, mountPath: /etc/backup-agent, readOnly: true }
       volumes:
         - name: data
           persistentVolumeClaim: { claimName: vaultwarden-data }
@@ -63,8 +71,10 @@ spec:
           emptyDir: {}
         - name: state
           persistentVolumeClaim: { claimName: backup-agent-state }
-        - name: manifest
-          configMap: { name: backup-agent-manifest }
+        - name: restore
+          emptyDir: {}
+        - name: config
+          configMap: { name: backup-agent-config }
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

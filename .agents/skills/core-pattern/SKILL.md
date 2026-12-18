@@ -12,9 +12,12 @@ follows the same layering, error flow, and wiring described here.
 > **SQLite note.** The `references/` files were written for the Postgres template. When they
 > show pgx, read: `pgx.ErrNoRows` → `sql.ErrNoRows`, `pgxpool.Pool` → `*sql.DB` (`helper.HandlerParams.DB`),
 > `$1` → `sqlc.arg(name)`, `NOW()` → a `now` unix-seconds argument, `uuid.UUID` ids → `string`
-> UUIDv7 from `uuid.NewV7()`, and `UserIDFromContext` → `PrincipalFromContext` / `AgentAppIDFromContext`.
-> Features: `auth` (admin login), `app`, `run`, `alert` (controller spec), `agent` (agent spec),
-> `worker` (worker spec). `app` is the reference for a feature with transactions.
+> UUIDv7 from `uuid.NewV7()`, and `UserIDFromContext` → `PrincipalFromContext` / `AgentIDFromContext`.
+> Features: `auth` (admin login), `agent`, `run`, `command`, `snapshot`, `alert`, `system`
+> (controller spec), `agentsync` (agent spec), `worker` (worker spec). `agent` is the reference for a
+> feature with transactions. Alerts are written through `helper.OpenAlert` / `helper.ResolveAlert`
+> inside the caller's transaction; background checks live in `internal/checker`, notifications in
+> `internal/notify`.
 
 ## Stack
 
@@ -27,7 +30,7 @@ follows the same layering, error flow, and wiring described here.
 | Schema | Migrations in `internal/db/migration/migrations` (authored from `migration/` with drizzle) |
 | Errors | Plain Go errors + feature sentinels → `*connectx.Error` → `connectx.ConnectError` |
 | Logging | `*slog.Logger`; request/error logging is done once by the `mlog.ConnectLogger` interceptor |
-| Auth | `helper.NewAuthInterceptor` + per-procedure `helper.AccessPolicy`. Levels: `AccessAdmin` (default: admin session cookie or `ADMIN_TOKEN` bearer), `AccessPublic`, `AccessAgent` (per-app agent token, app id via `helper.AgentAppIDFromContext`), `AccessWorker` (`WORKER_TOKEN`). |
+| Auth | `helper.NewAuthInterceptor` + per-procedure `helper.AccessPolicy`. Levels: `AccessAdmin` (default: admin session cookie or `ADMIN_TOKEN` bearer), `AccessPublic`, `AccessAgent` (an agent token; the agent id via `helper.AgentIDFromContext`), `AccessWorker` (`WORKER_TOKEN`). |
 
 ## Directory Layout
 

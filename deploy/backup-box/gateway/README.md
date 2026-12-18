@@ -1,5 +1,8 @@
-Put two files here (both gitignored):
+Put one file here (gitignored):
 
-- `htpasswd`: one line per app, appended from `backupctl app add` output (`htpasswd.line`).
-- `rclone.conf`: the S3 remote. Its key may write and delete only under `locks/`; with bucket
-  versioning on, it must not delete old versions, so a hacked gateway cannot destroy the S3 copy.
+- `rclone.conf`: the remote named in `GATEWAY_REMOTE`. Its key should not be able to delete:
+  agents can only append, and with bucket versioning on, a hacked gateway cannot destroy the
+  storage copy. (restic's append-only REST mode still needs to write and delete under `locks/`.)
+
+The logins are not here: the worker writes them into the `gateway-auth` volume, one per agent,
+and the gateway reads it read-only.

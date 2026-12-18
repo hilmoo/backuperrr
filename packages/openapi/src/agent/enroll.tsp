@@ -6,7 +6,7 @@ namespace EnrollModel;
 
 @doc("An agent's first contact: its public key, so the worker can seal credentials to it.")
 model Request {
-  @doc("age X25519 recipient of the agent's identity.")
+  @doc("age public key of the agent's identity.")
   @example("age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p")
   publicKey: string;
 

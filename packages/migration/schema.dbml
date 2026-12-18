@@ -3,7 +3,7 @@ Table "agents" {
   "name" text [not null, unique, note: 'Agent name. Also the restic repo folder and the gateway login.']
   "token_hash" text [not null, unique, note: 'Hash of the token the agent presents on enroll and sync.']
   "status" text [not null, default: 'pending', note: 'pending: created, never seen. enrolled: sent its public key, waiting for the worker. ready: credentials delivered. disabled: syncs are rejected.']
-  "public_key" text [note: 'age X25519 recipient the agent sent on enroll.']
+  "public_key" text [note: 'age public key the agent sent on enroll.']
   "key_fingerprint" text [note: 'Short hash of the public key, printed by the agent at start so the operator can compare.']
   "enrolled_at" integer [note: 'When the agent last enrolled with a new key. Null before the first enrollment.']
   "ready_at" integer [note: 'When the agent last received credentials. Null until provisioned.']

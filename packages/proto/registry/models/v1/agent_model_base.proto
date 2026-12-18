@@ -32,13 +32,21 @@ message AgentModelBase {
   // @gotags: validate:"required"
   DbSchemaAgentStatus status = 355610639;
 
-  // age X25519 recipient the agent sent on enroll.
+  // age public key the agent sent on enroll.
   // @gotags: validate:"omitempty"
   optional string public_key = 294200204;
 
   // Short hash of the public key, printed by the agent at start so the operator can compare.
   // @gotags: validate:"omitempty"
   optional string key_fingerprint = 267563260;
+
+  // When the agent last enrolled with a new key. Null before the first enrollment.
+  // @gotags: validate:"omitempty"
+  optional google.protobuf.Timestamp enrolled_at = 166751508;
+
+  // When the agent last received credentials. Null until provisioned.
+  // @gotags: validate:"omitempty"
+  optional google.protobuf.Timestamp ready_at = 329576370;
 
   // When the operator allowed the agent to enroll once more with a new key. Null when not allowed.
   // @gotags: validate:"omitempty"

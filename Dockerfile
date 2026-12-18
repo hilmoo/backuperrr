@@ -1,8 +1,9 @@
 # syntax=docker/dockerfile:1
 #
-# Targets: controller, worker, agent. Build one with `docker build --target <name> .`
-# Each app still ships its own agent image holding only the tools its driver needs; add a target
-# per driver (e.g. agent-postgres with pg_dump matching the server's major version).
+# Targets: controller, worker, agent. Build one with `docker build --target <name> .`, and stamp
+# versions with `--build-arg VERSION=...`. The agent image holds the generic drivers (files,
+# sqlite, command) and restic; an image for a command source that needs more tools (pg_dump
+# matching the server's major version, ...) builds FROM agent.
 
 ARG NODE_VERSION=24
 ARG GO_VERSION=1.27
@@ -46,12 +47,15 @@ COPY packages/worker packages/worker
 COPY packages/backupctl packages/backupctl
 
 FROM go-src AS controller-build
+ARG VERSION=dev
 # The committed placeholder dist must not shadow the real build for go:embed.
 RUN rm -rf packages/controller/internal/app/dist
 COPY --from=frontend /src/packages/frontend/dist packages/controller/internal/app/dist
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/controller ./packages/controller/cmd && \
+    CGO_ENABLED=0 go build -trimpath \
+      -ldflags="-s -w -X backuperrr/controller/internal/buildinfo.Version=${VERSION}" \
+      -o /out/controller ./packages/controller/cmd && \
     mkdir -p /out/data
 
 FROM go-src AS go-build
@@ -59,7 +63,8 @@ ARG VERSION=dev
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/agent ./packages/agent/cmd && \
-    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/worker ./packages/worker/cmd
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/worker ./packages/worker/cmd && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/backupctl ./packages/backupctl/cmd
 
 FROM rclone/rclone:${RCLONE_VERSION} AS rclone
 FROM restic/restic:${RESTIC_VERSION} AS restic
@@ -81,10 +86,17 @@ CMD ["serve"]
 FROM restic AS worker
 COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/rclone
 COPY --from=go-build /out/worker /usr/local/bin/backup-worker
+COPY --from=go-build /out/backupctl /usr/local/bin/backupctl
+RUN mkdir -p /state /gateway-auth && chown 1000:1000 /state /gateway-auth
 USER 1000:1000
+ENV WORKER_SCRATCH_DIR=/state/scratch
 ENTRYPOINT ["/usr/local/bin/backup-worker"]
+CMD ["run"]
 
 FROM restic AS agent
 COPY --from=go-build /out/agent /usr/local/bin/backup-agent
+RUN mkdir -p /state /staging /restore && chown 1000:1000 /state /staging /restore && chmod 0700 /state
 USER 1000:1000
+VOLUME ["/state", "/staging"]
 ENTRYPOINT ["/usr/local/bin/backup-agent"]
+CMD ["run"]

@@ -58,16 +58,26 @@ tasks:
       - zellij attach dev
 
   dev:seed:
-    desc: Create the dev SQLite schema, the dev restic repo on the gateway and the `dev` app in the controller (controller must be running)
+    desc: Create the dev keys, push the SQLite schema and create agent `dev`, writing its token into .env (controller must be running)
     cmds:
-      - mkdir -p data/sample data/worker data/gateway
+      - mkdir -p data/sample data/worker data/gateway data/gateway-auth data/agent
+      - touch data/gateway-auth/htpasswd
       - task: migration:push
-      - restic init 2>/dev/null || echo "repo already initialised"
+      - test -f data/operator.key || go run ./packages/backupctl/cmd keygen --out data/operator.key --pub data/operator.pub
+      - test -f data/worker/identity.age || go run ./packages/backupctl/cmd keygen --out data/worker/identity.age
       - |
-        curl -sf -X POST "${AGENT_CONTROLLER_URL}/services.controller.v1.AppService/AppCreate" \
-          -H "Authorization: Bearer ${ADMIN_TOKEN}" -H 'Content-Type: application/json' \
-          -d "{\"name\":\"dev\",\"tokenHash\":\"$(printf %s "${AGENT_TOKEN}" | sha256sum | cut -d' ' -f1)\",\"schedule\":\"*/15 * * * *\",\"maxAgeSeconds\":3600}" \
-          || echo "app dev already exists (or the controller is not running: start it with 'task controller')"
+        if grep -q "^AGENT_TOKEN=..*" .env; then
+          echo "AGENT_TOKEN is already set in .env; delete it to create agent dev again"
+        else
+          token=$(go run ./packages/backupctl/cmd --controller-url "${AGENT_CONTROLLER_URL}" agent create dev --schedule "*/15 * * * *" --max-age 1h --token-only) \
+            && sed -i "s|^AGENT_TOKEN=.*|AGENT_TOKEN=${token}|" .env \
+            && echo "created agent dev; AGENT_TOKEN written to .env"
+        fi
+
+  e2e:
+    desc: End-to-end check on this machine (controller, gateway, worker, agent; needs restic, rclone, jq)
+    cmds:
+      - ./scripts/e2e.sh
 
   lint:
     desc: Lint every Go module and the frontend

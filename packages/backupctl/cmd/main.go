@@ -46,6 +46,15 @@ func run() int {
 				},
 				Action: agentCreate,
 			}}},
+			{
+				Name:  "keygen",
+				Usage: "Create an age key pair (post-quantum hybrid) for the operator or the worker",
+				Flags: []cli.Flag{
+					&cli.StringFlag{Name: "out", Required: true, Usage: "private key file to create (mode 0600)"},
+					&cli.StringFlag{Name: "pub", Usage: "also write the public key to this file"},
+				},
+				Action: keygen,
+			},
 			{Name: "recovery", Usage: "Recovery kits", Commands: []*cli.Command{{
 				Name:      "open",
 				Usage:     "Decrypt a recovery kit with your operator key and print plain restic commands",
@@ -132,4 +141,23 @@ func recoveryOpen(_ context.Context, cmd *cli.Command) error {
 
 func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+func keygen(_ context.Context, cmd *cli.Command) error {
+	out := cmd.String("out")
+	if _, err := os.Stat(out); err == nil {
+		return fmt.Errorf("%s exists; refusing to overwrite a key", out)
+	}
+	id, _, err := seal.LoadOrCreateHybrid(out)
+	if err != nil {
+		return err
+	}
+	pub := id.Recipient().String()
+	if p := cmd.String("pub"); p != "" {
+		if err = os.WriteFile(p, []byte(pub+"\n"), 0o644); err != nil { //nolint:gosec // a public key
+			return err
+		}
+	}
+	fmt.Fprintln(cmd.Root().Writer, pub)
+	return nil
 }

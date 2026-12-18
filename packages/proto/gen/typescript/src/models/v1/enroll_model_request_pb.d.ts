@@ -24,7 +24,7 @@ export declare const file_models_v1_enroll_model_request: GenFile;
  */
 export declare type EnrollModelRequest = Message<"models.v1.EnrollModelRequest"> & {
   /**
-   * age X25519 recipient of the agent's identity.
+   * age public key of the agent's identity.
    * @gotags: validate:"required"
    *
    * @generated from field: string public_key = 294200204;

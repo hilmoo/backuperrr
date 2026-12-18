@@ -345,7 +345,7 @@
         "type": "object",
         "properties": {
           "publicKey": {
-            "description": "age X25519 recipient of the agent's identity.",
+            "description": "age public key of the agent's identity.",
             "type": "string",
             "example": "age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p",
             "x-protoforge-extra-tags": {

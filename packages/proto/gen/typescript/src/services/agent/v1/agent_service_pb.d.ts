@@ -32,7 +32,7 @@ export declare const file_services_agent_v1_agent_service: GenFile;
  */
 export declare type AgentEnrollRequest = Message<"services.agent.v1.AgentEnrollRequest"> & {
   /**
-   * age X25519 recipient of the agent's identity.
+   * age public key of the agent's identity.
    * @gotags: validate:"required"
    *
    * @generated from field: string public_key = 294200204;

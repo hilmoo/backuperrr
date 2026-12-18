@@ -16,7 +16,7 @@ option go_package = "proto/models/v1;modelsv1";
 
 message EnrollModelRequest {
 
-  // age X25519 recipient of the agent's identity.
+  // age public key of the agent's identity.
   // @gotags: validate:"required"
   string public_key = 294200204;
 

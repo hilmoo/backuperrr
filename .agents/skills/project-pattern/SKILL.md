@@ -9,14 +9,17 @@ A backup system built on restic and rclone. The design doc is
 `Backup system architecture restic + rclone.pdf` at the repo root; read it before changing
 how the parts talk to each other. Short version:
 
-- Each app in k3s runs its own **agent** that can add backups but never delete them. It
-  owns its schedule, syncs with the controller every 30s (`AgentSync`), and sends restic
-  data to the **gateway** (`rclone serve restic --append-only`, no custom code).
-- The **controller** (web UI + API, SQLite) holds policies, run history and alerts. It
-  never sees repo passwords and cannot run code on agents (commands are a fixed enum).
-- The **worker** (no listening port) is the only part that deletes: first-seen retention,
-  prune, check, second copy. It reports to the controller (`WorkerReport`).
-- **backupctl** runs on the operator's laptop and creates secrets for a new app.
+- An **agent** is created in the UI and started anywhere with a token and the controller URL.
+  It makes its own age key, enrolls (`AgentEnroll`), owns its schedule, syncs every 30s
+  (`AgentSync`) and sends restic data to the **gateway** (`rclone serve restic --append-only`,
+  no custom code). What it reads and runs lives only in its local `agent.yaml`.
+- The **controller** (web UI + API, SQLite) holds agents, policies, commands, runs, snapshots
+  and alerts, runs the checker and sends notifications. It never sees a repo password (only
+  age ciphertext) and cannot run code on agents (commands are a fixed enum).
+- The **worker** (no listening port) is the only part that deletes and the key authority: it
+  provisions repos, passwords and gateway logins, applies first-seen retention with persistent
+  holds, prunes, checks, copies and drills. It talks to the controller through `WorkerSync`.
+- **backupctl** runs on the operator's laptop: `keygen`, `agent create`, `recovery open`.
 
 For the controller's Go layering (handler → service → repository, errors, Deps/Provide
 wiring), load the **core-pattern** skill. For the React layering, load
@@ -27,15 +30,16 @@ parts that cross packages.
 
 ```
 packages/controller/      Go: Connect RPC server, sqlc on SQLite, embeds the built SPA (module backuperrr/controller)
-packages/agent/           Go: agent core + drivers (files, vaultwarden), cron, on-disk state (backuperrr/agent)
+packages/agent/           Go: lifecycle engine, drivers (files, sqlite, command), enrollment, CLI (backuperrr/agent)
 packages/worker/          Go: first-seen retention, prune/check/copy jobs, reports (backuperrr/worker)
-packages/backupctl/       Go: operator CLI, `app add` (backuperrr/backupctl)
+packages/backupctl/       Go: operator CLI: keygen, agent create, recovery open (backuperrr/backupctl)
 packages/pkg/             Go: code shared by the binaries: restic wrapper, token hashing, bearer HTTP client (backuperrr/pkg)
 packages/frontend/        Vite + React app for the controller UI
 packages/migration/       Drizzle SQLite schema: source of truth for the controller's tables
 packages/openapi/         TypeSpec: three specs (controller, agent, worker) -> *.openapi.json
 packages/proto/         Generated .proto registry + Go module ("proto") + TS package ("proto")
-deploy/      backup-box Caddyfile and secrets layout, k8s agent manifest example
+deploy/      backup-box setup and secrets layout; agent examples (compose, k8s)
+scripts/     protoforge shim, kill-orphans.sh, e2e.sh (`task e2e`)
 scripts/     protoforge shim, kill-orphans.sh
 ```
 
@@ -50,7 +54,7 @@ All Go modules are in `go.work` and share the root `.golangci.yml`.
 | `packages/controller/internal/features/<feature>/`            | Handler, service, repository, errors, access policy                                   |
 | `packages/controller/internal/app/handler.go`                 | `RegisterConnect`: Provide each feature, register its handler, merge access policies  |
 | `packages/controller/internal/helper/auth.go`                 | Access levels: admin (default), public, agent, worker                                 |
-| `packages/agent/internal/driver/`                             | `Driver` interface; one package per app type                                          |
+| `packages/agent/internal/lifecycle/`                          | `Source` contract and the backup/restore engine; drivers in `internal/driver/<name>`                    |
 | `packages/worker/internal/retention/`                         | First-seen retention and skew detection (pure, unit-tested)                           |
 | `packages/pkg/restic/`                                        | `restic ... --json` runner used by agent, worker and backupctl                        |
 
@@ -64,9 +68,9 @@ Pick one singular feature name and use it in every layer:
 | Query file                                   | singular entity                 | `queries/run.sql`                                     |
 | TypeSpec folder, Go package, frontend folder | feature name                    | `packages/openapi/src/controller/run`, `features/run` |
 | Connect service                              | `<Feature>Service`              | `RunService`                                          |
-| RPC / route                                  | `<Feature><Op>` (feature first) | `RunList`, `AppPolicyUpdate`                          |
+| RPC / route                                  | `<Feature><Op>` (feature first) | `RunList`, `AgentPolicyUpdate`                          |
 
-Query names in `.sql` are verb-first (`ListRunsByApp`, `InsertRunIgnoringDuplicate`).
+Query names in `.sql` are verb-first (`ListRunsByAgent`, `InsertRunIgnoringDuplicate`).
 
 Root tooling: `Taskfile.yml` (+ one per package, Go modules share `.task/go-common.yml`),
 `protoforge.yaml` (generation pipeline), `.task/protoforge.yml` (vendored protoforge tasks),
@@ -125,12 +129,12 @@ for production databases only; the controller image runs `migrate up` on start
 
 - `task controller` (`:8080`, serves `/api` and proxies Vite), `task frontend` (`:3000`),
   `task agent`, `task worker`. `task dev` runs all four in zellij.
-- The devcontainer runs an append-only rclone gateway on `:8321` (login `dev`/`dev`, repo
-  `/dev/`), storing into `data/gateway/`. The dev worker opens `data/gateway/dev` directly,
-  the way the real worker opens the bucket.
-- `task dev:seed` (controller running) pushes the schema, runs `restic init` on the dev repo
-  and registers app `dev` with `AGENT_TOKEN` from `.env`.
-- `task backupctl -- app add <name>` runs the operator CLI.
+- The devcontainer runs an append-only rclone gateway on `:8321` that reads its logins from
+  `data/gateway-auth/htpasswd` and stores into `data/gateway/`. The dev worker provisions
+  `data/gateway/<agent>` and the login, the way the real worker uses the bucket.
+- `task dev:seed` (controller running) pushes the schema, creates `data/operator.key` and the
+  worker key, and creates agent `dev`, writing its token into `.env`.
+- `task backupctl -- <command>` runs the operator CLI; `task e2e` runs the whole flow.
 
 **Checks:** `task <module>:lint`, `:lint:check`, `:fmt`, `:fmt:check`, `:test`, `:compile`
 for every Go module; `task frontend:<x>`; `pnpm --filter frontend typecheck`.
@@ -154,14 +158,16 @@ Root shortcuts: `task lint`, `task test`, `task build`.
 
 Agent- or worker-facing endpoints go in `packages/openapi/src/agent` or `packages/openapi/src/worker`, get an
 `Access` entry (`helper.AccessAgent` / `helper.AccessWorker`) in their feature package, and
-their client side lives in `packages/agent/internal/syncer` or `packages/worker/internal/report`.
+their client side lives in `packages/agent/internal/syncer` or `packages/worker/internal/syncer`.
 
 ## Adding an agent driver
 
-Implement `driver.Driver` in `packages/agent/internal/driver/<name>/` (Prepare writes a consistent
-copy to staging, Verify proves it, Restore is for the restore Job), add a manifest section in
-`packages/agent/internal/manifest`, wire it in `packages/agent/cmd/main.go` `newDriver`, and add a Dockerfile
-target if the driver needs extra tools (e.g. `pg_dump` matching the server's major version).
+Implement `lifecycle.Source` in `packages/agent/internal/driver/<name>/`: embed `lifecycle.Base`
+and override what you need (PreBackup writes a consistent copy to the fixed staging path, Verify
+proves it, VerifyRestore checks a restored copy, PostRestore puts it in place). `New(decode)`
+decodes the source's `<name>:` section of agent.yaml strictly. Register it in
+`packages/agent/cmd/main.go` `drivers()`, implement `lifecycle.LivePaths` if it reads live data,
+and prefer the generic `command` driver when a tool (e.g. `pg_dump`) does the work.
 
 ## Before finishing
 

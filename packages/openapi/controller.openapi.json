@@ -1578,9 +1578,9 @@
             }
           },
           "publicKey": {
-            "description": "age X25519 recipient the agent sent on enroll.",
+            "description": "age public key the agent sent on enroll.",
             "type": "string",
-            "example": "age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p",
+            "example": "age1pq1...",
             "x-protoforge-extra-tags": {
               "validate": "omitempty"
             }
@@ -1589,6 +1589,22 @@
             "description": "Short hash of the public key, printed by the agent at start so the operator can compare.",
             "type": "string",
             "example": "ab12cd34ef56",
+            "x-protoforge-extra-tags": {
+              "validate": "omitempty"
+            }
+          },
+          "enrolledAt": {
+            "description": "When the agent last enrolled with a new key. Null before the first enrollment.",
+            "type": "string",
+            "format": "date-time",
+            "x-protoforge-extra-tags": {
+              "validate": "omitempty"
+            }
+          },
+          "readyAt": {
+            "description": "When the agent last received credentials. Null until provisioned.",
+            "type": "string",
+            "format": "date-time",
             "x-protoforge-extra-tags": {
               "validate": "omitempty"
             }

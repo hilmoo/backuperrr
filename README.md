@@ -1,47 +1,64 @@
 # backuperrr
 
-Backups for a small k3s homelab, built on [restic](https://restic.net) and
-[rclone](https://rclone.org). The design is in
-[`Backup system architecture restic + rclone.pdf`](./Backup%20system%20architecture%20restic%20+%20rclone.pdf).
+Backups built on [restic](https://restic.net) and [rclone](https://rclone.org). Create an agent
+in the web UI, start it anywhere with a token and the controller URL, and manage it from the UI:
+run a backup, cancel, restore, watch runs, snapshots and alerts. The design is in
+[`Backup system architecture restic + rclone.pdf`](./Backup%20system%20architecture%20restic%20+%20rclone.pdf)
+and [`plans/`](./plans).
 
 ```
-k3s                               backup box (outside k3s)
-┌──────────────┐  AgentSync   ┌──────────────────────────┐
-│ agent per app├─────────────►│ controller  (SQLite, UI) │◄── WorkerReport ──┐
-│ (cron, queue)│              └──────────────────────────┘                   │
-│              │  restic data ┌──────────────────────────┐  add only  ┌──────┴─────┐
-│              ├─────────────►│ gateway  rclone serve    ├──────────► │ S3 bucket  │
-└──────────────┘              │ restic --append-only     │            └──────▲─────┘
-                              └──────────────────────────┘   prune, verify   │
-                              ┌──────────────────────────┐───────────────────┘
-                              │ worker (no port)          │── restic copy ──► cloud drive
-                              └──────────────────────────┘
+any host                              backup box
+┌────────────────────┐  AgentEnroll  ┌──────────────────────────┐
+│ agent              ├──AgentSync───►│ controller (SQLite, UI)  │◄── WorkerSync ──┐
+│ agent.yaml: what   │               │ alerts, notifications    │                 │
+│ to read and run    │ restic data   └──────────────────────────┘                 │
+│ (cron, queue, key) ├──────────────►┌──────────────────────────┐ add only ┌──────┴──────┐
+└────────────────────┘               │ gateway: rclone serve    ├─────────►│  storage    │
+                                     │ restic --append-only     │          └──────▲──────┘
+                                     └──────────────────────────┘ prune, check,  │
+                                     ┌──────────────────────────┐ provision      │
+                                     │ worker (no port)         ├────────────────┘
+                                     └──────────────────────────┘── restic copy ──► second copy
 ```
 
-Agents can add backups but never delete them. Only the worker deletes, and it picks what
-to delete from the time it **first saw** each snapshot, not the client-chosen snapshot
-date. Restic's format is untouched, so plain `restic` restores everything if this system is gone.
+- **Agents can add backups but never delete them.** Only the worker deletes, and it picks what to
+  delete from the time it **first saw** each snapshot, not the client-chosen date. A snapshot
+  that appears backdated stops pruning for that agent until someone clears the hold on the
+  backup box.
+- **The controller never holds a repo password.** A new agent makes its own age key pair and
+  enrolls with the public key. The worker creates the repo, the passwords and the gateway login,
+  and seals the agent's share to the agent's key and a recovery kit to the operator's key. The
+  controller only relays ciphertext.
+- **The controller decides when, the host decides what.** Sources and hooks live in the agent's
+  local `agent.yaml`; the UI shows them read-only. A UI restore writes only into the agent's
+  restore directory; an in-place restore is a CLI command on the host.
+- **Failures are loud.** One alert per agent and condition, auto-resolved, sent through a webhook
+  and/or SMTP, with reminders. A silent agent, a silent worker, a failed run, a stale repo and a
+  sudden jump in changed files (ransomware) each raise one.
+- Restic's format is untouched, so plain `restic` restores everything if this system is gone.
 
 ## Project map
 
 ```
-packages/controller/      Go: Connect RPC API + embedded web UI, SQLite via sqlc
-packages/agent/           Go: agent core, drivers (files, vaultwarden), cron, on-disk report queue
-packages/worker/          Go: first-seen retention, prune, check, second copy, freshness alerts
-packages/backupctl/       Go: operator CLI (`app add <name>`)
-packages/pkg/             Go: shared restic wrapper, token hashing, bearer HTTP client
-packages/frontend/        React UI for the controller (Vite, TanStack, Mantine)
-packages/migration/       Drizzle SQLite schema, the source of truth for the controller's tables
-packages/openapi/         TypeSpec contracts: controller, agent and worker specs
-packages/proto/           Generated protobuf + Go/TS clients
-deploy/      Backup-box Caddyfile and secrets layout, k8s agent manifest
+packages/controller/  Go: Connect RPC API + embedded web UI, SQLite via sqlc, checker, notifier
+packages/agent/       Go: lifecycle engine, drivers (files, sqlite, command), enrollment, CLI
+packages/worker/      Go: provisioning, first-seen retention, holds, prune/check/copy, drills, CLI
+packages/backupctl/   Go: operator CLI on your laptop (keygen, agent create, recovery open)
+packages/pkg/         Go: shared restic wrapper, age sealing, token hashing, bearer HTTP client
+packages/frontend/    React UI for the controller (Vite, TanStack, Mantine)
+packages/migration/   Drizzle SQLite schema, the source of truth for the controller's tables
+packages/openapi/     TypeSpec contracts: controller, agent and worker specs
+packages/proto/       Generated protobuf + Go/TS clients
+deploy/backup-box/    Backup-box secrets layout and setup guide
+deploy/agent/         Agent examples (Docker Compose, Kubernetes)
+scripts/e2e.sh        End-to-end check of the whole flow on one machine
 ```
 
 | Spec | Caller | Auth |
 |---|---|---|
-| `controller` (`AppService`, `RunService`, `AlertService`, `AuthService`) | web UI, backupctl | admin session cookie, or `ADMIN_TOKEN` bearer |
-| `agent` (`AgentService/AgentSync`) | each agent, every 30s | that app's agent token (the controller stores only its SHA-256) |
-| `worker` (`WorkerService/WorkerReport`) | the worker | `WORKER_TOKEN` bearer |
+| `controller` (`AgentService`, `RunService`, `CommandService`, `SnapshotService`, `AlertService`, `SystemService`, `AuthService`) | web UI, backupctl | admin session cookie, or `ADMIN_TOKEN` bearer |
+| `agent` (`AgentEnroll`, `AgentSync`) | each agent | its own token (the controller stores only its SHA-256) |
+| `worker` (`WorkerSync`) | the worker | `WORKER_TOKEN` bearer |
 
 ## Generated code
 
@@ -59,82 +76,26 @@ Edit the source and regenerate; never edit the output.
 
 1. Open in the devcontainer. It installs devbox (Go, Node, restic 0.19.1, rclone 1.75.0, …),
    pnpm deps and git hooks, creates `.env` and `data/`, and starts an **append-only rclone
-   gateway** on `:8321` (login `dev`/`dev`) that stores into `data/gateway/`.
-   If your `.env` predates the SQLite switch, recreate it from `.env.example`.
+   gateway** on `:8321` that reads its logins from `data/gateway-auth/htpasswd`.
 2. `task proto:build-typescript` once.
 3. `task controller` (`:8080`), then in another terminal `task dev:seed`: it pushes the SQLite
-   schema, runs `restic init` on the dev repo and registers app `dev`.
-4. `task dev` runs controller, frontend, agent and worker together in zellij.
+   schema, creates the dev operator key (`data/operator.key`) and worker key, and creates agent
+   `dev`, writing its token into `.env`.
+4. `task dev` runs controller, frontend, agent and worker together in zellij. The agent enrolls,
+   the worker provisions `data/gateway/dev` and its gateway login, and the agent starts backing
+   up `data/sample`.
 
-Open <http://localhost:8080> and sign in with `ADMIN_PASSWORD`. The dev agent backs up
-`data/sample` on its schedule. To trigger a backup now:
+Open <http://localhost:8080> and sign in with `ADMIN_PASSWORD`. `task e2e` runs the whole flow,
+including a restore and the backdated-junk attack, on its own ports in a temp directory.
 
-```bash
-curl -X POST localhost:8080/api/services.controller.v1.AppService/AppRunNow \
-  -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
-  -d '{"appId":"<id from AppList>"}'
-```
+The schema was reset by the agent rewrite. If your `data/` predates it, delete
+`data/controller.db`, `data/gateway/dev` (a repo the worker did not create, so it refuses to
+provision over it) and `AGENT_TOKEN` in `.env`, then run `task dev:seed` again.
 
-Inspect the repo with plain restic: `restic snapshots` (uses `RESTIC_REPOSITORY` from `.env`).
-Deleting through the gateway login fails with 403, which is the point.
+## Running it for real
 
-## Configuration
-
-`.env` (git-ignored; see `.env.example`):
-
-| Variable | Used by | Notes |
-|---|---|---|
-| `DATABASE_URL` | controller, migration | `file:../data/controller.db` |
-| `SECRET` | controller | hashes admin session tokens |
-| `ADMIN_PASSWORD` | controller | web UI login |
-| `ADMIN_TOKEN`, `WORKER_TOKEN` | controller, backupctl, worker | bearer tokens |
-| `APP_ENV=production` | controller | secure cookies, panic recovery, enforces 32+ char distinct tokens |
-| `MIGRATE_ON_START` | controller | `migrate up` before serving (on in the image) |
-| `AGENT_*`, `RESTIC_*` | dev agent | see `packages/agent/internal/config`; manifest in `packages/agent/manifest.example.yaml` |
-| `WORKER_*` | dev worker | config file in `packages/worker/config.example.yaml` |
-
-## Tests and checks
-
-| Task | Go modules (`controller`, `agent`, `worker`, `backupctl`, `pkg`) | frontend | migration |
-|---|:-:|:-:|:-:|
-| `test` | yes | yes | |
-| `lint` / `lint:check` | yes | yes | yes |
-| `fmt` / `fmt:check` | yes | yes | yes |
-| `compile` | yes | | |
-
-Run as `task <package>:<task>`. Root shortcuts: `task lint`, `task test`, `task build`.
-Frontend typecheck: `pnpm --filter frontend typecheck`. CI runs all of these plus `sqlc diff`
-and the three Docker builds. lefthook lints staged files on commit.
-
-## Production
-
-The backup box runs `compose.yaml`: Caddy (TLS) in front of the controller (`/`, `/api`)
-and the gateway (`/restic`), plus the worker with no published port. Each gets only its own
-secrets. See `deploy/backup-box/*/README.md` for the files to provide.
-
-```bash
-cp deploy/backup-box/.env.example .env   # fill in
-docker compose up -d --build
-```
-
-For each app:
-
-```bash
-task backupctl -- --controller-url https://backup.example.com/api --admin-token "$ADMIN_TOKEN" \
-  app add vaultwarden --repo rclone:s3:my-backups/vaultwarden
-```
-
-It writes `secrets/vaultwarden/` (the agent Secret, an htpasswd line, the worker and recovery
-passwords), initialises the repo with three separate keys, and registers the app. Then build
-the agent image (`docker build --target agent .`) and apply something like
-`deploy/k8s/agent-vaultwarden.yaml`.
-
-## Build order and status
-
-The steps follow the design doc.
-
-1. Gateway and storage: works (devcontainer gateway; verified that agents back up and a delete gets 403).
-2. Agent core and Vaultwarden driver: core, files driver and Vaultwarden online backup are done. TODO: stopped-app fallback and `Restore`.
-3. Worker: freshness, first-seen records, skew alerts, retention, prune, check and copy are written. TODO: first-listing baseline, retention on the second repo, restore drills, encrypted secrets.
-4. Controller: sync, run history, alerts, policies and run-now are done. TODO: `run_missing` / `sync_missing` checks, UI pages beyond the app list, `send_inventory`.
-5–7. Postgres dump driver, point-in-time mode and monthly restore drills: not started.
+- Backup box: [`deploy/backup-box/README.md`](deploy/backup-box/README.md).
+- Agents: create one in the UI, then start the `agent` image with `AGENT_CONTROLLER_URL`,
+  `AGENT_TOKEN`, a private persistent `/state` volume and an `agent.yaml`
+  ([examples](deploy/agent/)). `backup-agent check-config` validates the file;
+  `backup-agent restore --snapshot <id> --in-place` restores over live data from the host.
