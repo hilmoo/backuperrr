@@ -22,6 +22,7 @@ const (
 	enrollBackoffFloor   = 5 * time.Second
 	enrollBackoffCeiling = 5 * time.Minute
 	backoffFactor        = 2
+	repoProbeTimeout     = 30 * time.Second
 )
 
 type Daemon struct {
@@ -180,7 +181,9 @@ func (d *Daemon) storeCredentials(ctx context.Context, c syncer.Credentials) {
 		"RESTIC_REPOSITORY=" + creds.Repository, "RESTIC_PASSWORD=" + creds.Password,
 		"RESTIC_CACHE_DIR=" + d.Runtime.State.Path("restic-cache"),
 	}})
-	if _, err := probe.Exists(ctx); err != nil {
+	probeCtx, cancel := context.WithTimeout(ctx, repoProbeTimeout)
+	defer cancel()
+	if _, err := probe.Exists(probeCtx); err != nil {
 		d.logger().ErrorContext(ctx, "new credentials do not open the repo; not saving them", "error", err)
 		return
 	}

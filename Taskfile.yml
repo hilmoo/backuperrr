@@ -43,7 +43,7 @@ tasks:
     cmds:
       - task: proto:build-typescript
       - task: dev:kill
-      - zellij --session dev --new-session-with-layout zellij-dev.kdl
+      - bash -c 'set -a; source .env; set +a; exec zellij --session dev --new-session-with-layout zellij-dev.kdl'
 
   dev:kill:
     desc: Kill the dev session and any orphaned watchers/servers
@@ -73,6 +73,11 @@ tasks:
             && sed -i "s|^AGENT_TOKEN=.*|AGENT_TOKEN=${token}|" .env \
             && echo "created agent dev; AGENT_TOKEN written to .env"
         fi
+
+  dev:reset:
+    desc: "Wipe all dev state, restart the gateway and re-seed agent `dev` (flags: --yes, --keys)"
+    cmds:
+      - ./scripts/dev-reset.sh {{.CLI_ARGS}}
 
   dev:scenario:
     desc: "Run a scenario against the running dev stack: restore, ransomware or tamper"
