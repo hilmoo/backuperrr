@@ -142,3 +142,7 @@ image tags in `docs/` at the new version and commits that. `task release:check` 
 `linux/arm64`, with SBOM and provenance), then GoReleaser ([`.goreleaser.yaml`](.goreleaser.yaml))
 publishes the release. A tag with a suffix (`v1.1.0-rc.1`) is a pre-release and does not move
 `latest`.
+
+## License
+
+[MIT](./LICENSE)
