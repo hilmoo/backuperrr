@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./packages/frontend/public/favicon.svg" alt="backuperrr logo" width="96" height="96">
+</p>
+
 # backuperrr
 
 Backups built on [restic](https://restic.net) and [rclone](https://rclone.org). Create an agent

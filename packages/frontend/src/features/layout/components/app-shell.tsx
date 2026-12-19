@@ -1,4 +1,4 @@
-import { Avatar, Badge, Box, Button, Container, Group, Text } from "@mantine/core";
+import { Badge, Box, Button, Container, Group, Image, Text } from "@mantine/core";
 import { Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { useAlertList } from "#/features/alert";
 import { useAuthLogout } from "#/features/auth";
@@ -61,9 +61,7 @@ export function AppShell() {
             <Group gap="lg">
               <Link to="/" style={{ textDecoration: "none", color: "inherit" }}>
                 <Group gap="xs">
-                  <Avatar radius="md" color="blue" variant="filled" size={30}>
-                    B
-                  </Avatar>
+                  <Image src="/logo-dark.svg" alt="" w={30} h={30} />
                   <Text fw={700} size="lg">
                     backuperrr
                   </Text>
