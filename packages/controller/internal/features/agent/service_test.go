@@ -43,19 +43,6 @@ func TestValidatePolicy(t *testing.T) {
 	}
 }
 
-func TestNamePattern(t *testing.T) {
-	t.Parallel()
-
-	for name, want := range map[string]bool{
-		"vaultwarden": true, "my-app-2": true, "ab": true,
-		"a": false, "Vaultwarden": false, "-x": false, "a/b": false, "": false,
-	} {
-		if got := namePattern.MatchString(name); got != want {
-			t.Errorf("namePattern(%q) = %v, want %v", name, got, want)
-		}
-	}
-}
-
 func TestStatusAfterEnable(t *testing.T) {
 	t.Parallel()
 

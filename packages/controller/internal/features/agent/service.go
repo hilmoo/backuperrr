@@ -3,16 +3,13 @@ package agent
 import (
 	"context"
 	"fmt"
-	"regexp"
 	"time"
 
 	"github.com/robfig/cron/v3"
 
+	"backuperrr/pkg/names"
 	"backuperrr/pkg/token"
 )
-
-// namePattern keeps names valid as a restic repo folder and an htpasswd user.
-var namePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}$`)
 
 type Service interface {
 	Create(ctx context.Context, in CreateInput) (Created, error)
@@ -41,7 +38,7 @@ func NewService(repo Repository) Service {
 }
 
 func (s *service) Create(ctx context.Context, in CreateInput) (Created, error) {
-	if !namePattern.MatchString(in.Name) {
+	if !names.ValidAgent(in.Name) {
 		return Created{}, fmt.Errorf(
 			"%w: %q must be 2-63 lowercase letters, digits and dashes, starting with a letter or digit",
 			ErrInvalidAgentName, in.Name)

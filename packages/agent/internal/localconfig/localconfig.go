@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"time"
 
@@ -17,11 +16,10 @@ import (
 
 	"backuperrr/agent/internal/driver"
 	"backuperrr/agent/internal/lifecycle"
+	"backuperrr/pkg/names"
 )
 
 const defaultKeepRestores = 1
-
-var sourceNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,62}$`)
 
 type Hook struct {
 	Run     []string      `json:"run"               yaml:"run"`
@@ -157,7 +155,7 @@ func parseSource(node *yaml.Node, drivers driver.Registry) (lifecycle.NamedSourc
 	}
 	var name, driverName string
 	nameNode, driverNode := fields["name"], fields["driver"]
-	if err := nameNode.Decode(&name); err != nil || !sourceNamePattern.MatchString(name) {
+	if err := nameNode.Decode(&name); err != nil || !names.ValidSource(name) {
 		return lifecycle.NamedSource{}, ReportedSource{}, fmt.Errorf(
 			"name %q must be lowercase letters, digits, dashes or underscores", name)
 	}
