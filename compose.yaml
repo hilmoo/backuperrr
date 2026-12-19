@@ -66,6 +66,7 @@ configs:
   caddyfile:
     content: |
       ${BACKUP_DOMAIN:?set BACKUP_DOMAIN in .env} {
+        header Strict-Transport-Security "max-age=31536000"
         handle /api/* {
           reverse_proxy controller:8080
         }
