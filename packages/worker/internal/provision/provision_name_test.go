@@ -10,10 +10,9 @@ import (
 	"backuperrr/worker/internal/testenv"
 )
 
-// TestAudit_WorkerTrustsControllerAgentName provisions names a hostile controller could send.
-// The controller enforces ^[a-z0-9][a-z0-9-]{1,62}$; the worker should too, since the name
-// becomes a storage path and a gateway login.
-func TestAudit_WorkerTrustsControllerAgentName(t *testing.T) {
+// TestProvisionRejectsInvalidAgentNames: a name from the controller becomes a storage path and a
+// gateway login, so one that is not a valid agent name creates neither.
+func TestProvisionRejectsInvalidAgentNames(t *testing.T) {
 	t.Parallel()
 	env := testenv.New(t)
 	ctx := t.Context()

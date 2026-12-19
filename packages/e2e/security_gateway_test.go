@@ -111,11 +111,10 @@ func auditList(t *testing.T, login auditLogin, kind string) []string {
 	return names
 }
 
-// TestAudit_GatewayAppendOnlyAndPrivateRepos checks the agent-compromise rows of the
-// architecture table against the real gateway: an agent's login must not delete or overwrite
-// anything in its own repo, nor read another agent's repo, including one whose name starts with
-// its own.
-func TestAudit_GatewayAppendOnlyAndPrivateRepos(t *testing.T) {
+// TestGatewayAppendOnlyAndPrivateRepos: against the real gateway, an agent's login cannot delete
+// or overwrite anything in its own repo, nor read another agent's repo, including one whose name
+// starts with its own.
+func TestGatewayAppendOnlyAndPrivateRepos(t *testing.T) {
 	t.Parallel()
 	base := "audit-gw-" + harness.RandomHex(auditNameIDBytes)
 	victim, victimCreds := auditProvisionedLogin(t, base)

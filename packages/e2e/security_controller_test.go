@@ -92,10 +92,10 @@ func auditSync(t *testing.T, client agentv1connect.AgentServiceClient) (string, 
 	return res.GetData().GetCredentials().GetSealed(), nil
 }
 
-// TestAudit_AdminSessionObtainsRepoPasswordViaEnrollmentReset uses only admin RPCs (what a
-// stolen session cookie or ADMIN_TOKEN can do) to get a working password for a ready agent's
-// repo, then reads its snapshots through the gateway.
-func TestAudit_AdminSessionObtainsRepoPasswordViaEnrollmentReset(t *testing.T) {
+// TestAdminSessionCannotRekeyWithoutApproval: admin RPCs alone (what a stolen session cookie or
+// ADMIN_TOKEN can do: rotate the token, reset enrollment, enroll another key) never yield a working
+// password for a ready agent's repo, because re-keying needs approval on the backup box.
+func TestAdminSessionCannotRekeyWithoutApproval(t *testing.T) {
 	t.Parallel()
 	a := newFilesAgent(t, true)
 	genuine := a.RunNowAndWait(t).GetSnapshotId()
@@ -150,10 +150,10 @@ func TestAudit_AdminSessionObtainsRepoPasswordViaEnrollmentReset(t *testing.T) {
 		a.Name, tail(out, 6))
 }
 
-// TestAudit_CompromisedControllerRunsCommandOnAgentViaForgedCredentials plays a controller under
-// attacker control: it knows each agent's public key and holds WORKER_TOKEN, so it can store
-// credentials it sealed itself. The agent opens them and probes the repository string inside.
-func TestAudit_CompromisedControllerRunsCommandOnAgentViaForgedCredentials(t *testing.T) {
+// TestForgedCredentialsDoNotReachRestic: credentials sealed by whoever holds WORKER_TOKEN and the
+// agent's public key, with a repository string that would run a command, are refused before
+// restic sees them, because the agent accepts only repositories on its pinned gateway.
+func TestForgedCredentialsDoNotReachRestic(t *testing.T) {
 	t.Parallel()
 	created := stack.CreateAgent(t)
 	pub, identityFile, open := auditIdentity(t)

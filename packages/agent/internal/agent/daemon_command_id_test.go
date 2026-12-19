@@ -11,9 +11,9 @@ import (
 	"backuperrr/pkg/seal"
 )
 
-// TestAudit_ControllerCommandIDWritesOutsideStateDir hands the daemon commands whose IDs a
-// hostile controller chose. Their results must stay in the state's results folder.
-func TestAudit_ControllerCommandIDWritesOutsideStateDir(t *testing.T) {
+// TestCommandIDCannotLeaveStateDir: whatever command IDs the controller sends, their results stay
+// in the state's results folder.
+func TestCommandIDCannotLeaveStateDir(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	dir := filepath.Join(root, "state")

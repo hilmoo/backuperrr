@@ -21,7 +21,7 @@ function runWithStubDocker(cmd: string): string[] {
   return out.trimEnd().split("\n");
 }
 
-describe("TestAudit_AgentReportedSourceNameInjectsShellIntoRecoverCommand", () => {
+describe("recoverCommand quoting", () => {
   it("keeps an agent-reported source name a single --source argument", () => {
     const dir = mkdtempSync(join(tmpdir(), "audit-recover-"));
     dirs.push(dir);

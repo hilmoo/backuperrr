@@ -110,10 +110,9 @@ func auditProcedures(t *testing.T) []string {
 
 func bearer(token string) http.Header { return http.Header{"Authorization": {"Bearer " + token}} }
 
-// TestAudit_EveryProcedureChecksItsCaller is a regression test for the access table: with no
-// credential, an agent token or the worker token, only the procedures meant for that caller
-// get past authentication.
-func TestAudit_EveryProcedureChecksItsCaller(t *testing.T) {
+// TestEveryProcedureChecksItsCaller: with no credential, an agent token or the worker token, only
+// the procedures meant for that caller get past authentication.
+func TestEveryProcedureChecksItsCaller(t *testing.T) {
 	t.Parallel()
 	srv, agentToken := auditServer(t)
 	login := "/services.controller.v1.AuthService/AuthLogin"
@@ -167,8 +166,8 @@ func auditGRPCStatus(t *testing.T, c *http.Client, url string, header http.Heade
 	return res.Trailer.Get("Grpc-Status")
 }
 
-// TestAudit_LoginIsNotRateLimited makes many wrong-password logins from one client.
-func TestAudit_LoginIsNotRateLimited(t *testing.T) {
+// TestFailedLoginsAreThrottled: a run of wrong-password logins is answered 429 before it ends.
+func TestFailedLoginsAreThrottled(t *testing.T) {
 	t.Parallel()
 	srv, _ := auditServer(t)
 	for i := range auditLoginAttempts {
@@ -183,9 +182,9 @@ func TestAudit_LoginIsNotRateLimited(t *testing.T) {
 	t.Errorf("%d wrong-password logins in a row were all answered 401: no throttling or lockout", auditLoginAttempts)
 }
 
-// TestAudit_CrossSiteSimpleRequestsDoNotReachHandlers sends the content types an HTML form or a
-// no-cors fetch can send cross-site, with a valid session cookie.
-func TestAudit_CrossSiteSimpleRequestsDoNotReachHandlers(t *testing.T) {
+// TestCrossSiteSimpleRequestsDoNotReachHandlers: requests with the content types an HTML form or a
+// no-cors fetch can send cross-site are refused, even with a valid session cookie.
+func TestCrossSiteSimpleRequestsDoNotReachHandlers(t *testing.T) {
 	t.Parallel()
 	srv, _ := auditServer(t)
 	_, _, h := auditPost(t, srv.URL+auditLogin, "application/json",
@@ -204,9 +203,9 @@ func TestAudit_CrossSiteSimpleRequestsDoNotReachHandlers(t *testing.T) {
 	}
 }
 
-// TestAudit_UIServedWithoutSecurityHeaders checks the headers that stop the admin UI being framed
-// (clickjacking on Reset enrollment, Rotate token) or content-sniffed.
-func TestAudit_UIServedWithoutSecurityHeaders(t *testing.T) {
+// TestUIHasSecurityHeaders: the admin UI cannot be framed (clickjacking on Reset enrollment,
+// Rotate token) or content-sniffed.
+func TestUIHasSecurityHeaders(t *testing.T) {
 	t.Parallel()
 	srv, _ := auditServer(t)
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL+"/", nil)
@@ -225,8 +224,9 @@ func TestAudit_UIServedWithoutSecurityHeaders(t *testing.T) {
 	}
 }
 
-// TestAudit_NotificationTestLeaksWebhookURL fails the Discord send and reads the RPC error.
-func TestAudit_NotificationTestLeaksWebhookURL(t *testing.T) {
+// TestNotificationTestHidesWebhookURL: when the test notification fails, the RPC error does not
+// show the webhook URL or its token.
+func TestNotificationTestHidesWebhookURL(t *testing.T) {
 	t.Parallel()
 	srv, _ := auditServer(t)
 	_, body, _ := auditPost(t, srv.URL+"/api/services.controller.v1.SystemService/SystemNotificationTest",
@@ -242,9 +242,9 @@ const (
 	auditRunLimitMax = 100
 )
 
-// TestAudit_AgentTokenFloodsControllerWithRuns sends a few syncs that each carry thousands of
-// run reports with distinct IDs. The controller keeps every row forever.
-func TestAudit_AgentTokenFloodsControllerWithRuns(t *testing.T) {
+// TestAgentSyncRejectsOversizedReports: syncs that each carry thousands of run reports are refused,
+// so one agent token cannot fill the controller's database.
+func TestAgentSyncRejectsOversizedReports(t *testing.T) {
 	t.Parallel()
 	srv, agentToken := auditServer(t)
 	client := agentv1connect.NewAgentServiceClient(connect.NewClient(

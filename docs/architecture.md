@@ -32,8 +32,8 @@ or to the worker.
 
 | If an attacker controls… | They can | They cannot |
 |---|---|---|
-| an agent host | read that agent's data and repo; add junk snapshots, also backdated | delete or change existing snapshots (append-only gateway); reach other agents' repos (private repos); make the worker prune real snapshots (first-seen retention + hold) |
-| the controller or an admin session | change schedules, trigger backups and restores into the restore directory, disable agents, read reports | read any repo password; run commands on agents (commands are a fixed enum); change what agents read or run; restore over live data; delete or prune data; clear a hold |
+| an agent host | read that agent's data and repo; add junk snapshots, also backdated | delete or change existing snapshots (append-only gateway); reach other agents' repos (private repos); make the worker prune real snapshots (first-seen retention + hold), or destroy their data with forged packs (prune reads and checks all data first) |
+| the controller or an admin session | change schedules, trigger backups and restores into the restore directory, disable agents, read reports | read any repo password; point agents at another repository (agents accept only repositories on their locally pinned gateway); re-key a repo to a key it controls (re-keying needs approval on the backup box); run commands on agents (commands are a fixed enum); change what agents read or run; restore over live data; delete or prune data; clear a hold |
 | the gateway | append to storage with its own credential | delete history, if its storage key cannot delete and bucket versioning is on |
 | the worker | everything on storage | — it is the one part to protect most; it has no listening port |
 
