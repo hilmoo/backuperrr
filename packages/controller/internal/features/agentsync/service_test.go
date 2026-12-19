@@ -2,9 +2,12 @@ package agentsync //nolint:testpackage // exercises unexported rules
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"backuperrr/pkg/synclimit"
 )
 
 func TestValidateRun(t *testing.T) {
@@ -111,6 +114,38 @@ func TestValidateSyncRejectsInvalidReportedSourceNames(t *testing.T) {
 		in.ConfigHash = configHash(cfg)
 		if err := validateSync(in); !errors.Is(err, want) {
 			t.Errorf("validateSync(%s) = %v, want %v", cfg, err, want)
+		}
+	}
+}
+
+func TestValidateSyncRejectsOversizedReports(t *testing.T) {
+	t.Parallel()
+	start := time.Date(2026, 12, 18, 3, 15, 0, 0, time.UTC)
+	run := func() RunReport { return runReport("r", RunKindBackup, RunStatusFailed, start) }
+	many := func(n int) []RunReport { return slices.Repeat([]RunReport{run()}, n) }
+	longText := strings.Repeat("x", synclimit.MaxReportTextBytes+1)
+	longError, longWarnings := run(), run()
+	longError.Error, longWarnings.Warnings = &longText, &longText
+	bigConfig := `{"sources":[],"pad":"` + strings.Repeat("x", synclimit.MaxConfigJSONBytes) + `"}`
+	withConfig := syncInput()
+	withConfig.ConfigJSON, withConfig.ConfigHash = &bigConfig, configHash(bigConfig)
+	manyResults := syncInput()
+	manyResults.CommandResults = slices.Repeat(
+		[]CommandResult{{ID: "c", Status: CommandStatusDone, Result: nil}}, synclimit.MaxCommandResults+1)
+
+	for name, tt := range map[string]struct {
+		in   SyncInput
+		want error
+	}{
+		"max runs":          {syncInput(many(synclimit.MaxRuns)...), nil},
+		"too many runs":     {syncInput(many(synclimit.MaxRuns + 1)...), ErrInvalidReport},
+		"too many results":  {manyResults, ErrInvalidReport},
+		"config too large":  {withConfig, ErrInvalidReport},
+		"error too long":    {syncInput(longError), ErrInvalidReport},
+		"warnings too long": {syncInput(longWarnings), ErrInvalidReport},
+	} {
+		if err := validateSync(tt.in); !errors.Is(err, tt.want) {
+			t.Errorf("%s: validateSync() = %v, want %v", name, err, tt.want)
 		}
 	}
 }

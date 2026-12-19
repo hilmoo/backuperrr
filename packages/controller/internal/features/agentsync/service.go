@@ -11,6 +11,7 @@ import (
 
 	"backuperrr/pkg/names"
 	"backuperrr/pkg/seal"
+	"backuperrr/pkg/synclimit"
 	"backuperrr/pkg/token"
 )
 
@@ -127,6 +128,9 @@ func (s *service) alertsForRun(ctx context.Context, agentID string, r RunReport)
 }
 
 func validateSync(in SyncInput) error {
+	if err := validateSyncSize(in); err != nil {
+		return err
+	}
 	for _, r := range in.Runs {
 		if err := validateRun(r); err != nil {
 			return err
@@ -158,6 +162,29 @@ func validateReportedConfig(configJSON string) error {
 	for _, s := range cfg.Sources {
 		if !names.ValidSource(s.Name) {
 			return fmt.Errorf("%w: reported config has an invalid source name %q", ErrInvalidReport, s.Name)
+		}
+	}
+	return nil
+}
+
+func validateSyncSize(in SyncInput) error {
+	if len(in.Runs) > synclimit.MaxRuns {
+		return fmt.Errorf("%w: %d runs in one sync, want at most %d", ErrInvalidReport, len(in.Runs), synclimit.MaxRuns)
+	}
+	if len(in.CommandResults) > synclimit.MaxCommandResults {
+		return fmt.Errorf("%w: %d command results in one sync, want at most %d",
+			ErrInvalidReport, len(in.CommandResults), synclimit.MaxCommandResults)
+	}
+	if in.ConfigJSON != nil && len(*in.ConfigJSON) > synclimit.MaxConfigJSONBytes {
+		return fmt.Errorf("%w: config of %d bytes, want at most %d",
+			ErrInvalidReport, len(*in.ConfigJSON), synclimit.MaxConfigJSONBytes)
+	}
+	for _, r := range in.Runs {
+		for _, text := range []*string{r.Error, r.Warnings} {
+			if text != nil && len(*text) > synclimit.MaxReportTextBytes {
+				return fmt.Errorf("%w: run %s has an error or warnings of %d bytes, want at most %d",
+					ErrInvalidReport, r.ID, len(*text), synclimit.MaxReportTextBytes)
+			}
 		}
 	}
 	return nil

@@ -10,6 +10,9 @@ import (
 	"backuperrr/controller/internal/x/timex"
 )
 
+// runsKeptPerAgent bounds the runs table per agent; the newest ok backup is kept on top of it.
+const runsKeptPerAgent = 500
+
 type Repository interface {
 	Get(ctx context.Context, agentID string) (Agent, error)
 	GetByTokenHash(ctx context.Context, tokenHash string) (Agent, error)
@@ -90,6 +93,13 @@ func (r *sqliteRepo) Sync(ctx context.Context, a Agent, in SyncInput, now time.T
 		}
 		if out.NewRuns, err = insertRuns(ctx, q, a.ID, in.Runs, nowUnix); err != nil {
 			return out, err
+		}
+		if len(out.NewRuns) > 0 {
+			if _, err = q.DeleteRunsBeyondNewest(ctx, db.DeleteRunsBeyondNewestParams{
+				AgentID: a.ID, Keep: runsKeptPerAgent,
+			}); err != nil {
+				return out, helper.MapDBError(err, "agentsync: delete old runs", nil, nil)
+			}
 		}
 		if err = finishCommands(ctx, q, a.ID, in.CommandResults, nowUnix); err != nil {
 			return out, err

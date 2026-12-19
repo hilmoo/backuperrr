@@ -9,6 +9,40 @@ import (
 	"context"
 )
 
+const deleteRunsBeyondNewest = `-- name: DeleteRunsBeyondNewest :execrows
+DELETE FROM runs
+WHERE runs.agent_id = ?1
+    AND runs.id NOT IN (
+        SELECT newest.id
+        FROM runs AS newest
+        WHERE newest.agent_id = ?1
+        ORDER BY newest.finished_at DESC,
+            newest.id DESC
+        LIMIT ?2)
+AND runs.id NOT IN (
+    SELECT ok.id
+    FROM runs AS ok
+    WHERE ok.agent_id = ?1
+        AND ok.kind = 'backup'
+        AND ok.status = 'ok'
+    ORDER BY ok.finished_at DESC,
+        ok.id DESC
+    LIMIT 1)
+`
+
+type DeleteRunsBeyondNewestParams struct {
+	AgentID string `json:"agent_id"`
+	Keep    int64  `json:"keep"`
+}
+
+func (q *Queries) DeleteRunsBeyondNewest(ctx context.Context, arg DeleteRunsBeyondNewestParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteRunsBeyondNewest, arg.AgentID, arg.Keep)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const getRun = `-- name: GetRun :one
 SELECT id, agent_id, kind, "trigger", command_id, status, failed_step, snapshot_id, bytes_added, files_new, files_changed, total_files, total_bytes, duration_ms, restore_path, error, warnings, started_at, finished_at, received_at
 FROM runs

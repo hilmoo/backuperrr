@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	modelsv1 "proto/models/v1"
 	agentv1 "proto/services/agent/v1"
@@ -16,6 +17,7 @@ import (
 
 	"backuperrr/agent/internal/state"
 	"backuperrr/pkg/httpx"
+	"backuperrr/pkg/synclimit"
 )
 
 var commandIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
@@ -96,8 +98,9 @@ func (s *Syncer) Enroll(ctx context.Context, publicKey, hostname string) (Enroll
 	}, nil
 }
 
-// Sync removes queued reports once the controller has stored them. It does not save the
-// returned policy.
+// Sync sends at most synclimit.MaxRuns reports and synclimit.MaxCommandResults results, oldest
+// first; the rest wait for the next sync. It removes what it sent once the controller has stored
+// it. It does not save the returned policy.
 func (s *Syncer) Sync(ctx context.Context, in Request) (Result, error) {
 	pending, err := s.state.Pending()
 	if err != nil {
@@ -107,6 +110,8 @@ func (s *Syncer) Sync(ctx context.Context, in Request) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	pending = pending[:min(len(pending), synclimit.MaxRuns)]
+	results = results[:min(len(results), synclimit.MaxCommandResults)]
 	req := &agentv1.AgentSyncRequest{
 		AgentVersion:       s.agentVersion,
 		Hostname:           in.Hostname,
@@ -188,8 +193,8 @@ func toProtoRun(r state.RunReport) *agentv1.AgentSyncRequest_SyncModelRun {
 		FilesChanged: narrow(r.FilesChanged),
 		TotalFiles:   narrow(r.TotalFiles),
 		RestorePath:  optional(r.RestorePath),
-		Error:        optional(r.Error),
-		Warnings:     optional(r.Warnings),
+		Error:        optional(truncateUTF8(r.Error, synclimit.MaxReportTextBytes)),
+		Warnings:     optional(truncateUTF8(r.Warnings, synclimit.MaxReportTextBytes)),
 		StartedAt:    timestamppb.New(r.StartedAt),
 		FinishedAt:   timestamppb.New(r.FinishedAt),
 	}
@@ -262,4 +267,16 @@ func optional(s string) *string {
 
 func narrow(v int64) *int32 {
 	return new(int32(min(v, int64(^uint32(0)>>1)))) //nolint:gosec // clamped to int32 range
+}
+
+// truncateUTF8 cuts s to at most maxBytes without splitting a UTF-8 sequence.
+func truncateUTF8(s string, maxBytes int) string {
+	if len(s) <= maxBytes {
+		return s
+	}
+	cut := maxBytes
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut]
 }

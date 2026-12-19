@@ -1,7 +1,10 @@
 package agentsync //nolint:testpackage // features may not import themselves from an external test package
 
 import (
+	"database/sql"
 	"errors"
+	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -9,6 +12,7 @@ import (
 
 	db "backuperrr/controller/internal/db/sqlc"
 	"backuperrr/controller/internal/testdb"
+	"backuperrr/pkg/synclimit"
 )
 
 func newKey(t *testing.T) string {
@@ -155,5 +159,75 @@ func TestDisabledAgentCannotSync(t *testing.T) {
 	_, err := svc.Sync(t.Context(), agentID, syncInput())
 	if !errors.Is(err, ErrAgentDisabled) {
 		t.Fatalf("Sync() = %v, want ErrAgentDisabled", err)
+	}
+}
+
+func syncManyRuns(
+	t *testing.T, svc Service, agentID string, idBase, total int, start time.Time, firstOK bool,
+) []string {
+	t.Helper()
+	runs := make([]RunReport, 0, total)
+	ids := make([]string, 0, total)
+	for i := range total {
+		status := RunStatusFailed
+		if i == 0 && firstOK {
+			status = RunStatusOK
+		}
+		id := fmt.Sprintf("01937b4e-0000-7000-8000-%012d", idBase+i)
+		runs = append(runs, runReport(id, RunKindBackup, status, start.Add(time.Duration(i)*time.Minute)))
+		ids = append(ids, id)
+	}
+	for batch := range slices.Chunk(runs, synclimit.MaxRuns) {
+		if _, err := svc.Sync(t.Context(), agentID, syncInput(batch...)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return ids
+}
+
+func storedRunIDs(t *testing.T, conn *sql.DB, agentID string) map[string]bool {
+	t.Helper()
+	rows, err := db.New(conn).ListRunsByAgent(t.Context(), db.ListRunsByAgentParams{
+		AgentID: agentID, Kind: nil, RowLimit: 10 * runsKeptPerAgent,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := map[string]bool{}
+	for _, r := range rows {
+		ids[r.ID] = true
+	}
+	return ids
+}
+
+func TestSyncKeepsTheNewestRunsAndTheNewestOkBackup(t *testing.T) {
+	t.Parallel()
+	conn := testdb.Open(t)
+	devID, _ := testdb.CreateAgent(t, conn, "dev")
+	webID, _ := testdb.CreateAgent(t, conn, "web")
+	svc := NewService(NewSQLiteRepository(conn), noAnomaly())
+	start := time.Now().UTC().Truncate(time.Second).Add(-24 * time.Hour)
+	const total = runsKeptPerAgent + 10
+
+	devRuns := syncManyRuns(t, svc, devID, 0, total, start, true)
+	stored := storedRunIDs(t, conn, devID)
+	if len(stored) != runsKeptPerAgent+1 {
+		t.Errorf("dev keeps %d runs, want the newest %d and its only ok backup", len(stored), runsKeptPerAgent)
+	}
+	if !stored[devRuns[0]] {
+		t.Error("the oldest run, dev's newest ok backup, was deleted")
+	}
+	for _, id := range devRuns[1 : total-runsKeptPerAgent] {
+		if stored[id] {
+			t.Errorf("old failed run %s survived", id)
+		}
+	}
+
+	syncManyRuns(t, svc, webID, total, total, start, false)
+	if stored = storedRunIDs(t, conn, webID); len(stored) != runsKeptPerAgent {
+		t.Errorf("web keeps %d runs, want %d", len(stored), runsKeptPerAgent)
+	}
+	if len(storedRunIDs(t, conn, devID)) != runsKeptPerAgent+1 {
+		t.Error("web's sync deleted dev's runs")
 	}
 }

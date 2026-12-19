@@ -50,3 +50,23 @@ WHERE kind = 'backup'
     AND status = 'ok'
 GROUP BY agent_id;
 
+-- name: DeleteRunsBeyondNewest :execrows
+DELETE FROM runs
+WHERE runs.agent_id = sqlc.arg(agent_id)
+    AND runs.id NOT IN (
+        SELECT newest.id
+        FROM runs AS newest
+        WHERE newest.agent_id = sqlc.arg(agent_id)
+        ORDER BY newest.finished_at DESC,
+            newest.id DESC
+        LIMIT sqlc.arg(keep))
+AND runs.id NOT IN (
+    SELECT ok.id
+    FROM runs AS ok
+    WHERE ok.agent_id = sqlc.arg(agent_id)
+        AND ok.kind = 'backup'
+        AND ok.status = 'ok'
+    ORDER BY ok.finished_at DESC,
+        ok.id DESC
+    LIMIT 1);
+
