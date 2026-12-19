@@ -23,7 +23,7 @@ func toAppError(err error) *connectx.Error {
 			WithReason(ErrNoNotifier.Error()).WithCause(err).WithDebug(err.Error())
 	case errors.Is(err, ErrNotificationSend):
 		return connectx.InternalFailure().WithID("SYSTEM_NOTIFY_FAILED").
-			WithReason(err.Error()).WithCause(err).WithDebug(err.Error())
+			WithReason("test notification failed; see the controller log").WithCause(err).WithDebug(err.Error())
 	}
 	return connectx.InternalFailure().WithReason("internal error").WithCause(err).WithDebug(err.Error())
 }

@@ -97,3 +97,25 @@ func TestDiscordFailsOnServerError(t *testing.T) {
 		t.Error("Send() succeeded on a 502")
 	}
 }
+
+func TestDiscordErrorsHideTheWebhookURL(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.NotFoundHandler())
+	addr := srv.URL
+	srv.Close()
+
+	for _, webhook := range []string{
+		addr + "/api/webhooks/1234/SECRET-TOKEN",
+		"http://[::1/api/webhooks/1234/SECRET-TOKEN",
+	} {
+		err := notify.NewDiscord(webhook).Send(t.Context(), notify.Event{
+			Type: notify.EventTest, Agent: nil, Kind: "test", Message: "hello", URL: nil, At: time.Now(),
+		})
+		if err == nil {
+			t.Fatalf("Send(%s) succeeded", webhook)
+		}
+		if strings.Contains(err.Error(), "/api/webhooks/") || strings.Contains(err.Error(), "SECRET-TOKEN") {
+			t.Errorf("Send() error %q shows the webhook URL", err)
+		}
+	}
+}

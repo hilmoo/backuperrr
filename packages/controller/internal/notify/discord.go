@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"time"
 )
 
@@ -48,6 +50,7 @@ type discordEmbed struct {
 	Timestamp   string `json:"timestamp,omitempty"`
 }
 
+// Send never puts the webhook URL in its error: the URL holds the webhook's secret token.
 func (d *Discord) Send(ctx context.Context, e Event) error {
 	body, err := json.Marshal(discordPayload{Embeds: []discordEmbed{d.embed(e)}})
 	if err != nil {
@@ -55,12 +58,15 @@ func (d *Discord) Send(ctx context.Context, e Event) error {
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, d.URL, bytes.NewReader(body))
 	if err != nil {
-		return err
+		return errors.New("invalid webhook URL")
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := d.Client.Do(req)
 	if err != nil {
-		return err
+		if ue, ok := errors.AsType[*url.Error](err); ok {
+			return fmt.Errorf("%s: %w", ue.Op, ue.Err)
+		}
+		return errors.New("request failed")
 	}
 	defer resp.Body.Close()
 	_, _ = io.Copy(io.Discard, resp.Body)
