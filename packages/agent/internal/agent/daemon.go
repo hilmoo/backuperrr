@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"sync"
 	"time"
 
@@ -30,6 +31,8 @@ type Daemon struct {
 	Syncer   *syncer.Syncer
 	Identity *age.HybridIdentity
 	Hostname string
+	// Gateway is where credentials from the controller must point; nil only with a manual repo.
+	Gateway *url.URL
 
 	baseCtx context.Context //nolint:containedctx // runs started by cron and commands outlive the call that started them
 	runs    sync.WaitGroup
@@ -174,6 +177,17 @@ func (d *Daemon) storeCredentials(ctx context.Context, c syncer.Credentials) {
 	var creds seal.AgentCredentials
 	if err := seal.Open(c.Sealed, &creds, d.Identity); err != nil {
 		d.logger().ErrorContext(ctx, "cannot open credentials sealed for this agent", "error", err)
+		return
+	}
+	if stored, ok, err := d.Runtime.State.Credentials(); err == nil && ok && c.Version <= stored.Version {
+		d.logger().WarnContext(ctx, "ignoring credentials that are not newer than the stored ones",
+			"version", c.Version, "stored version", stored.Version)
+		return
+	}
+	if err := d.checkRepository(creds); err != nil {
+		d.logger().ErrorContext(ctx,
+			"controller sent credentials for a repository other than the pinned gateway; ignoring them",
+			"error", err)
 		return
 	}
 	creds.Version = c.Version
@@ -388,4 +402,11 @@ func (d *Daemon) resetRetry() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.retryAttempt = 0
+}
+
+func (d *Daemon) checkRepository(creds seal.AgentCredentials) error {
+	if d.Gateway == nil {
+		return errors.New("no gateway is pinned")
+	}
+	return checkSealedRepository(creds.Repository, creds.Agent, d.Gateway)
 }

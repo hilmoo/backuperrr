@@ -10,7 +10,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 
@@ -78,6 +80,9 @@ func Run(ctx context.Context, opts Options, in io.Reader, out io.Writer) error {
 	}
 	repo, err := repoURL(kit, opts.Repo)
 	if err != nil {
+		return err
+	}
+	if err = checkKitRepository(repo, opts.Repo); err != nil {
 		return err
 	}
 	workDir, err := filepath.Abs(opts.WorkDir)
@@ -320,4 +325,41 @@ func readManifest(
 		return manifest.Manifest{}, err
 	}
 	return manifest.Decode(b)
+}
+
+var rcloneRemote = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+
+// checkKitRepository refuses repository strings that make restic run a program of the
+// kit's choosing (rclone connection strings, sftp commands) before restic sees them.
+func checkKitRepository(repo string, kind RepoKind) error {
+	if strings.HasPrefix(repo, "rest:http://") || strings.HasPrefix(repo, "rest:https://") {
+		return nil
+	}
+	if kind == RepoGateway {
+		return fmt.Errorf("the kit's gateway repository must be rest:http(s)://, got %s", redactRepo(repo))
+	}
+	if filepath.IsAbs(repo) {
+		return nil
+	}
+	if rest, ok := strings.CutPrefix(repo, "rclone:"); ok {
+		remote, _, found := strings.Cut(rest, ":")
+		if found && rcloneRemote.MatchString(remote) {
+			return nil
+		}
+		return fmt.Errorf("the kit's %s repository %s: rclone needs a named remote, rclone:<remote>:<path>",
+			kind, redactRepo(repo))
+	}
+	for _, prefix := range []string{"s3:", "b2:", "azure:", "gs:", "swift:"} {
+		if strings.HasPrefix(repo, prefix) {
+			return nil
+		}
+	}
+	return fmt.Errorf("the kit's %s repository %s uses a backend recover does not accept", kind, redactRepo(repo))
+}
+
+func redactRepo(repo string) string {
+	if backend, _, ok := strings.Cut(repo, ":"); ok {
+		return strconv.Quote(backend + ":…")
+	}
+	return "(a relative path)"
 }

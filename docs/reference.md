@@ -127,7 +127,9 @@ Checker: `CHECK_INTERVAL` (1m), `CHECK_SYNC_MISSING_AFTER` (5m),
 Anomaly: `ANOMALY_HISTORY` (10), `ANOMALY_MIN_HISTORY` (3), `ANOMALY_CHANGED_RATIO` (0.3),
 `ANOMALY_CHANGED_FACTOR` (5), `ANOMALY_ADDED_FACTOR` (10), `ANOMALY_ADDED_MIN_BYTES` (100 MiB).
 
-**Agent** (environment): `AGENT_CONTROLLER_URL`, `AGENT_TOKEN`, `AGENT_CONFIG`
+**Agent** (environment): `AGENT_CONTROLLER_URL`, `AGENT_GATEWAY_URL` (the only gateway the agent
+accepts a repository on; default: `AGENT_CONTROLLER_URL`'s scheme and host with path `/restic`),
+`AGENT_TOKEN`, `AGENT_CONFIG`
 (`/etc/backup-agent/agent.yaml`), `AGENT_STATE_DIR` (`/state`), `AGENT_STAGING_DIR`
 (`/staging`), `AGENT_SYNC_INTERVAL` (30s), `AGENT_RETRY_LOCK` (2h), `AGENT_RETRY_BACKOFF`
 (`5m,15m,45m`), `RESTIC_BINARY`, `LOG_LEVEL`. Setting `RESTIC_REPOSITORY` and

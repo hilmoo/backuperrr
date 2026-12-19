@@ -96,6 +96,7 @@ func (s *Stack) NewAgent(t testing.TB, spec AgentSpec) *Agent {
 func (a *Agent) options(extra ...tc.ContainerCustomizer) []tc.ContainerCustomizer {
 	env := map[string]string{
 		"AGENT_CONTROLLER_URL": ControllerAPI,
+		"AGENT_GATEWAY_URL":    GatewayURL,
 		"AGENT_TOKEN":          a.token,
 		"AGENT_SYNC_INTERVAL":  syncInterval,
 	}

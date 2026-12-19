@@ -71,6 +71,12 @@ volumes:
 
 Put `AGENT_TOKEN=<token>` in `.env` next to it.
 
+
+The agent accepts credentials only for a repository on its pinned gateway:
+`AGENT_GATEWAY_URL`, or by default `https://backup.example.com/restic` (the controller's host
+with path `/restic`, the single-box Caddy layout). Set `AGENT_GATEWAY_URL` if the gateway lives
+elsewhere, to the same URL as the worker's `gateway_url`.
+
 | Mount | Why |
 |---|---|
 | the app's data, read-only | the agent never writes to live data; in-place restores are a separate, manual step |

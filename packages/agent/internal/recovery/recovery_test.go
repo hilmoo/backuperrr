@@ -91,7 +91,8 @@ func newFixture(t *testing.T) *fixture {
 	}
 	write(t, f.identity, op.String()+"\n")
 	f.kit = seal.RecoveryKit{
-		Agent: "dev", Repository: f.repo, GatewayRepository: f.repo, CopyRepository: f.copyRepo,
+		Agent: "dev", Repository: f.repo, GatewayRepository: "rest:http://dev:pw@gateway.invalid/dev/",
+		CopyRepository:   f.copyRepo,
 		RecoveryPassword: password, CredentialsVersion: 1,
 	}
 	return f
@@ -142,7 +143,7 @@ func (f *fixture) kitFile(t *testing.T, kit seal.RecoveryKit) string {
 func (f *fixture) options(t *testing.T) recovery.Options {
 	t.Helper()
 	return recovery.Options{
-		KitPath: f.kitFile(t, f.kit), IdentityPath: f.identity, Snapshot: f.snapshot, Repo: recovery.RepoGateway,
+		KitPath: f.kitFile(t, f.kit), IdentityPath: f.identity, Snapshot: f.snapshot, Repo: recovery.RepoStorage,
 		Sources: nil, Root: filepath.Join(t.TempDir(), "clean"), ConfigPath: "", StagingDir: "/staging",
 		WorkDir: filepath.Join(t.TempDir(), "work"), List: false, Yes: true, Drivers: drivers(),
 		NewRestic: recovery.DefaultRestic,
@@ -272,7 +273,7 @@ func TestRecoverPrintsThePlanAndChangesNothingWithoutYes(t *testing.T) {
 		t.Fatal("Run() without yes succeeded")
 	}
 	for _, want := range []string{
-		f.snapshot, "repo:      gateway", "RECOVER_TEST_UNSET", "remove its -wal and -shm",
+		f.snapshot, "repo:      storage", "RECOVER_TEST_UNSET", "remove its -wal and -shm",
 		"replace " + filepath.Join(opts.Root, f.data, "uploads"), `post_restore hook: run ["sh"`, "script: stub writes " + filepath.Join(opts.Root, "loaded.txt"),
 	} {
 		if !strings.Contains(out, want) {
@@ -315,6 +316,7 @@ func TestRecoverWithAnOldKitNamesTheFallbackRepo(t *testing.T) {
 	old := f.kit
 	old.GatewayRepository = ""
 	opts.KitPath = f.kitFile(t, old)
+	opts.Repo = recovery.RepoGateway
 
 	if _, err := run(t, opts, ""); err == nil || !strings.Contains(err.Error(), "--repo storage") {
 		t.Fatalf("Run() error = %v, want it to name --repo storage", err)
@@ -374,4 +376,64 @@ func (s *stub) PostRestore(_ context.Context, r lifecycle.Restore) error {
 
 func (s *stub) DescribeRestore(r lifecycle.Restore) []string {
 	return []string{"stub writes " + filepath.Join(r.Root, s.cfg.Out)}
+}
+
+func TestRecoverRefusesKitRepositoriesThatRunPrograms(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+
+	for _, tt := range []struct {
+		repo string
+		kind recovery.RepoKind
+	}{
+		{repo: `rclone::sftp,ssh="x":path`, kind: recovery.RepoStorage},
+		{repo: "rclone:main,ssh=x:path", kind: recovery.RepoStorage},
+		{repo: "rclone:main", kind: recovery.RepoStorage},
+		{repo: "sftp:host:/x", kind: recovery.RepoCopy},
+		{repo: "relative/path", kind: recovery.RepoStorage},
+		{repo: "/storage/web", kind: recovery.RepoGateway},
+		{repo: "rclone:main:backups/web", kind: recovery.RepoGateway},
+	} {
+		kit := f.kit
+		kit.Repository, kit.CopyRepository, kit.GatewayRepository = tt.repo, tt.repo, tt.repo
+		opts := f.options(t)
+		opts.KitPath, opts.Repo = f.kitFile(t, kit), tt.kind
+		opts.NewRestic = func([]string) recovery.Restic {
+			t.Fatalf("--repo %s %q reached restic", tt.kind, tt.repo)
+			return nil
+		}
+		if _, err := run(t, opts, ""); err == nil {
+			t.Errorf("Run() with --repo %s %q succeeded, want an error", tt.kind, tt.repo)
+		}
+	}
+}
+
+func TestRecoverAcceptsKitRepositoriesOnKnownBackends(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+
+	for _, tt := range []struct {
+		repo string
+		kind recovery.RepoKind
+	}{
+		{repo: "rclone:main:backups/web", kind: recovery.RepoStorage},
+		{repo: "/storage/web", kind: recovery.RepoCopy},
+		{repo: "s3:https://s3.example.com/bucket/web", kind: recovery.RepoStorage},
+		{repo: "b2:bucket:web", kind: recovery.RepoStorage},
+		{repo: "rest:https://u:p@backup.example.com/web/", kind: recovery.RepoGateway},
+	} {
+		kit := f.kit
+		kit.Repository, kit.CopyRepository, kit.GatewayRepository = tt.repo, tt.repo, tt.repo
+		opts := f.options(t)
+		opts.KitPath, opts.Repo = f.kitFile(t, kit), tt.kind
+		reached := false
+		opts.NewRestic = func(env []string) recovery.Restic {
+			reached = true
+			return recovery.DefaultRestic(append(env, "RESTIC_REPOSITORY="+f.repo))
+		}
+		_, _ = run(t, opts, "")
+		if !reached {
+			t.Errorf("--repo %s %q did not reach restic", tt.kind, tt.repo)
+		}
+	}
 }

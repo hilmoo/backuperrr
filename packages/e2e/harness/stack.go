@@ -27,8 +27,10 @@ const (
 	gatewayPort    = "8321/tcp"
 	// ControllerAPI is the controller's API as containers on the stack network reach it.
 	ControllerAPI = "http://controller:8080/api"
-	syncInterval  = "2s"
-	appUser       = "1000:1000"
+	// GatewayURL is the gateway as agents and the worker reach it.
+	GatewayURL   = "http://gateway:8321"
+	syncInterval = "2s"
+	appUser      = "1000:1000"
 )
 
 func Keep() bool { return os.Getenv("E2E_KEEP") != "" }
@@ -269,7 +271,7 @@ func (s *Stack) startWorker(ctx context.Context, storage, auth string, identity 
 identity_file: /etc/worker/identity.age
 recovery_recipients_file: /etc/worker/operator.pub
 storage_root: /storage
-gateway_url: http://gateway:8321
+gateway_url: ` + GatewayURL + `
 gateway_htpasswd: /gateway-auth/htpasswd
 max_snapshot_skew: 24h
 retention: { keep_within: 336h, keep_daily: 7, keep_weekly: 4, keep_monthly: 12 }

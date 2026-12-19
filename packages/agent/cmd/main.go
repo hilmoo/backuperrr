@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"os"
 	"os/signal"
 	"strings"
@@ -121,6 +122,12 @@ func runDaemon(ctx context.Context, _ *cli.Command) error {
 	if rt.Env.ControllerURL == "" || rt.Env.Token == "" {
 		return errors.New("AGENT_CONTROLLER_URL and AGENT_TOKEN are required")
 	}
+	var gateway *url.URL
+	if !rt.Env.Manual() {
+		if gateway, err = rt.Env.Gateway(); err != nil {
+			return err
+		}
+	}
 	unlock, err := rt.State.TryLock("agent.lock")
 	if err != nil {
 		return fmt.Errorf("another agent uses state dir %s: %w", rt.Env.StateDir, err)
@@ -152,6 +159,7 @@ func runDaemon(ctx context.Context, _ *cli.Command) error {
 		Syncer:   syncer.New(rt.Env.ControllerURL, rt.Env.Token, version, rt.State),
 		Identity: id,
 		Hostname: hostname,
+		Gateway:  gateway,
 	}
 	return d.Run(ctx)
 }
