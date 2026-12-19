@@ -3,6 +3,7 @@ package syncer
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 
 	modelsv1 "proto/models/v1"
@@ -16,6 +17,8 @@ import (
 	"backuperrr/agent/internal/state"
 	"backuperrr/pkg/httpx"
 )
+
+var commandIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 type CommandType string
 
@@ -50,6 +53,8 @@ type Result struct {
 	Credentials  *Credentials
 	ConfigWanted bool
 	Commands     []Command
+	// DroppedCommands counts commands whose ID is not a UUID; they are not in Commands.
+	DroppedCommands int
 }
 
 type EnrollResult struct {
@@ -138,11 +143,12 @@ func (s *Syncer) Sync(ctx context.Context, in Request) (Result, error) {
 
 func fromProto(d *modelsv1.SyncModelResponse) Result {
 	out := Result{
-		AgentName:    d.GetAgentName(),
-		Policy:       nil,
-		Credentials:  nil,
-		ConfigWanted: d.GetConfigWanted(),
-		Commands:     make([]Command, 0, len(d.GetCommands())),
+		AgentName:       d.GetAgentName(),
+		Policy:          nil,
+		Credentials:     nil,
+		ConfigWanted:    d.GetConfigWanted(),
+		Commands:        make([]Command, 0, len(d.GetCommands())),
+		DroppedCommands: 0,
 	}
 	if p := d.GetPolicy(); p != nil {
 		out.Policy = &state.Policy{
@@ -155,6 +161,10 @@ func fromProto(d *modelsv1.SyncModelResponse) Result {
 		out.Credentials = &Credentials{Version: c.GetVersion(), Sealed: c.GetSealed()}
 	}
 	for _, c := range d.GetCommands() {
+		if !commandIDPattern.MatchString(c.GetId()) {
+			out.DroppedCommands++
+			continue
+		}
 		out.Commands = append(out.Commands, Command{
 			ID: c.GetId(), Type: commandType(c.GetType()), SnapshotID: c.GetSnapshotId(),
 		})

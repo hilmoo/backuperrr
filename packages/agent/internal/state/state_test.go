@@ -98,3 +98,24 @@ func TestTryLockIsExclusive(t *testing.T) {
 	}
 	again()
 }
+
+func TestResultIDsCannotLeaveTheResultsDir(t *testing.T) {
+	t.Parallel()
+
+	s, err := state.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"", ".", "..", "../credentials", "a/b", "/etc/passwd"} {
+		if err = s.EnqueueResult(state.CommandResult{ID: id, Status: "done", Result: ""}); !errors.Is(
+			err, state.ErrInvalidID) {
+			t.Errorf("EnqueueResult(%q) = %v, want ErrInvalidID", id, err)
+		}
+		if err = s.AckResults("ok", id); !errors.Is(err, state.ErrInvalidID) {
+			t.Errorf("AckResults(%q) = %v, want ErrInvalidID", id, err)
+		}
+	}
+	if results, _ := s.PendingResults(); len(results) != 0 {
+		t.Fatalf("results = %+v, want none", results)
+	}
+}

@@ -156,6 +156,9 @@ func (d *Daemon) sync(ctx context.Context) {
 		d.logger().WarnContext(ctx, "sync failed; reports stay queued", "error", err)
 		return
 	}
+	if res.DroppedCommands > 0 {
+		d.logger().WarnContext(ctx, "ignoring commands whose ID is not a UUID", "count", res.DroppedCommands)
+	}
 	d.sendConfig = res.ConfigWanted
 	if res.AgentName != "" {
 		if err = d.Runtime.State.SaveAgentName(res.AgentName); err != nil {

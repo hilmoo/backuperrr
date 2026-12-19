@@ -22,6 +22,8 @@ const (
 
 var ErrLocked = errors.New("state: locked by another process")
 
+var ErrInvalidID = errors.New("state: id cannot be a file name")
+
 type Policy struct {
 	Version  int64  `json:"version"`
 	Schedule string `json:"schedule"`
@@ -106,6 +108,9 @@ func (s *Store) Ack(ids ...string) error {
 }
 
 func (s *Store) EnqueueResult(r CommandResult) error {
+	if err := checkFileID(r.ID); err != nil {
+		return err
+	}
 	return writeJSON(filepath.Join(s.dir, resultsDir, r.ID+".json"), r)
 }
 
@@ -114,6 +119,11 @@ func (s *Store) PendingResults() ([]CommandResult, error) {
 }
 
 func (s *Store) AckResults(ids ...string) error {
+	for _, id := range ids {
+		if err := checkFileID(id); err != nil {
+			return err
+		}
+	}
 	return removeAll(filepath.Join(s.dir, resultsDir), ids)
 }
 
@@ -214,4 +224,11 @@ func (s *Store) AgentName() (*string, error) {
 
 func (s *Store) SaveAgentName(name string) error {
 	return writeJSON(s.Path("agent.json"), identity{Name: name})
+}
+
+func checkFileID(id string) error {
+	if id == "" || id == "." || id == ".." || filepath.Base(id) != id {
+		return fmt.Errorf("%w: %q", ErrInvalidID, id)
+	}
+	return nil
 }
