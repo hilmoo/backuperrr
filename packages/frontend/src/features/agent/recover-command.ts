@@ -12,6 +12,12 @@ export interface RecoverCommandInput {
   sources: string[];
 }
 
+const PLAIN_SHELL_ARG = /^[A-Za-z0-9._/:@=+-]+$/;
+
+function shellArg(s: string): string {
+  return PLAIN_SHELL_ARG.test(s) ? s : `'${s.replaceAll("'", "'\\''")}'`;
+}
+
 export function recoverCommand({
   name,
   image,
@@ -31,17 +37,17 @@ export function recoverCommand({
     );
   }
   docker.push(target === "in-place" ? "-v /:/host" : `-v "$PWD/${name}-restored:/target"`);
-  docker.push(`${image} recover`);
+  docker.push(`${shellArg(image)} recover`);
 
   const flags = [
     "--kit /in/kit.age --identity /in/operator.key",
-    `--snapshot ${snapshotId} --root ${target === "in-place" ? "/host" : "/target"}`,
+    `--snapshot ${shellArg(snapshotId)} --root ${target === "in-place" ? "/host" : "/target"}`,
   ];
   if (repo !== "gateway") {
     flags.push(`--repo ${repo}`);
   }
   if (sources.length > 0) {
-    flags.push(sources.map((s) => `--source ${s}`).join(" "));
+    flags.push(sources.map((s) => `--source ${shellArg(s)}`).join(" "));
   }
   return [...docker.map((l, i) => (i === 0 ? l : `  ${l}`)), ...flags.map((l) => `    ${l}`)].join(
     " \\\n",

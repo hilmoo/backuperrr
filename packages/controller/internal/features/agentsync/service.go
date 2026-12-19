@@ -4,10 +4,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"time"
 
+	"backuperrr/pkg/names"
 	"backuperrr/pkg/seal"
 	"backuperrr/pkg/token"
 )
@@ -137,6 +139,26 @@ func validateSync(in SyncInput) error {
 	}
 	if in.ConfigJSON != nil && configHash(*in.ConfigJSON) != in.ConfigHash {
 		return fmt.Errorf("%w: config hash does not match the config", ErrInvalidReport)
+	}
+	if in.ConfigJSON != nil {
+		return validateReportedConfig(*in.ConfigJSON)
+	}
+	return nil
+}
+
+func validateReportedConfig(configJSON string) error {
+	var cfg struct {
+		Sources []struct {
+			Name string `json:"name"`
+		} `json:"sources"`
+	}
+	if err := json.Unmarshal([]byte(configJSON), &cfg); err != nil {
+		return fmt.Errorf("%w: reported config is not valid JSON: %w", ErrInvalidReport, err)
+	}
+	for _, s := range cfg.Sources {
+		if !names.ValidSource(s.Name) {
+			return fmt.Errorf("%w: reported config has an invalid source name %q", ErrInvalidReport, s.Name)
+		}
 	}
 	return nil
 }

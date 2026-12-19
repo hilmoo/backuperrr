@@ -94,3 +94,23 @@ func TestDetectAnomaly(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateSyncRejectsInvalidReportedSourceNames(t *testing.T) {
+	t.Parallel()
+
+	for cfg, want := range map[string]error{
+		`{"sources":[{"name":"db","driver":"sqlite"},{"name":"uploads_2","driver":"files"}]}`: nil,
+		`{"sources":[{"name":"db;touch /tmp/x","driver":"sqlite"}]}`:                          ErrInvalidReport,
+		`{"sources":[{"name":"$(id)"}]}`:                                                      ErrInvalidReport,
+		`{"sources":[{"name":""}]}`:                                                           ErrInvalidReport,
+		`{"sources":[{"driver":"files"}]}`:                                                    ErrInvalidReport,
+		`not json`:                                                                            ErrInvalidReport,
+	} {
+		in := syncInput()
+		in.ConfigJSON = &cfg
+		in.ConfigHash = configHash(cfg)
+		if err := validateSync(in); !errors.Is(err, want) {
+			t.Errorf("validateSync(%s) = %v, want %v", cfg, err, want)
+		}
+	}
+}
