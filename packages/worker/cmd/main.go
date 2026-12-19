@@ -35,6 +35,7 @@ var version = "dev"
 const (
 	columnPadding = 2
 	nameArg       = "<name>"
+	listCmd       = "list"
 )
 
 func main() {
@@ -52,7 +53,7 @@ func run() int {
 		Commands: []*cli.Command{
 			{Name: "run", Usage: "Run the worker daemon (default)", Action: runDaemon},
 			{Name: "repo", Usage: "Manage repos", Commands: []*cli.Command{
-				{Name: "list", Usage: "List provisioned and adopted repos", Action: repoList},
+				{Name: listCmd, Usage: "List provisioned and adopted repos", Action: repoList},
 				{
 					Name:      "delete",
 					Usage:     "Delete a repo and its copy from storage. This is the only deletion outside retention",
@@ -64,12 +65,24 @@ func run() int {
 				},
 			}},
 			{Name: "hold", Usage: "Manage prune holds", Commands: []*cli.Command{
-				{Name: "list", Usage: "List repos whose pruning is stopped", Action: holdList},
+				{Name: listCmd, Usage: "List repos whose pruning is stopped", Action: holdList},
 				{
 					Name:      "clear",
 					Usage:     "Mark the suspicious snapshots reviewed and let pruning run again",
 					ArgsUsage: nameArg,
 					Action:    holdClear,
+				},
+			}},
+			{Name: "rekey", Usage: "Approve new agent keys for existing repos", Commands: []*cli.Command{
+				{Name: listCmd, Usage: "List new agent keys waiting for approval", Action: rekeyList},
+				{
+					Name:      "approve",
+					Usage:     "Seal the repo's credentials to the pending key, after checking it against the agent's log",
+					ArgsUsage: nameArg,
+					Flags: []cli.Flag{&cli.StringFlag{
+						Name: "fingerprint", Required: true, Usage: "the key fingerprint the agent logs at startup",
+					}},
+					Action: rekeyApprove,
 				},
 			}},
 			{
@@ -265,6 +278,59 @@ func holdClear(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 	fmt.Fprintf(cmd.Root().Writer, "hold on %s cleared; %d snapshot(s) marked reviewed\n", name, reviewed)
+	return nil
+}
+
+func rekeyList(ctx context.Context, cmd *cli.Command) error {
+	rt, err := open(ctx)
+	if err != nil {
+		return err
+	}
+	defer rt.store.Close()
+	rekeys, err := rt.store.PendingRekeys(ctx)
+	if err != nil {
+		return err
+	}
+	w := tabwriter.NewWriter(cmd.Root().Writer, 0, 0, columnPadding, ' ', 0)
+	fmt.Fprintln(w, "NAME\tFINGERPRINT\tREQUESTED\tAPPROVED")
+	for _, r := range rekeys {
+		fmt.Fprintf(w, "%s\t%s\t%s\t%t\n",
+			r.Repo, seal.Fingerprint(r.PublicKey), r.RequestedAt.Format(time.RFC3339), r.Approved)
+	}
+	return w.Flush()
+}
+
+func rekeyApprove(ctx context.Context, cmd *cli.Command) error {
+	name := cmd.Args().First()
+	if name == "" {
+		return errors.New("usage: backup-worker rekey approve <name> --fingerprint <fingerprint>")
+	}
+	rt, err := open(ctx)
+	if err != nil {
+		return err
+	}
+	defer rt.store.Close()
+	pending, ok, err := rt.store.PendingRekey(ctx, name)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("no new key is waiting for approval for %s", name)
+	}
+	if seal.Fingerprint(pending.PublicKey) != cmd.String("fingerprint") {
+		return errors.New("fingerprint does not match the pending key")
+	}
+	if err = rt.store.ApproveRekey(ctx, name, pending.PublicKey); err != nil {
+		return err
+	}
+	err = rt.provisioner().Provision(ctx, provision.Request{
+		AgentID: pending.AgentID, Name: pending.Repo, PublicKey: pending.PublicKey,
+		CredentialsVersion: pending.CredentialsVersion,
+	})
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(cmd.Root().Writer, "%s re-keyed; the worker reports it on its next sync\n", name)
 	return nil
 }
 

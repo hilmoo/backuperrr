@@ -43,9 +43,12 @@ or to the worker.
   state directory and sends only the public key. The worker generates every password, keeps its
   own copies encrypted to its own identity, and seals the agent's share to the agent's key and a
   recovery kit to the operator's key. The controller relays ciphertext.
-  *Known limit:* a controller compromised *while* an agent enrolls could swap that agent's public
-  key and receive that one agent's password. The agent logs its key fingerprint at start and the
-  UI shows the fingerprint it received; compare them once.
+  *Known limit:* a controller compromised *while* a new agent first enrolls could swap that
+  agent's public key and receive that one agent's password. The agent logs its key fingerprint at
+  start and the UI shows the fingerprint it received; compare them once. A key change for a repo
+  that already exists (after **Reset enrollment**) is different: the worker seals nothing to the
+  new key until an operator runs `backup-worker rekey approve` on the backup box with the
+  fingerprint from the agent's log, so a compromised controller cannot re-key a repo to itself.
 - **Restore from the UI only into the restore directory.** The agent refuses an `agent.yaml`
   whose `restore_dir` overlaps any source path. Restoring over live data is a CLI command on the
   host, so a hacked controller cannot roll an app back.

@@ -60,6 +60,14 @@ CREATE TABLE IF NOT EXISTS repos (
 	sealed_credentials  TEXT    NOT NULL DEFAULT '',
 	sealed_recovery     TEXT    NOT NULL DEFAULT '',
 	created_at          INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS pending_rekeys (
+	repo                TEXT    PRIMARY KEY,
+	agent_id            TEXT    NOT NULL,
+	public_key          TEXT    NOT NULL,
+	credentials_version INTEGER NOT NULL,
+	requested_at        INTEGER NOT NULL,
+	approved            INTEGER NOT NULL DEFAULT 0
 );`
 
 type Store struct {

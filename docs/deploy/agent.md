@@ -182,7 +182,10 @@ docker run --rm -it --user 0:0 \
 ```
 
 Then create a new agent for the new host, or **Reset enrollment** on the old one and start it
-with a fresh `/state`.
+with a fresh `/state`. After a reset the worker waits for approval of the new key: on the backup
+box run `backup-worker rekey list`, compare the fingerprint with the one in the **agent's log**
+(the `key fingerprint` on its `agent starting` line), not the UI, then
+`backup-worker rekey approve <agent> --fingerprint <fingerprint>`.
 
 ### Without any of this system
 

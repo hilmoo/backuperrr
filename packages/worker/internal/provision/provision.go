@@ -24,6 +24,10 @@ const StepRekey store.Step = "rekey"
 
 var ErrRepoExists = errors.New("repo exists; adopt it with backup-worker adopt")
 
+// ErrRekeyNeedsApproval means the agent presented a new key for an existing repo; nothing is sealed
+// to it until an operator approves the key on the backup box.
+var ErrRekeyNeedsApproval = errors.New("the agent's new key needs approval on the backup box")
+
 type Request struct {
 	AgentID            string
 	Name               string
@@ -86,6 +90,12 @@ func (p *Provisioner) start(ctx context.Context, req Request) (store.Repo, error
 	if err != nil {
 		return store.Repo{}, err
 	}
+	rekeyApproved := false
+	if r.PublicKey != "" && r.PublicKey != req.PublicKey {
+		if rekeyApproved, err = p.rekeyApproved(ctx, req); err != nil {
+			return store.Repo{}, err
+		}
+	}
 	finished := r.Step == store.StepReported || r.Step == store.StepSealed || r.Step == store.StepAdopted
 	if finished && req.CredentialsVersion <= r.CredentialsVersion && r.PublicKey == req.PublicKey {
 		return r, nil
@@ -102,7 +112,35 @@ func (p *Provisioner) start(ctx context.Context, req Request) (store.Repo, error
 		r.AgentPassword, r.GatewayPassword, r.Step = agentPw, gatewayPw, StepRekey
 	}
 	r.AgentID, r.PublicKey, r.CredentialsVersion = req.AgentID, req.PublicKey, req.CredentialsVersion
-	return r, p.Store.SaveRepo(ctx, r)
+	if err = p.Store.SaveRepo(ctx, r); err != nil {
+		return store.Repo{}, err
+	}
+	if rekeyApproved {
+		return r, p.Store.DeletePendingRekey(ctx, r.Name)
+	}
+	return r, nil
+}
+
+// rekeyApproved returns ErrRekeyNeedsApproval, after recording the request, unless an operator
+// approved exactly req.PublicKey.
+func (p *Provisioner) rekeyApproved(ctx context.Context, req Request) (bool, error) {
+	pending, ok, err := p.Store.PendingRekey(ctx, req.Name)
+	if err != nil {
+		return false, err
+	}
+	if ok && pending.Approved && pending.PublicKey == req.PublicKey {
+		return true, nil
+	}
+	if err = p.Store.RequestRekey(ctx, store.PendingRekey{
+		Repo: req.Name, AgentID: req.AgentID, PublicKey: req.PublicKey,
+		CredentialsVersion: req.CredentialsVersion, RequestedAt: p.Now(), Approved: false,
+	}); err != nil {
+		return false, err
+	}
+	return false, fmt.Errorf(
+		"%w: run `backup-worker rekey approve %s --fingerprint %s` on the backup box "+
+			"after checking it matches the agent's log",
+		ErrRekeyNeedsApproval, req.Name, seal.Fingerprint(req.PublicKey))
 }
 
 func (p *Provisioner) newRepo(ctx context.Context, req Request) (store.Repo, error) {

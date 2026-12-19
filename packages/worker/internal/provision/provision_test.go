@@ -118,8 +118,21 @@ func TestReprovisionAddsAKeyForTheNewAgentKey(t *testing.T) {
 		PublicKey:          newKey.Recipient().String(),
 		CredentialsVersion: 2,
 	}
+	before, _ := env.Store.Repo(ctx, "dev")
+	if err := p.Provision(ctx, second); !errors.Is(err, provision.ErrRekeyNeedsApproval) {
+		t.Fatalf("re-provision before approval = %v, want ErrRekeyNeedsApproval", err)
+	}
+	if r, _ := env.Store.Repo(ctx, "dev"); r.SealedCredentials != before.SealedCredentials {
+		t.Fatal("credentials were sealed to the new key before approval")
+	}
+	if err := env.Store.ApproveRekey(ctx, "dev", second.PublicKey); err != nil {
+		t.Fatal(err)
+	}
 	if err := p.Provision(ctx, second); err != nil {
 		t.Fatalf("re-provision: %v", err)
+	}
+	if _, ok, _ := env.Store.PendingRekey(ctx, "dev"); ok {
+		t.Error("re-key still pending after it ran")
 	}
 	r, _ := env.Store.Repo(ctx, "dev")
 	var creds seal.AgentCredentials
@@ -128,5 +141,43 @@ func TestReprovisionAddsAKeyForTheNewAgentKey(t *testing.T) {
 	}
 	if _, err := env.Runner(r.Repository, creds.Password).Snapshots(ctx); err != nil {
 		t.Errorf("new agent password does not open the repo: %v", err)
+	}
+}
+
+func TestRekeyApprovalIsForOneKey(t *testing.T) {
+	t.Parallel()
+	env := testenv.New(t)
+	ctx := t.Context()
+	p := env.Provisioner()
+	request := func(key string, version int64) provision.Request {
+		return provision.Request{AgentID: "a1", Name: "dev", PublicKey: key, CredentialsVersion: version}
+	}
+	if err := p.Provision(ctx, request(agentKey(t).Recipient().String(), 1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.MarkReported(ctx, "dev"); err != nil {
+		t.Fatal(err)
+	}
+	keyA, keyB := agentKey(t).Recipient().String(), agentKey(t).Recipient().String()
+	if err := p.Provision(ctx, request(keyA, 2)); !errors.Is(err, provision.ErrRekeyNeedsApproval) {
+		t.Fatalf("key A = %v, want ErrRekeyNeedsApproval", err)
+	}
+	if err := env.Store.ApproveRekey(ctx, "dev", keyA); err != nil {
+		t.Fatal(err)
+	}
+
+	err := p.Provision(ctx, request(keyB, 3))
+	if !errors.Is(err, provision.ErrRekeyNeedsApproval) {
+		t.Fatalf("key B after approving A = %v, want ErrRekeyNeedsApproval", err)
+	}
+	if !strings.Contains(err.Error(), seal.Fingerprint(keyB)) {
+		t.Errorf("error %q does not name key B's fingerprint", err)
+	}
+	pending, ok, _ := env.Store.PendingRekey(ctx, "dev")
+	if !ok || pending.PublicKey != keyB || pending.Approved {
+		t.Fatalf("pending = %+v, %v, want key B unapproved", pending, ok)
+	}
+	if r, _ := env.Store.Repo(ctx, "dev"); r.PublicKey == keyB || r.PublicKey == keyA {
+		t.Fatal("the repo took a key nobody approved")
 	}
 }

@@ -91,7 +91,7 @@ func (s *Store) DeleteRepo(ctx context.Context, name string) error {
 	for _, q := range []string{
 		`DELETE FROM repos WHERE name = ?`, `DELETE FROM seen_snapshots WHERE repo = ?`,
 		`DELETE FROM copy_snapshots WHERE repo = ?`, `DELETE FROM listings WHERE repo = ?`,
-		`DELETE FROM holds WHERE repo = ?`,
+		`DELETE FROM holds WHERE repo = ?`, `DELETE FROM pending_rekeys WHERE repo = ?`,
 	} {
 		if _, err := s.db.ExecContext(ctx, q, name); err != nil {
 			return fmt.Errorf("store: delete repo: %w", err)

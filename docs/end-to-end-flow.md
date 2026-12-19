@@ -72,7 +72,7 @@ from 5 s to 5 min. The controller (`features/agentsync`):
 | `pending` | stores the key and fingerprint, status **`enrolled`** |
 | same key again | OK, nothing changes (the agent may retry) |
 | different key, no reset | refused (`FailedPrecondition`); the agent logs "reset enrollment for this agent in the UI" |
-| different key after **Reset enrollment** in the UI | accepted once; status `enrolled` again so the worker re-keys |
+| different key after **Reset enrollment** in the UI | accepted once; status `enrolled` again. The worker re-keys only after `backup-worker rekey approve <name> --fingerprint <fp>` on the backup box; until then it reports `provisioning_failed` naming that command |
 | `disabled` | refused (`PermissionDenied`) |
 
 The wizard polls `AgentGet` and shows the fingerprint the controller received. Compare it with
@@ -90,7 +90,7 @@ crash resumes instead of starting over:
 | start | if `<storage_root>/<name>` already holds a repo the worker did not create, stop: "repo exists; adopt it with backup-worker adopt". Otherwise generate the worker, agent, recovery, copy and gateway passwords, encrypted to the worker's own identity |
 | `init` | `restic init` with the worker password |
 | `keys` | `restic key add` the agent and recovery passwords; with `copy_root`, create the copy repo with the same chunker parameters and add the recovery key to it |
-| `rekey` | instead of the two above, for an agent that enrolled with a new key: add a new agent password |
+| `rekey` | instead of the two above, for an agent that enrolled with a new key and whose key an operator approved on the backup box (`backup-worker rekey list`, `rekey approve`): add a new agent password |
 | `gateway` | write `name:bcrypt(password)` into the gateway's htpasswd file, atomically under a lock; rclone reloads it |
 | `sealed` | seal `{repository: rest:https://name:pw@gateway/name/, password}` to the agent's key, and `{repository, copy repository, recovery password}` to the operator's key(s) |
 | `reported` | the next `WorkerSync` carries both ciphertexts; once the controller accepts them the step is final |
@@ -244,7 +244,7 @@ restored in place on the host. Nothing is reported to the controller.
 | Change schedule, max age, pause | Policy tab | new policy version; the agent applies it on its next sync |
 | Ask for longer retention | Policy tab | the worker keeps `max(its minimum, request)` |
 | Rotate token | Settings | the old token stops working at once |
-| Reset enrollment | Settings | lets an agent that lost its state enroll with a new key; the worker adds a key for it |
+| Reset enrollment | Settings | lets an agent that lost its state enroll with a new key; after `backup-worker rekey approve` on the backup box, the worker adds a key for it |
 | Disable / enable | Settings | a disabled agent's syncs are refused and the worker stops `repo_stale` for it; data stays |
 | Delete | Settings (disabled agents only) | removes the controller row only; the repo stays until `backup-worker repo delete <name> --confirm <name>` |
 | Take over a repo made by hand | `backup-worker adopt <name> …` | its snapshots become the trusted baseline |
