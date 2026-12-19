@@ -216,6 +216,7 @@ function NewMachineForm({
       <List type="ordered" size="sm" spacing="xs">
         <List.Item>
           Download the recovery kit into the folder you run the command from.
+          <br />
           <RecoveryKitDownloadButton agent={agent} />
         </List.Item>
         <List.Item>

@@ -14,7 +14,7 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <TransportProvider transport={transport}>
       <QueryClientProvider client={queryClient}>
-        <MantineProvider defaultColorScheme="dark">
+        <MantineProvider forceColorScheme="dark">
           <Notifications />
           <ModalsProvider>{children}</ModalsProvider>
         </MantineProvider>

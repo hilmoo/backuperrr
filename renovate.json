@@ -4,9 +4,9 @@
     "config:recommended",
     ":semanticCommitTypeAll(chore)"
   ],
-  "timezone": "UTC",
+  "timezone": "Asia/Jakarta",
   "schedule": [
-    "before 6am on monday"
+    "* 0-5 * * 1"
   ],
   "prConcurrentLimit": 5,
   "prHourlyLimit": 2,
