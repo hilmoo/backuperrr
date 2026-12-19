@@ -146,6 +146,11 @@ func (r Runner) Check(ctx context.Context, n, total int) error {
 	return err
 }
 
+func (r Runner) CheckReadData(ctx context.Context) error {
+	_, err := r.run(ctx, "check", "--read-data")
+	return err
+}
+
 // Copy copies snapshots from the repository in fromEnv (RESTIC_FROM_REPOSITORY,
 // RESTIC_FROM_PASSWORD) into this one.
 func (r Runner) Copy(ctx context.Context, fromEnv []string, packSizeMiB int) error {

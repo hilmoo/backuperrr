@@ -14,6 +14,7 @@ import (
 	"backuperrr/worker/internal/board"
 	"backuperrr/worker/internal/config"
 	"backuperrr/worker/internal/fleet"
+	"backuperrr/worker/internal/htpasswd"
 	"backuperrr/worker/internal/provision"
 	"backuperrr/worker/internal/retention"
 	"backuperrr/worker/internal/store"
@@ -23,6 +24,8 @@ const (
 	checkSlices = 10
 	copyPackMiB = 64
 	pingTimeout = 10 * time.Second
+	// GatewayLoginSettle lets uploads in flight finish after the agent's gateway login is removed.
+	GatewayLoginSettle = 30 * time.Second
 )
 
 type Jobs struct {
@@ -35,6 +38,8 @@ type Jobs struct {
 	Logger  *slog.Logger
 	Scratch string
 	Now     func() time.Time
+	// LoginSettle is how long prune waits after suspending an agent's gateway login.
+	LoginSettle time.Duration
 
 	// mu keeps prune from racing copy and check on the same repo.
 	mu sync.Mutex
@@ -169,17 +174,64 @@ func (j *Jobs) forgetAndPrune(ctx context.Context, r restic.Runner, name string,
 	if len(forget) == 0 {
 		return nil
 	}
-	j.Logger.InfoContext(ctx, "forgetting snapshots", "repo", name, "count", len(forget))
-	if err := r.Unlock(ctx); err != nil {
-		j.Logger.WarnContext(ctx, "unlock stale locks failed", "repo", name, "error", err)
+	resume, err := j.suspendGatewayLogin(ctx, name)
+	if err != nil {
+		return err
 	}
-	if err := r.Forget(ctx, forget...); err != nil {
+	defer resume()
+	if err = r.CheckReadData(ctx); err != nil {
+		j.Board.Open(name, board.CheckFailed,
+			"data check before prune failed; pruning is stopped until it passes: "+err.Error())
+		return fmt.Errorf("data check before prune: %w", err)
+	}
+	j.Board.Close(name, board.CheckFailed)
+	j.Logger.InfoContext(ctx, "forgetting snapshots", "repo", name, "count", len(forget))
+	if unlockErr := r.Unlock(ctx); unlockErr != nil {
+		j.Logger.WarnContext(ctx, "unlock stale locks failed", "repo", name, "error", unlockErr)
+	}
+	if err = r.Forget(ctx, forget...); err != nil {
 		return describeLock(ctx, r, err)
 	}
-	if err := r.Prune(ctx); err != nil {
+	if err = r.Prune(ctx); err != nil {
 		return describeLock(ctx, r, err)
 	}
 	return nil
+}
+
+// suspendGatewayLogin removes the agent's gateway login, so nothing is uploaded between the data
+// check and the prune, and waits LoginSettle. resume puts the login back; it logs, not returns,
+// its errors. Repos without a gateway login get a no-op.
+func (j *Jobs) suspendGatewayLogin(ctx context.Context, name string) (func(), error) {
+	noop := func() {}
+	repo, err := j.Store.Repo(ctx, name)
+	if errors.Is(err, store.ErrRepoNotFound) {
+		return noop, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if repo.GatewayPassword == "" {
+		return noop, nil
+	}
+	if err = htpasswd.Remove(j.Config.GatewayHtpasswd, name); err != nil {
+		return nil, err
+	}
+	resume := func() {
+		pw, openErr := j.Vault.Open(repo.GatewayPassword)
+		if openErr == nil {
+			openErr = htpasswd.Set(j.Config.GatewayHtpasswd, name, pw)
+		}
+		if openErr != nil {
+			j.Logger.ErrorContext(ctx, "restore the agent's gateway login after prune", "repo", name, "error", openErr)
+		}
+	}
+	select {
+	case <-ctx.Done():
+		resume()
+		return nil, ctx.Err()
+	case <-time.After(j.LoginSettle):
+	}
+	return resume, nil
 }
 
 func describeLock(ctx context.Context, r restic.Runner, err error) error {

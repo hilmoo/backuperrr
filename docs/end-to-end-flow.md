@@ -155,10 +155,17 @@ config, never live from the controller:
 | Job (default) | Does |
 |---|---|
 | freshness (hourly) | lists snapshots, records **first-seen** times, flags backdated ones and puts the repo **on hold**, reports `repo_stale` when nothing new arrived within the agent's max age, pings the deadman URL |
-| prune (weekly) | skips held repos; forgets by ID what first-seen retention drops (worker minimum raised by the agent's retention requests), removes stale locks, prunes; lock holders go into `prune_failed` |
+| prune (weekly) | skips held repos; when first-seen retention drops something (worker minimum raised by the agent's retention requests): removes the agent's gateway login, runs `restic check --read-data`, then removes stale locks, forgets by ID and prunes, and puts the login back; lock holders go into `prune_failed` |
 | check (weekly) | `restic check` reading a different tenth of the data each week → `check_failed` |
 | copy (daily) | `restic copy` into the second repo, then the same first-seen retention there, mapped through each copy's `original` snapshot |
 | drill (monthly) | restores the latest snapshot into scratch space (a random sample of files above a size limit) and compares it with what restic says the snapshot holds |
+
+Prune reads every pack before it forgets anything: when a blob is stored in several packs, restic
+prune keeps one copy and deletes the others without reading them, so a pack an agent forged with
+wrong data under real blob IDs could become the only copy. While it runs the agent's
+backups fail with 401 and are retried. If the data check fails, prune forgets nothing, opens
+`check_failed` and tries again on its next run. To repair: on the backup box run
+`restic check --read-data`, then `restic repair packs <ids>` and `restic repair snapshots --forget`.
 
 New first-seen snapshots (with paths and tags) and alert **states** go to the controller on the
 next `WorkerSync`. The controller keeps **one open alert per agent and kind**: a repeat bumps its

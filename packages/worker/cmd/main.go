@@ -170,6 +170,7 @@ func runDaemon(ctx context.Context, _ *cli.Command) error {
 	j := &jobs.Jobs{
 		Config: rt.cfg, Restic: rt.restic, Store: rt.store, Vault: rt.vault, Board: b, Fleet: f, Logger: rt.logger,
 		Scratch: rt.env.ScratchDir, Now: func() time.Time { return time.Now().UTC() },
+		LoginSettle: jobs.GatewayLoginSettle,
 	}
 	c := cron.New()
 	for _, s := range []struct {
