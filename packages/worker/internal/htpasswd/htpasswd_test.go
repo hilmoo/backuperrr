@@ -1,6 +1,7 @@
 package htpasswd_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,5 +61,21 @@ func TestRemoveKeepsOtherLines(t *testing.T) {
 	}
 	if got := lines(t, path); len(got) != 1 || got[0] != otherLine {
 		t.Errorf("after Remove: %q", got)
+	}
+}
+
+func TestRejectsUsersThatAreNotAgentNames(t *testing.T) {
+	t.Parallel()
+	path := setup(t)
+	for _, user := range []string{"", "a", "evil\rline", "x:y", "x\ny", "../x", "Dev"} {
+		if err := htpasswd.Set(path, user, "pw"); !errors.Is(err, htpasswd.ErrInvalidUser) {
+			t.Errorf("Set(%q) = %v, want ErrInvalidUser", user, err)
+		}
+		if err := htpasswd.Remove(path, user); !errors.Is(err, htpasswd.ErrInvalidUser) {
+			t.Errorf("Remove(%q) = %v, want ErrInvalidUser", user, err)
+		}
+	}
+	if got := lines(t, path); len(got) != 1 || got[0] != otherLine {
+		t.Errorf("lines = %q", got)
 	}
 }

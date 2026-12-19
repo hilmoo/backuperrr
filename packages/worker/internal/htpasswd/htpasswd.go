@@ -10,14 +10,18 @@ import (
 	"syscall"
 
 	"golang.org/x/crypto/bcrypt"
+
+	"backuperrr/pkg/names"
 )
 
 // loginFileMode lets the gateway container, running as another user, read the file.
 const loginFileMode = 0o644
 
+var ErrInvalidUser = errors.New("htpasswd: user is not a valid agent name")
+
 func Set(path, user, password string) error {
-	if strings.ContainsAny(user, ":\n") {
-		return fmt.Errorf("htpasswd: invalid user %q", user)
+	if !names.ValidAgent(user) {
+		return fmt.Errorf("%w: %q", ErrInvalidUser, user)
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
@@ -27,6 +31,9 @@ func Set(path, user, password string) error {
 }
 
 func Remove(path, user string) error {
+	if !names.ValidAgent(user) {
+		return fmt.Errorf("%w: %q", ErrInvalidUser, user)
+	}
 	return edit(path, user, "")
 }
 

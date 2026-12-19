@@ -12,6 +12,7 @@ import (
 
 	"filippo.io/age"
 
+	"backuperrr/pkg/names"
 	"backuperrr/pkg/restic"
 	"backuperrr/pkg/seal"
 	"backuperrr/pkg/token"
@@ -21,6 +22,9 @@ import (
 )
 
 const StepRekey store.Step = "rekey"
+
+// ErrInvalidName means the controller sent a name that cannot be a storage folder and gateway login.
+var ErrInvalidName = errors.New("invalid agent name")
 
 var ErrRepoExists = errors.New("repo exists; adopt it with backup-worker adopt")
 
@@ -59,6 +63,9 @@ type Provisioner struct {
 
 // Provision saves progress after each step, so calling it again after a crash resumes.
 func (p *Provisioner) Provision(ctx context.Context, req Request) error {
+	if !names.ValidAgent(req.Name) {
+		return fmt.Errorf("%w %q", ErrInvalidName, req.Name)
+	}
 	if err := p.Config.CanProvision(); err != nil {
 		return err
 	}

@@ -422,7 +422,7 @@ func repoDelete(ctx context.Context, cmd *cli.Command) error {
 		}
 		fmt.Fprintln(cmd.Root().Writer, "deleted", repo)
 	}
-	if rt.cfg.GatewayHtpasswd != "" {
+	if rt.cfg.GatewayHtpasswd != "" && r.GatewayPassword != "" {
 		if err = htpasswd.Remove(rt.cfg.GatewayHtpasswd, name); err != nil {
 			return err
 		}
