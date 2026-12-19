@@ -54,6 +54,7 @@ func RegisterConnect(handleArg helper.HandlerParams, mux *http.ServeMux) []strin
 		Secret:        handleArg.Config.Secret,
 		AdminPassword: handleArg.Config.AdminPassword,
 		IsProd:        handleArg.Config.IsProd,
+		Logger:        handleArg.Logger,
 	})
 	cfg := handleArg.Config
 	syncBundle := agentsync.Provide(agentsync.Deps{

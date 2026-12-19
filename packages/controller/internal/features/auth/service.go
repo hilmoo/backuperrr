@@ -28,14 +28,26 @@ type service struct {
 	secret        string
 	adminPassword string
 	now           func() time.Time
+	throttle      *loginThrottle
 }
 
 func NewService(repo Repository, secret, adminPassword string) Service {
-	return &service{repo: repo, secret: secret, adminPassword: adminPassword, now: time.Now}
+	return newService(repo, secret, adminPassword, time.Now)
 }
 
+func newService(repo Repository, secret, adminPassword string, now func() time.Time) *service {
+	return &service{
+		repo: repo, secret: secret, adminPassword: adminPassword, now: now, throttle: newLoginThrottle(now),
+	}
+}
+
+// Login returns ErrTooManyAttempts, without checking the password, while failed logins are throttled.
 func (s *service) Login(ctx context.Context, in LoginInput) (Result, error) {
+	if !s.throttle.allowed() {
+		return Result{}, ErrTooManyAttempts
+	}
 	if !s.passwordMatches(in.Password) {
+		s.throttle.failed()
 		return Result{}, ErrInvalidCredentials
 	}
 	token, err := newSessionToken()

@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"log/slog"
 
 	controllerv1 "proto/services/controller/v1"
 	"proto/services/controller/v1/controllerv1connect"
@@ -19,12 +20,18 @@ type connectHandler struct {
 	svc      Service
 	validate *validx.Validator
 	isProd   bool
+	logger   *slog.Logger
 }
 
 var _ controllerv1connect.AuthServiceHandler = (*connectHandler)(nil)
 
-func NewHandler(svc Service, validate *validx.Validator, isProd bool) controllerv1connect.AuthServiceHandler {
-	return &connectHandler{svc: svc, validate: validate, isProd: isProd}
+func NewHandler(
+	svc Service,
+	validate *validx.Validator,
+	isProd bool,
+	logger *slog.Logger,
+) controllerv1connect.AuthServiceHandler {
+	return &connectHandler{svc: svc, validate: validate, isProd: isProd, logger: logger}
 }
 
 func (h *connectHandler) AuthLogin(
@@ -40,6 +47,7 @@ func (h *connectHandler) AuthLogin(
 	}
 	res, err := h.svc.Login(ctx, LoginInput{Password: req.GetPassword(), Meta: sessionMeta(callInfo)})
 	if err != nil {
+		h.logger.WarnContext(ctx, "admin login failed", "peer", callInfo.PeerAddr, "error", err)
 		return nil, toConnectError(ctx, err)
 	}
 	setSessionCookie(callInfo.ResponseHeader(), res.Token, h.isProd)

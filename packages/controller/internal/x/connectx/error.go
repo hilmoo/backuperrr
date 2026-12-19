@@ -24,6 +24,7 @@ func Forbidden() *Error       { return newError(connect.CodePermissionDenied) }
 func NotFound() *Error        { return newError(connect.CodeNotFound) }
 func Conflict() *Error        { return newError(connect.CodeFailedPrecondition) }
 func InternalFailure() *Error { return newError(connect.CodeInternal) }
+func TooManyRequests() *Error { return newError(connect.CodeResourceExhausted) }
 
 func (e *Error) Error() string {
 	if e.Reason != "" {
