@@ -58,7 +58,7 @@ jobs:
 
       - name: Build
         working-directory: packages/${{ matrix.module }}
-        run: go build ./...
+        run: go build -o /dev/null ./...
 
   sqlc:
     name: sqlc drift
