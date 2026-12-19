@@ -2,7 +2,7 @@
   "openapi": "3.0.0",
   "info": {
     "title": "Worker Service",
-    "version": "1.0.0",
+    "version": "0.0.1",
     "description": "Called by the maintenance worker. Authenticated with WORKER_TOKEN."
   },
   "servers": [

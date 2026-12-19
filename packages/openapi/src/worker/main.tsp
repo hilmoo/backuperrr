@@ -9,7 +9,7 @@ using TypeSpec.Http;
 using TypeSpec.OpenAPI;
 
 @service(#{ title: "Worker Service" })
-@info(#{ version: "1.0.0" })
+@info(#{ version: "0.0.1" })
 @doc("Called by the maintenance worker. Authenticated with WORKER_TOKEN.")
 @server("http://localhost:8080/api", "Default server")
 namespace WorkerServices;

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage: release.sh <patch|minor|major|X.Y.Z[-pre]> [--dry-run] [--push] [--yes]
-# Bumps from the latest stable v* tag, points the docs at the new version (stable releases only),
-# commits and creates an annotated tag. --push pushes the branch and the tag together.
+# Bumps from the latest stable v* tag, syncs the version everywhere (sync-version.sh, plus the docs
+# for stable releases only), commits and creates an annotated tag. --push pushes the branch and the tag together.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -85,13 +85,12 @@ check_tree
 git rev-parse -q --verify "refs/tags/$TAG" >/dev/null && die "tag $TAG already exists"
 goreleaser check
 
-if [ "$PRERELEASE" -eq 0 ]; then
-  update_docs "$VERSION"
-  if [ -n "$(git status --porcelain)" ]; then
-    git add -- "${DOC_FILES[@]}"
-    git commit --quiet -m "chore(release): $TAG"
-    echo "committed docs pointing at $VERSION"
-  fi
+./scripts/sync-version.sh "$VERSION"
+[ "$PRERELEASE" -eq 0 ] && update_docs "$VERSION"
+if [ -n "$(git status --porcelain)" ]; then
+  git add -A
+  git commit --quiet -m "chore(release): $TAG"
+  echo "committed version $VERSION"
 fi
 git tag -a "$TAG" -m "$TAG"
 echo "tagged $TAG at $(git rev-parse --short HEAD)"

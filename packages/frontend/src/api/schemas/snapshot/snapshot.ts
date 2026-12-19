@@ -3,7 +3,7 @@
  * Do not edit manually.
  * Controller Service
  * Web UI and backupctl API: agents, policies, runs, snapshots, alerts and system status.
- * OpenAPI spec version: 1.0.0
+ * OpenAPI spec version: 0.0.1
  */
 import * as zod from 'zod';
 

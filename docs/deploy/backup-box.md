@@ -51,7 +51,7 @@ Pick a version from the [releases](https://github.com/hilmoo/backuperrr/releases
 both the file and the images:
 
 ```sh
-VERSION=1.0.0
+VERSION=0.0.1
 mkdir -p /opt/backuperrr/secrets/gateway /opt/backuperrr/secrets/worker
 cd /opt/backuperrr
 curl -fsSLO "https://github.com/hilmoo/backuperrr/releases/download/v${VERSION}/compose.yaml"
@@ -75,7 +75,7 @@ Or with Docker, from the worker image, which ships `backupctl`:
 
 ```sh
 docker run --rm -v "$PWD:/out" --user "$(id -u):$(id -g)" --entrypoint backupctl \
-  ghcr.io/hilmoo/backuperrr-worker:1.0.0 keygen --out /out/operator.key --pub /out/operator.pub
+  ghcr.io/hilmoo/backuperrr-worker:0.0.1 keygen --out /out/operator.key --pub /out/operator.pub
 ```
 
 Copy `operator.pub` to `secrets/worker/operator.pub` on the box. Then make the **worker key** on
@@ -122,7 +122,7 @@ secret_access_key = ...
 ## 4. Finish `.env`
 
 ```sh
-BACKUPERRR_VERSION=1.0.0
+BACKUPERRR_VERSION=0.0.1
 BACKUP_DOMAIN=backup.example.com
 # The remote the gateway serves; the same location as storage_root without "rclone:".
 GATEWAY_REMOTE=main:backups

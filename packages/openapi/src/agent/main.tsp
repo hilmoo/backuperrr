@@ -10,7 +10,7 @@ using TypeSpec.Http;
 using TypeSpec.OpenAPI;
 
 @service(#{ title: "Agent Service" })
-@info(#{ version: "1.0.0" })
+@info(#{ version: "0.0.1" })
 @doc("Called by each backup agent. Authenticated with the agent's own bearer token.")
 @server("http://localhost:8080/api", "Default server")
 namespace AgentServices;

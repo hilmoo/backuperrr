@@ -138,8 +138,10 @@ task release:patch                # or release:minor, release:major: bump, commi
 task release -- 1.2.0-rc.1        # an exact version; tags locally, prints the push command
 ```
 
-`scripts/release.sh` bumps from the latest stable tag. For a stable release it first points the
-image tags in `docs/` at the new version and commits that. `task release:check` validates
+`scripts/release.sh` bumps from the latest stable tag. It first runs `scripts/sync-version.sh`, which
+writes the version into the `package.json` files and the TypeSpec `@info` of each API, then
+regenerates the OpenAPI, proto and frontend client. For a stable release it also points the image
+tags in `docs/` at the new version. Everything lands in one `chore(release)` commit. `task release:check` validates
 `.goreleaser.yaml`; `task release:snapshot` builds the binaries into `dist/` without publishing.
 
 [`release.yml`](.github/workflows/release.yml) pushes the four images (`linux/amd64`,

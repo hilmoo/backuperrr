@@ -2,7 +2,7 @@
   "openapi": "3.0.0",
   "info": {
     "title": "Agent Service",
-    "version": "1.0.0",
+    "version": "0.0.1",
     "description": "Called by each backup agent. Authenticated with the agent's own bearer token."
   },
   "servers": [

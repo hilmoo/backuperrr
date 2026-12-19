@@ -39,4 +39,4 @@ pre-commit:
     - name: oxfmt
       glob: "packages/{frontend,migration,e2e/images/vaultwarden-client}/**/*.{ts,tsx,json}"
       exclude: "**/*.gen.ts"
-      run: pnpm exec oxfmt --check {staged_files}
+      run: pnpm exec oxfmt --check --no-error-on-unmatched-pattern {staged_files}

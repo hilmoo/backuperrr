@@ -50,7 +50,7 @@ services:
       - app-data:/data
 
   backup-agent:
-    image: ghcr.io/hilmoo/backuperrr-agent:1.0.0
+    image: ghcr.io/hilmoo/backuperrr-agent:0.0.1
     command: [run]
     environment:
       AGENT_CONTROLLER_URL: https://backup.example.com/api
@@ -146,7 +146,7 @@ docker run --rm -it --user 0:0 \
   -v myapp_app-data:/data \
   -v "$PWD/<agent>-recovery.age:/in/kit.age:ro" \
   -v "$PWD/operator.key:/in/operator.key:ro" \
-  ghcr.io/hilmoo/backuperrr-agent:1.0.0 recover --kit /in/kit.age --identity /in/operator.key --snapshot <id>
+  ghcr.io/hilmoo/backuperrr-agent:0.0.1 recover --kit /in/kit.age --identity /in/operator.key --snapshot <id>
 docker compose start app backup-agent
 ```
 
@@ -177,7 +177,7 @@ docker run --rm -it --user 0:0 \
   -v "$HOME/.config/rclone:/config/rclone:ro" -e RCLONE_CONFIG=/config/rclone/rclone.conf \
   -v "$PWD/<agent>-recovery.age:/in/kit.age:ro" \
   -v "$PWD/operator.key:/in/operator.key:ro" \
-  ghcr.io/hilmoo/backuperrr-agent:1.0.0 recover --kit /in/kit.age --identity /in/operator.key \
+  ghcr.io/hilmoo/backuperrr-agent:0.0.1 recover --kit /in/kit.age --identity /in/operator.key \
     --snapshot <id> --repo storage
 ```
 
