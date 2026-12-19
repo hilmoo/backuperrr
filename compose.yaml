@@ -1,7 +1,7 @@
 # Setup: docs/deploy/backup-box.md
 services:
   caddy:
-    image: caddy:2
+    image: caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
     ports:
       - "443:443"
       - "80:80"
@@ -30,7 +30,8 @@ services:
 
   # rclone reloads the htpasswd file when it changes.
   gateway:
-    image: rclone/rclone:1.75.0
+    image: rclone/rclone:1.75.1@sha256:45401ad7410db1d67ffdb58e19059ad20b0d8e0285a60e38bbec55cc1019c7a5
+    user: "1000:1000"
     command:
       - serve
       - restic

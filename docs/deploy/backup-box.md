@@ -218,6 +218,10 @@ in `.env`, then `docker compose pull && docker compose up -d`. The controller mi
 on start, so back up the `controller-data` volume first. Then move each agent to the same version
 (its image tag, then `docker compose up -d`).
 
+From the release that runs the gateway as `1000:1000`: the gateway must be able to read
+`secrets/gateway/rclone.conf` (`chown 1000:1000 secrets/gateway/rclone.conf`), and existing
+gateway volumes may need `chown -R 1000:1000`.
+
 **If the box is lost:** the data is in storage. Rebuild the box with the same
 `secrets/worker/identity.age` and a copy of the `worker-state` volume, or restore any agent
 straight from storage with its recovery kit, the operator key and `backup-agent recover --repo

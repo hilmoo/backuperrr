@@ -59,8 +59,8 @@
         "/^\\.github/workflows/.+\\.ya?ml$/"
       ],
       "matchStrings": [
-        "golangci/(?<depName>golangci-lint)-action@\\S+\\s+with:\\s+version: v(?<currentValue>\\d+\\.\\d+\\.\\d+)\\s",
-        "sqlc-dev/setup-(?<depName>sqlc)@\\S+\\s+with:\\s+sqlc-version: (?<currentValue>\\d+\\.\\d+\\.\\d+)\\s"
+        "golangci/(?<depName>golangci-lint)-action@\\S+(?:\\s+#[^\\n]*)?\\s+with:\\s+version: v(?<currentValue>\\d+\\.\\d+\\.\\d+)\\s",
+        "sqlc-dev/setup-(?<depName>sqlc)@\\S+(?:\\s+#[^\\n]*)?\\s+with:\\s+sqlc-version: (?<currentValue>\\d+\\.\\d+\\.\\d+)\\s"
       ],
       "datasourceTemplate": "devbox"
     },
@@ -106,7 +106,13 @@
         "github-actions"
       ],
       "groupName": "github actions",
-      "pinDigests": false
+      "pinDigests": true
+    },
+    {
+      "matchDatasources": [
+        "docker"
+      ],
+      "pinDigests": true
     },
     {
       "matchUpdateTypes": [
@@ -251,6 +257,13 @@
       ],
       "automerge": false,
       "groupName": "toolchain versions"
+    },
+    {
+      "description": "Action updates change what CI runs with its tokens, so review them by hand",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "automerge": false
     }
   ],
   "vulnerabilityAlerts": {

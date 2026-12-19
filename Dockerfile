@@ -6,11 +6,11 @@ ARG NODE_VERSION=24
 ARG GO_VERSION=1.27
 ARG PNPM_VERSION=12.9.0
 ARG RESTIC_VERSION=0.19.1
-ARG RCLONE_VERSION=1.75.0
+ARG RCLONE_VERSION=1.75.1
 ARG POSTGRES_CLIENT=postgresql19-client
 ARG POSTGRES_CLIENT_REPO=https://dl-cdn.alpinelinux.org/alpine/v3.25/main
 
-FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-slim AS frontend
+FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS frontend
 ARG PNPM_VERSION
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
 RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
@@ -28,7 +28,7 @@ COPY packages/proto/gen/typescript packages/proto/gen/typescript
 COPY packages/frontend packages/frontend
 RUN pnpm --filter proto build && pnpm --filter frontend build
 
-FROM --platform=$BUILDPLATFORM golang:${GO_VERSION} AS go-src
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}@sha256:4e7a11d248b16260caa034237b6215aeafa85cb8014fd8617b09f3456fd332ad AS go-src
 WORKDIR /src
 COPY go.work go.work.sum ./
 RUN go work edit -dropuse=./tools -dropuse=./packages/e2e
@@ -69,10 +69,10 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/worker ./packages/worker/cmd && \
     go build -trimpath -ldflags="-s -w" -o /out/backupctl ./packages/backupctl/cmd
 
-FROM rclone/rclone:${RCLONE_VERSION} AS rclone
-FROM restic/restic:${RESTIC_VERSION} AS restic
+FROM rclone/rclone:${RCLONE_VERSION}@sha256:45401ad7410db1d67ffdb58e19059ad20b0d8e0285a60e38bbec55cc1019c7a5 AS rclone
+FROM restic/restic:${RESTIC_VERSION}@sha256:136600b6ff6843d61d355f7f71f460a166429f35de6fd11b568fece3c9a4d510 AS restic
 
-FROM gcr.io/distroless/static-debian12:nonroot AS controller
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab AS controller
 COPY --from=controller-build /out/controller /app/main
 COPY --from=controller-build --chown=65532:65532 /out/data /data
 ENV LISTEN_ADDR=0.0.0.0:8080 \

@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	RcloneImage      = "rclone/rclone:1.75.0"
+	RcloneImage      = "rclone/rclone:1.75.1"
 	BusyboxImage     = "busybox:1.37"
 	PostgresOldest   = "postgres:15-alpine"
 	PostgresNewest   = "postgres:19-alpine"

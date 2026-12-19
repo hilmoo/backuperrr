@@ -75,7 +75,7 @@ Edit the source and regenerate; never edit the output.
 
 ## Getting started
 
-1. Open in the devcontainer. It installs devbox (Go, Node, restic 0.19.1, rclone 1.75.0, …),
+1. Open in the devcontainer. It installs devbox (Go, Node, restic 0.19.1, rclone 1.75.1, …),
    pnpm deps and git hooks, creates `.env` and `data/`, and starts an **append-only rclone
    gateway** on `:8321` that reads its logins from `data/gateway-auth/htpasswd`.
 2. `task proto:build-typescript` once.

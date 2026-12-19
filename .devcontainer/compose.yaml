@@ -17,7 +17,7 @@ services:
 
   # rclone reloads the htpasswd file when it changes.
   gateway:
-    image: rclone/rclone:1.75.0
+    image: rclone/rclone:1.75.1
     command:
       - serve
       - restic

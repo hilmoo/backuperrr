@@ -21,9 +21,9 @@ jobs:
       matrix:
         module: [pkg, controller, agent, worker, backupctl, e2e]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: packages/${{ matrix.module }}/go.mod
           cache-dependency-path: |
@@ -31,7 +31,7 @@ jobs:
             packages/proto/gen/go/go.sum
 
       - name: Lint (golangci-lint)
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           version: v2.14.0
           working-directory: packages/${{ matrix.module }}
@@ -42,9 +42,13 @@ jobs:
 
       - name: Install restic
         run: |
-          mkdir -p "$HOME/bin"
-          curl -fsSL "https://github.com/restic/restic/releases/download/v0.19.1/restic_0.19.1_linux_amd64.bz2" \
-            | bunzip2 > "$HOME/bin/restic"
+          mkdir -p "$HOME/bin" "$RUNNER_TEMP/restic"
+          cd "$RUNNER_TEMP/restic"
+          base=https://github.com/restic/restic/releases/download/v0.19.1
+          curl -fsSLO "$base/restic_0.19.1_linux_amd64.bz2"
+          curl -fsSLO "$base/SHA256SUMS"
+          sha256sum -c --ignore-missing SHA256SUMS
+          bunzip2 -c restic_0.19.1_linux_amd64.bz2 > "$HOME/bin/restic"
           chmod +x "$HOME/bin/restic"
           echo "$HOME/bin" >> "$GITHUB_PATH"
 
@@ -60,9 +64,9 @@ jobs:
     name: sqlc drift
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: sqlc-dev/setup-sqlc@v5
+      - uses: sqlc-dev/setup-sqlc@bac53b7fb28c039a6c7f5736fd1e89744021bdd6 # v5.0.0
         with:
           sqlc-version: 1.31.1
 
@@ -81,9 +85,9 @@ jobs:
       run:
         working-directory: packages/${{ matrix.package }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/setup@v3
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
 
       - run: pnpm install --frozen-lockfile
         working-directory: .
@@ -107,9 +111,9 @@ jobs:
     name: Frontend (typecheck, test, build)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/setup@v3
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
 
       - run: pnpm install --frozen-lockfile
 
@@ -133,7 +137,7 @@ jobs:
       matrix:
         target: [controller, worker, agent, agent-postgres]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Build image
         run: docker build --target ${{ matrix.target }} .
@@ -142,9 +146,9 @@ jobs:
     name: GoReleaser config
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: goreleaser/goreleaser-action@v7
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           version: v2.20.6
           args: check

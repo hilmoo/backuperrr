@@ -21,7 +21,7 @@
     "zellij@0.45.1",
     "lefthook@2.1.15",
     "restic@0.19.1",
-    "rclone@1.75.0",
+    "rclone@1.75.1",
     "goreleaser@2.20.6",
     "sqlite@3.54.1"
   ],

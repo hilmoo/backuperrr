@@ -443,56 +443,56 @@
         }
       }
     },
-    "rclone@1.75.0": {
-      "last_modified": "2026-09-05T11:43:56Z",
-      "resolved": "github:NixOS/nixpkgs/0af3d1402dec3fc7e93635e511d1f7428c89cebf#rclone",
+    "rclone@1.75.1": {
+      "last_modified": "2026-10-10T12:58:50Z",
+      "resolved": "github:NixOS/nixpkgs/ca1659429c950a11a565b5764e37a1b704e17ec8#rclone",
       "source": "devbox-search",
-      "version": "1.75.0",
+      "version": "1.75.1",
       "systems": {
         "aarch64-darwin": {
           "outputs": [
             {
               "name": "out",
-              "path": "/nix/store/ijpi2yi644mva0gppa6rapfb4qqkkr9y-rclone-1.75.0",
+              "path": "/nix/store/h842zgbmsnv71zj6by1wcsmg48pdw80z-rclone-1.75.1",
               "default": true
             },
             {
               "name": "man",
-              "path": "/nix/store/c9g34za13ssbglrsgyqr0l84fza95rk6-rclone-1.75.0-man",
+              "path": "/nix/store/jv1nj5sp5nm1pyr4zrg8qzadw1zgl884-rclone-1.75.1-man",
               "default": true
             }
           ],
-          "store_path": "/nix/store/ijpi2yi644mva0gppa6rapfb4qqkkr9y-rclone-1.75.0"
+          "store_path": "/nix/store/h842zgbmsnv71zj6by1wcsmg48pdw80z-rclone-1.75.1"
         },
         "aarch64-linux": {
           "outputs": [
             {
               "name": "out",
-              "path": "/nix/store/nl35ybag6v8i3jxg83lhw38gqhz6niq4-rclone-1.75.0",
+              "path": "/nix/store/90ll9zapkwwafar0ra6app8s298cdi40-rclone-1.75.1",
               "default": true
             },
             {
               "name": "man",
-              "path": "/nix/store/b4gdh49zankz9aq4z9aq37ij80v25v5v-rclone-1.75.0-man",
+              "path": "/nix/store/a5dpmz3i5g0mlcmk6pb33ck8nxaip7a6-rclone-1.75.1-man",
               "default": true
             }
           ],
-          "store_path": "/nix/store/nl35ybag6v8i3jxg83lhw38gqhz6niq4-rclone-1.75.0"
+          "store_path": "/nix/store/90ll9zapkwwafar0ra6app8s298cdi40-rclone-1.75.1"
         },
         "x86_64-linux": {
           "outputs": [
             {
               "name": "out",
-              "path": "/nix/store/gjajpawbaz5dm83m5ajn8qcyyfpb5r3k-rclone-1.75.0",
+              "path": "/nix/store/ial4m522pkqk8c89ba53wqwwclkza1d9-rclone-1.75.1",
               "default": true
             },
             {
               "name": "man",
-              "path": "/nix/store/h6skh221jcw2r8q10pfqbv7h0cxls47w-rclone-1.75.0-man",
+              "path": "/nix/store/45h0mxdca2hizs689z2yw50i33hjvd72-rclone-1.75.1-man",
               "default": true
             }
           ],
-          "store_path": "/nix/store/gjajpawbaz5dm83m5ajn8qcyyfpb5r3k-rclone-1.75.0"
+          "store_path": "/nix/store/ial4m522pkqk8c89ba53wqwwclkza1d9-rclone-1.75.1"
         }
       }
     },
