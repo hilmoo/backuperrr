@@ -88,6 +88,7 @@ snapshot:
 changelog:
   use: github
   sort: asc
+  format: "{{ .SHA }}: {{ .Message }} ({{ with .AuthorUsername }}@{{ . }}{{ else }}{{ .AuthorName }}{{ end }})"
   filters:
     exclude:
       - "^docs:"
